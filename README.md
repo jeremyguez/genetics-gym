@@ -1,0 +1,550 @@
+# GeneticsGym
+
+Benchmark, compare, decompose and explain **missense variant effect predictors** (VEPs) on human genetic data.
+
+GeneticsGym ships the benchmarks of the GeneticsGym manuscript (de novo, case-control, clinical, association and
+population-depletion datasets) together with the scores of 17 published predictors. You bring a file with your
+method's scores; the tool tells you how it compares, where its signal comes from (gene ranking vs variant ranking)
+and which residue properties it tracks.
+
+```bash
+ggym bench my_scores.parquet                       # how good is my method? (vs 4 strong comparators)
+ggym compare my_scores.parquet all -d dd           # does it beat each published method, with tests?
+ggym decompose my_scores.parquet -d dd             # is the signal between genes or within genes?
+ggym explain my_scores.parquet                     # which residue features does it track? (full bundle)
+ggym report my_scores.parquet                      # all of the above in one HTML page
+```
+
+Everything is also available from Python (`import geneticsgym as gg`).
+
+---
+
+## Contents
+
+1. [Installation](#1-installation)
+2. [Data bundles](#2-data-bundles)
+3. [Your method: input format](#3-your-method-input-format)
+4. [Commands](#4-commands)
+5. [Metrics, merges and statistical tests](#5-metrics-merges-and-statistical-tests)
+6. [Your own benchmark and your own statistic](#6-your-own-benchmark-and-your-own-statistic)
+7. [CPU and memory](#7-cpu-and-memory)
+8. [Outputs](#8-outputs)
+9. [Python API](#9-python-api)
+10. [Reproducing the manuscript analyses](#10-reproducing-the-manuscript-analyses)
+11. [Worked example: an ad-hoc method](#11-worked-example-an-ad-hoc-method)
+12. [Configuration reference](#12-configuration-reference)
+13. [Troubleshooting](#13-troubleshooting)
+14. [Development](#14-development)
+
+---
+
+## 1. Installation
+
+Python ≥ 3.10. No R, Spark or Hail needed.
+
+```bash
+git clone <repo-url> genetics-gym && cd genetics-gym
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[all]"          # core + scikit-learn (CHIVES, Shapley) + numba
+# pip install -e .               # minimal: bench / compare / decompose / explain
+```
+
+| Extra | Adds | Needed for |
+|---|---|---|
+| (none) | polars, numpy, scipy, pyarrow, pyyaml, matplotlib | everything except model fitting |
+| `chives` | scikit-learn, threadpoolctl | `ggym chives train`, `ggym explain --shapley` |
+| `fast` | numba | faster bootstrap kernels |
+| `all` | all of the above | |
+| `dev` | pytest, ruff | running the tests |
+
+Check the installation and your machine:
+
+```bash
+ggym config show        # data folder, cache, CPUs, RAM, budget of this run
+ggym data info          # installed bundles
+```
+
+## 2. Data bundles
+
+Data are versioned separately from the code (current data version: `2026.09`).
+
+| Bundle | Size | Content | Needed for |
+|---|---|---|---|
+| `core` | ~0.5 GB | labelled variants of the 10 labelled benchmarks, the 17 published scores on them, their genome-wide cutoffs, per-gene means and within-gene percentiles, gene constraint (LOEUF, s_het) | `bench`, `compare`, `decompose` on labelled benchmarks |
+| `full` | ~15 GB | every possible missense (variant, gene) row of the genome (~80 M) with the 17 scores, gnomAD v4 observed / expected counts, gnomAD v2 + UK Biobank observed / expected counts and residue / site features | gnomAD depletion benchmark, `explain`, `chives train`, gene statistics of user methods without an `ensg` column |
+
+```bash
+ggym data download                     # core
+ggym data download --bundle full       # full (or --bundle all)
+ggym data download --url /path/or/url  # from a mirror or a local folder with the archives
+```
+
+Bundles go to `~/.cache/geneticsgym/data/<version>/` by default. Change it with `GGYM_DATA=/big/disk/ggym`, `--data`
+on any command, or `ggym config set data_dir /big/disk/ggym`. Downloads are checked against their SHA-256.
+
+### Built-in benchmarks
+
+| Name | Kind | Description |
+|---|---|---|
+| `dd` | binary | de novo missense in developmental disorders (cases) vs controls |
+| `chd` | binary | de novo missense in congenital heart disease vs controls |
+| `asd` | binary | de novo missense in autism vs controls |
+| `schema` | binary | rare missense in schizophrenia cases vs controls |
+| `epi25` | binary | rare missense in epilepsy cases vs controls |
+| `asc` | binary | rare missense in autism cases vs controls (ASC) |
+| `clinvar` | binary | ClinVar pathogenic / likely pathogenic vs benign / likely benign |
+| `clinvar_balanced` | binary | ClinVar downsampled per gene to equal pathogenic and benign counts |
+| `genebass` | binary | UK Biobank associated missense (Genebass) vs tested non-associated |
+| `fine_mapped` | binary | fine-mapped causal GWAS missense vs non-causal |
+| `gnomad` | counts | gnomAD v4 newly observed rare missense, observed vs expected (full bundle) |
+
+`-d core` (the default of `bench`) selects the nine labelled sets (all of the above except `clinvar_balanced` and
+`gnomad`). `ggym datasets` lists them with their sizes.
+
+### Built-in methods
+
+AlphaMissense (`AM`), popEVE, MPC (`mpc`), MisFit-S / MisFit-D, gMVP, M-CAP, PrimateAI-3D (`PAI3D`), CPT, ESM-1b,
+ESM-1v, EVE, GPN-MSA, CADD, PolyPhen-2, SIFT and phyloP. `ggym methods list` shows the names and their training flags.
+All bundled scores are oriented so that **higher = more deleterious**.
+
+## 3. Your method: input format
+
+A **Parquet, TSV or CSV** file (optionally `.gz`), GRCh38, one row per variant or per (variant, gene):
+
+| Column | Required | Notes |
+|---|---|---|
+| `chrom`, `pos`, `ref`, `alt` | yes (or `variant`) | `chr` prefix optional; common aliases accepted (`chr`, `position`, `reference`, `alt_allele`, ...) |
+| `variant` | alternative to the four keys | `1-12345-A-G`, `chr1:12345:A:G`, `1_12345_A/G` |
+| `ensg` | recommended | Ensembl gene id (version suffix dropped); enables gene-level statistics without the full bundle |
+| score | yes | the column named `score`, the only numeric column, or the one you name with `file:column` |
+
+Lines starting with `##` at the top of text files are ignored. Only SNVs are used.
+
+Ways to pass a method on the command line (every command accepts them, mixed with built-in names):
+
+```bash
+ggym bench my_scores.parquet                   # column `score` (or the only numeric column)
+ggym bench my_scores.tsv.gz:raw_score          # a named column; the method is called `raw_score`
+ggym bench MyVEP=my_scores.parquet:raw_score   # a named column with a custom method name
+ggym bench my_scores.parquet --direction lower # lower = more deleterious (e.g. SIFT-like)
+ggym bench my_scores.parquet --trained-on clinvar,gnomad   # leakage notes (see below)
+```
+
+**First use.** The file is read in batches (only the key, gene and score columns), aligned to the bundle once and
+cached in `~/.cache/geneticsgym/cache/` (keyed on path, size, modification time, column and direction), so later
+commands on the same file start instantly and an edited file is re-aligned.
+Duplicates of the same (variant, gene) keep the maximum score. Coverage of each benchmark and of the universe is
+reported; a partial method (e.g. one chromosome) works, but its genome-wide cutoffs then come from what it scores.
+
+**Register a method** to refer to it by name:
+
+```bash
+ggym methods add MyVEP /data/my_scores.parquet --column raw_score --trained-on clinvar
+ggym bench MyVEP
+ggym methods check /data/my_scores.parquet     # coverage, duplicates, cutoffs, without running a benchmark
+ggym methods remove MyVEP
+```
+
+**Leakage notes.** `--trained-on` (or `methods add --trained-on`) declares what the method was trained or tuned on.
+Results tables then carry a `leakage` column and a `leakage.tsv`:
+
+| Declared | Note on |
+|---|---|
+| `gnomad`, `ukb`, `af` | population depletion benchmark |
+| `clinvar` | ClinVar benchmarks |
+| `hgmd`, `humsavar`, `clinical` | clinical benchmarks |
+| `ddd` | DDD |
+
+## 4. Commands
+
+Common options of every analysis command:
+
+| Option | Meaning |
+|---|---|
+| `-o, --out DIR` | output folder (default `ggym_out/<command>-<time>/`) |
+| `--no-figures` | tables only |
+| `--formats png,pdf,svg` | figure formats (default `png,pdf`) |
+| `-t, --threads N` | CPU threads (see [§ 7](#7-cpu-and-memory)) |
+| `--max-memory 12G` | memory budget (see [§ 7](#7-cpu-and-memory)) |
+| `--data DIR` | data folder |
+| `-q, --quiet` | no progress messages |
+
+Methods can be given as files, registered names or built-in names (`AM`, `AlphaMissense`, ...). `all` means the 17
+published methods, `default` the default comparators (AM, popEVE, MPC, MisFit-S; change with
+`ggym config set default_vs AM,cadd`), `-X` removes a method (`all,-sift`).
+
+### 4.1 `ggym bench` — how does my method do?
+
+Each method is evaluated on every variant it scores (outer merge) with the default metrics of each benchmark kind:
+enrichment at the genome-wide top 5%, AUROC and AUPRC for binary benchmarks; genome-wide and within-gene depletion
+for `gnomad`; Spearman for continuous benchmarks.
+
+```bash
+ggym bench my_scores.parquet                               # core benchmarks, vs default comparators
+ggym bench my_scores.parquet -d dd,clinvar_balanced,gnomad --vs all
+ggym bench my_scores.parquet -m enrichment@0.99,pauc@0.05 --merge inner
+ggym bench --vs all -d core                                # the published methods only
+```
+
+| Option | Default | |
+|---|---|---|
+| `-d, --datasets` | `core` | comma-separated names, `core`, or benchmark files ([§ 6](#6-your-own-benchmark-and-your-own-statistic)) |
+| `-m, --metrics` | by kind | see [§ 5](#5-metrics-merges-and-statistical-tests) |
+| `--vs` | `default` | comparators: `default`, `all`, `none` or names |
+| `--merge` | `outer` | `outer` (each method on its own variants) or `inner` (variants scored by all methods) |
+| `--boot` | 200 | bootstrap replicates for AUPRC / pAUC confidence intervals |
+
+Figures: one bar panel per benchmark and metric (95% CI, your methods highlighted), "% of best" heatmaps, and for
+`gnomad` the within-gene vs genome-wide depletion scatter.
+
+### 4.2 `ggym compare` — does it beat the others?
+
+Head-to-head (default): every pair of methods is compared on the variants **both** score, with a one-sided paired
+test in each direction; methods are ranked by Copeland score (significant wins minus losses).
+
+```bash
+ggym compare my_scores.parquet all -d dd                        # vs the 17 published methods
+ggym compare my_scores.parquet AM popEVE -d dd,clinvar_balanced -m enrichment@0.95,auroc
+ggym compare all -d gnomad -m depletion@0.95                    # full bundle
+ggym compare my_scores.parquet all --merge inner -m auroc       # rank by value on a common set
+```
+
+| Option | Default | |
+|---|---|---|
+| `-d` | `dd` | benchmarks |
+| `-m` | `enrichment@0.95` | metrics |
+| `--merge` | `h2h` | `h2h` (pairwise), `outer`, `inner` (rank by value, no tests) |
+| `--alpha` | 0.05 | significance level for a win |
+| `--boot` | 200 | replicates of the paired bootstrap |
+
+Outputs: `pairs.tsv` (each pair, both values, p-values, winner), `ranking.tsv` (rank, wins, losses, ties) and a win
+matrix figure per benchmark and metric.
+
+### 4.3 `ggym decompose` — gene ranking or variant ranking?
+
+At the genome-wide top-q operating point, each method's selection is split along two axes: is the variant in one of
+the top-q **genes** by the method's gene-mean score (between-gene axis), and is it in the top-q **of its own gene**
+(within-gene axis)?
+
+```bash
+ggym decompose my_scores.parquet -d dd,clinvar_balanced         # vs all published methods
+ggym decompose my_scores.parquet -d gnomad --vs AM,popEVE       # depletion split (full bundle)
+ggym decompose my_scores.parquet --q 0.99
+```
+
+Outputs:
+
+- `levels.tsv`: enrichment of the raw score (variant level), of the gene mean (between genes) and of the within-gene
+  percentile (within genes), with 95% CIs.
+- `partition.tsv`: the TPR and FPR of the top-q set split exactly into `gene_only`, `within_only`, `both` and
+  `neither` (the four cells add up to the total).
+- `depletion_partition.tsv` (for `gnomad`): the depletion of the top-q set split additively over the same cells.
+- Figures: variant-level vs between / within scatters, stacked partition bars.
+
+Gene statistics of a user method come from its `ensg` column, or from the full bundle when the file has none.
+
+### 4.4 `ggym explain` — which residue features does it track? (full bundle)
+
+```bash
+ggym explain my_scores.parquet                                  # vs all published methods, 2,000 genes
+ggym explain my_scores.parquet --vs AM,popEVE -f rsasa,foldx_ddg,plddt --genes 5000
+ggym explain my_scores.parquet --shapley --shapley-features rsasa,foldx_ddg,plddt,blosum62   # needs [chives]
+```
+
+Outputs:
+
+- `tracking.tsv`: mean within-gene |Spearman| between each method and each feature, on a random sample of genes.
+- `utility.tsv`: within-gene depletion reached by each feature used alone (`utility`), and how strongly tracking a
+  feature goes with a method's within-gene depletion across methods (`relevance`).
+- `performance.tsv`: gnomAD depletion (genome-wide and within-gene) of each method.
+- `shapley.tsv` (with `--shapley`): exact Shapley attribution of each method's within-gene depletion to the features,
+  from Poisson gradient-boosting fits on every coalition. The cost doubles with each feature (5 features = 32 fits).
+
+Default features: relative solvent accessibility, FoldX ΔΔG, pLDDT, MobiDB disorder, Δ hydropathy, BLOSUM62,
+Δ molar mass, reference hydropathy and molar mass.
+
+### 4.5 `ggym report` — one HTML page
+
+```bash
+ggym report my_scores.parquet                         # bench + compare + decompose on core data
+ggym report my_scores.parquet --full --vs all         # + gnomAD analyses
+```
+
+Writes `report.html`, a self-contained page (figures embedded) with the results tables, the rankings, the
+decomposition and the leakage notes, plus the individual run folders.
+
+### 4.6 `ggym chives train` — a constraint model on your terms (full bundle, `[chives]`)
+
+Trains a CHIVES-style Poisson gradient-boosting model of observed / expected missense counts from method scores and
+residue features, scores the whole universe, registers the result as a method and evaluates it.
+
+```bash
+ggym chives train --name MyCHIVES                                  # default comparators + 8 features
+ggym chives train --name CHIVES_nofeat --features none --methods AM,popEVE
+ggym chives train --name CHIVES_mine --methods my_scores.parquet,AM --loeuf
+ggym bench MyCHIVES -d gnomad,dd                                   # use it like any method
+```
+
+| Option | Default | |
+|---|---|---|
+| `--methods` | `default` | method scores used as features (`none` for residue features only; files accepted) |
+| `--features` | `chives_v1` | `chives_v1` (8 residue features), `none` or a list |
+| `--loeuf`, `--shet` | off | add gene constraint |
+| `--target` | `gnomad_v2_ukb` | training counts: gnomAD v2 + UK Biobank (disjoint from the gnomAD v4 benchmark) or `gnomad` (the benchmark counts, as in the manuscript; evaluation on `gnomad` is then in-sample) |
+| `--mode` | `oof` | `oof`: each gene scored by a model that never saw it (`--folds`, default 3); `insample`: one fit on all genes |
+| `--fit-cap` | 10,000,000 | training rows per fit (random subsample above that) |
+| `--max-iter`, `--learning-rate`, `--max-leaf-nodes`, `--seed` | 60, 0.1, 31, 0 | model settings |
+| `--no-eval`, `--no-register` | | skip the evaluation / the registration |
+
+### 4.7 Other commands
+
+| Command | |
+|---|---|
+| `ggym methods list / add / remove / check` | published and registered methods |
+| `ggym datasets` | built-in benchmarks and their sizes |
+| `ggym data info / download` | installed bundles |
+| `ggym data build / pack` | build bundles from the source tables and pack them (maintainers) |
+| `ggym config show / set KEY VALUE` | defaults (see [§ 12](#12-configuration-reference)) |
+
+## 5. Metrics, merges and statistical tests
+
+| Metric | Kinds | Definition | CI / test |
+|---|---|---|---|
+| `enrichment@q` | binary | positive likelihood ratio (TPR / FPR) of the variants at or above the method's **genome-wide** top-q cutoff | analytic CI on log LR+; one-sided Fisher (vs baseline); h2h: Fisher on the paired contingency |
+| `auroc` | binary | area under the ROC curve | DeLong CI; h2h: paired DeLong |
+| `auprc` | binary | average precision | bootstrap CI; h2h: paired bootstrap |
+| `pauc@x` | binary | McClish-standardised partial AUROC up to FPR = x | bootstrap |
+| `spearman` | continuous | Spearman ρ with the value | Fisher-z CI |
+| `depletion@q` | counts | 1 − (O/E of the genome-wide top-q set) / (O/E of all evaluated variants) | delta method clustered on genes; h2h: paired delta method |
+| `depletion_wg@q` | counts | same, top-q within each gene | same |
+| `file.py:func` | binary, continuous | your statistic ([§ 6](#6-your-own-benchmark-and-your-own-statistic)) | h2h: paired bootstrap |
+
+**Genome-wide cutoffs.** The top-q cutoff is the k-th largest score, `k = ceil((1 − q) n)`, over every (variant, gene)
+row the method scores in the whole missense universe, not over the benchmark variants. A method's operating point is
+therefore the same on every benchmark. Tied scores at the cutoff are all selected; for depletion the straddling tie
+group gets a fractional weight so that every method selects exactly a fraction 1 − q.
+
+**Merges.**
+
+- `outer`: each method on all the benchmark variants it scores (default of `bench`).
+- `inner`: only the variants scored by every compared method; cutoffs are recomputed on the universe rows scored by
+  all of them.
+- `h2h`: each pair on the variants both score, with pair-specific cutoffs (default of `compare`).
+
+## 6. Your own benchmark and your own statistic
+
+**Benchmark file.** Same keys as a method file (plus optional `ensg`), and one of:
+
+| Column(s) | Kind | Default metrics |
+|---|---|---|
+| `is_pos` (or `label`, `y`: 1/0, true/false, case/control, pathogenic/benign) | binary | enrichment@0.95, AUROC, AUPRC |
+| `value` | continuous | Spearman |
+| `observed` + `expected` | counts | depletion@0.95, depletion_wg@0.95 |
+
+```bash
+ggym bench my_scores.parquet -d my_labels.tsv,dd
+ggym compare my_scores.parquet all -d my_labels.tsv -m auroc
+```
+
+**Statistic.** A Python function `f(score, label) -> float` (numpy arrays; higher score = more deleterious):
+
+```python
+# my_stats.py
+import numpy as np
+
+def precision_top1pct(score, label):
+    label = np.asarray(label, bool)
+    return float(label[score >= np.quantile(score, 0.99)].mean())
+```
+
+```bash
+ggym bench my_scores.parquet -d dd -m auroc,my_stats.py:precision_top1pct
+ggym compare my_scores.parquet all -d dd -m my_stats.py:precision_top1pct   # paired bootstrap tests
+```
+
+More examples in [`examples/my_stats.py`](examples/my_stats.py).
+
+## 7. CPU and memory
+
+GeneticsGym sizes its parallelism to your machine and never starts more concurrent work than fits in a memory budget.
+
+**Defaults.** Threads = all CPUs available to the process but one. Memory budget = 80% of the currently available
+RAM (at most 70% of the total). Each parallel step estimates the memory of one worker and runs
+`min(threads, budget left / memory per worker)` workers, so a small machine runs fewer tasks at once instead of
+swapping. Large arrays (the 80 M-row universe) are loaded once and shared between threads; within-gene rankings are
+processed in gene chunks of bounded size.
+
+**Changing them** (first match wins):
+
+| Where | Example |
+|---|---|
+| command line | `ggym compare ... --threads 4 --max-memory 12G` |
+| environment | `export GGYM_THREADS=4 GGYM_MAX_MEMORY=12G` |
+| user config | `ggym config set threads 4` ; `ggym config set max_memory 12G` |
+| Python | `gg.configure(threads=4, max_memory="12G")` before the first analysis |
+
+The thread count is also applied to polars, BLAS / OpenMP, numba and scikit-learn. `ggym config show` prints the
+machine and the resolved budget; every `run.json` records the budget used.
+
+**What to expect.**
+
+| Use | RAM | Time (8 cores) |
+|---|---|---|
+| `bench` / `compare` / `decompose` on `core` benchmarks, built-in methods | < 2 GB | seconds |
+| first use of a genome-wide user file (~80 M rows) | 4–6 GB | 1–3 min, once (cached) |
+| `compare` of a user method vs all 17 on labelled benchmarks | ~10 GB | ~10 s after caching |
+| gnomAD depletion benchmark (`-d gnomad`) | 8–16 GB | ~1 min per few methods |
+| `explain` (2,000 genes) | 8–16 GB | minutes |
+| `chives train` (oof, 3 folds) | 16–32 GB | 10–30 min |
+| `explain --shapley` (5 features) | 16–32 GB | ~30 min to hours |
+
+With less RAM, lower `--max-memory`: runs get slower (fewer parallel workers) but stay within the budget. For
+`chives train`, `--fit-cap` bounds the training set.
+
+## 8. Outputs
+
+Each run writes one folder (`--out`, or `ggym_out/<command>-<time>/`):
+
+```
+results.tsv / pairs.tsv / ranking.tsv / levels.tsv / ...   the result tables (tab-separated)
+leakage.tsv                                                leakage notes, when any
+summary.txt                                                the text summary printed on screen
+run.json                                                   parameters, code and data versions, budget, notes
+figures/*.png, *.pdf                                       figures
+```
+
+Main columns of `results.tsv`: `dataset`, `method`, `metric`, `value`, `ci_low`, `ci_high`, `p_value`, `n`, `n_pos`,
+`n_neg`, `tp`, `fp`, `tpr`, `fpr`, `cutoff`, `merge`, `coverage` (share of the benchmark the method scores),
+`leakage`.
+
+## 9. Python API
+
+Every command has a function with the same options; each returns a `Result` whose tables are polars DataFrames.
+
+```python
+import geneticsgym as gg
+
+gg.configure(threads=8, max_memory="16G")        # optional
+
+res = gg.bench(["my_scores.parquet"], datasets=["dd", "clinvar_balanced"], vs="default")
+res["results"]                     # polars DataFrame
+print(res.summary)
+res.outdir                         # folder with tables, figures and run.json
+
+cmp = gg.compare(["my_scores.parquet", "AM", "popEVE"], datasets="dd", metrics=["enrichment@0.95", "auroc"])
+cmp["ranking"], cmp["pairs"]
+
+dec = gg.decompose(["my_scores.parquet"], datasets=["dd"], vs=["AM", "mpc"])
+dec["levels"], dec["partition"]
+
+exp = gg.explain(["my_scores.parquet"], vs="all", genes=2000)             # full bundle
+chv = gg.chives_train(name="MyCHIVES", methods=["AM", "popEVE"])          # full bundle + [chives]
+rep = gg.report(["my_scores.parquet"], vs="default")
+```
+
+Pass `figures=False` to skip figures and `out=...` to choose the folder.
+
+## 10. Reproducing the manuscript analyses
+
+With both bundles installed, these commands recompute the manuscript analyses (panels are rendered in the
+manuscript style by matplotlib; the separate manuscript repository assembles the final figures).
+
+| Manuscript | Command | Agreement with the published values |
+|---|---|---|
+| Fig. 2a (enrichment across benchmarks) | `ggym bench --vs all -d core,clinvar_balanced -m enrichment@0.95` | < 10⁻⁶ (all 17 methods × 10 benchmarks) |
+| Fig. 2b (head-to-head win matrix, DDD) | `ggym compare all -d dd -m enrichment@0.95` | identical ranking and significance tiers (136 pairs) |
+| Fig. 2d (enrichment vs coverage, DDD) | `coverage` column of the Fig. 2a run | < 10⁻⁶ |
+| Fig. 3a–d (between vs within genes, DDD) | `ggym decompose --vs all -d dd` | < 10⁻⁶, except within-gene enrichment of 4 methods (see below) |
+| Fig. 4a (gnomAD depletion, genome-wide vs within gene) | `ggym bench --vs all -d gnomad --merge inner` | < 10⁻⁶ |
+| Fig. 4b (depletion split between / within) | `ggym decompose --vs all -d gnomad --merge inner` | total < 10⁻⁶, cells < 10⁻⁴ |
+| Fig. 4c–f (feature tracking, utility, Shapley) | `ggym explain --vs all --shapley` | |
+| Fig. 5 (CHIVES) | `ggym chives train --name CHIVES_repro --target gnomad --methods all` | |
+
+The gnomAD analyses of the manuscript use the inner merge (the 42 M variants scored by all 17 methods); the default
+outer merge evaluates each method on all the variants it scores. The manuscript's within-gene percentile breaks ties by
+row order; GeneticsGym gives tied variants the same (upper) rank, which changes the within-gene enrichment of
+PrimateAI-3D, CPT, ESM-1v and EVE (heavily tied within genes) by at most 0.014.
+
+## 11. Worked example: an ad-hoc method
+
+`examples/make_demo_inputs.py` builds three demo inputs from an installed bundle: a new "method" averaging the
+genome-wide percentile ranks of AlphaMissense and popEVE (`avg_am_popeve.parquet`), a partial lower-is-better method
+in another format (`noisy_am_chr22.tsv.gz`) and a custom benchmark (`clinvar_constrained.tsv`).
+
+```bash
+python examples/make_demo_inputs.py --out demo_inputs
+
+ggym bench demo_inputs/avg_am_popeve.parquet -d dd,clinvar_balanced,gnomad
+ggym compare demo_inputs/avg_am_popeve.parquet all -d dd,clinvar_balanced -m enrichment@0.95,auroc
+ggym decompose demo_inputs/avg_am_popeve.parquet -d dd,gnomad --vs AM,popEVE
+ggym explain demo_inputs/avg_am_popeve.parquet --vs AM,popEVE,cadd,esm1b
+ggym bench demo_inputs/noisy_am_chr22.tsv.gz --direction lower -d demo_inputs/clinvar_constrained.tsv \
+    -m auroc,examples/my_stats.py:precision_top1pct
+ggym report demo_inputs/avg_am_popeve.parquet --full
+```
+
+## 12. Configuration reference
+
+`~/.config/geneticsgym/config.yaml` (edit with `ggym config set`):
+
+| Key | Example | |
+|---|---|---|
+| `threads` | `8` | default thread count |
+| `max_memory` | `24G` | default memory budget |
+| `data_dir` | `/big/disk/ggym` | data folder |
+| `default_vs` | `AM,popEVE,mpc,MisFit_S` | comparators of `--vs default` |
+| `figure_formats` | `png,svg` | default figure formats |
+
+Environment variables: `GGYM_DATA` (data folder), `GGYM_CACHE` (aligned-file cache), `GGYM_CONFIG_DIR` (config and
+method registry), `GGYM_THREADS`, `GGYM_MAX_MEMORY`, `GGYM_DATA_URL` (download mirror).
+
+## 13. Troubleshooting
+
+| Message / symptom | Fix |
+|---|---|
+| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.09/` |
+| `... needs the full data bundle` | `ggym data download --bundle full` |
+| `need columns chrom, pos, ref, alt` | rename your key columns or provide a `variant` column |
+| `cannot tell which column holds the score` | name it `score` or pass `file:column` |
+| low coverage warning | check the genome build (GRCh38) and that alleles are on the forward strand |
+| `<method>: no gene assignment` in `decompose` | add an `ensg` column, or install the full bundle |
+| the machine swaps | lower `--max-memory` (fewer parallel workers) or `--threads` |
+| cache taking disk space | `rm -r ~/.cache/geneticsgym/cache` (aligned files are rebuilt on next use) |
+
+## 14. Development
+
+```bash
+pip install -e ".[all,dev]"
+pytest                    # unit tests + end-to-end runs of every command on a synthetic bundle (~15 s)
+ruff check src tests
+```
+
+The integration tests build a small synthetic bundle with the real bundle builder (`tests/synthetic.py`) and run every
+command on it, including a user method given as a gzipped TSV. Test runs are isolated from your configuration, data
+and cache (everything goes to `.pytest_tmp/`).
+
+Layout:
+
+```
+src/geneticsgym/
+  cli/main.py         the ggym command
+  api.py              Python API
+  resources.py        thread / memory budget
+  config.py           user configuration and paths
+  data/               bundle reader, builder, downloader
+  methods/            built-in registry, user files (reading, keys, alignment, cache)
+  datasets/           built-in and user benchmarks
+  metrics/            cutoffs, enrichment, curves (AUROC / AUPRC / pAUC, DeLong, bootstrap), depletion
+  engine/             benchmark frames, cutoff resolution
+  analyses/           bench, compare, decompose, explain, shapley, population (gnomAD)
+  chives/             CHIVES training
+  figures/            manuscript-style matplotlib panels
+  report/             HTML report
+```
+
+`DESIGN.md` describes the design and the roadmap.
+
+## License
+
+MIT (code). Bundled scores and labels keep the licenses of their sources; cite the original publications listed by
+`ggym methods list` and in `datasets.yaml`.

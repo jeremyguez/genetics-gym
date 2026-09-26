@@ -1,0 +1,208 @@
+"""End-to-end runs of every command on the synthetic bundle."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import polars as pl
+import pytest
+
+import geneticsgym as gg
+from geneticsgym.cli.main import main as cli
+
+pytestmark = pytest.mark.slow
+
+
+def _value(res, dataset, method, metric):
+    t = res["results"].filter((pl.col("dataset") == dataset) & (pl.col("method") == method)
+                              & (pl.col("metric") == metric))
+    assert t.height == 1, t
+    return t["value"][0]
+
+
+# ------------------------------------------------------------------ data
+def test_bundle_layout(bundle_root):
+    core = json.loads((bundle_root / "core" / "manifest.json").read_text())
+    full = json.loads((bundle_root / "full" / "manifest.json").read_text())
+    assert core["datasets"]["dd"]["n_pos"] > 0
+    assert "clinvar_balanced" in core["datasets"]
+    assert full["n_rows"] > 10_000
+    assert [p["chrom"] for p in full["partitions"]] == ["chr1", "chr2", "chrX"]
+    assert "rsasa" in full["features"]
+    cut = pl.read_csv(bundle_root / "core" / "cutoffs.tsv", separator="\t")
+    assert cut.filter(pl.col("partner") == "__inner__").height > 0
+
+
+def test_cli_info_commands(bundle_root, capsys):
+    assert cli(["data", "info"]) == 0
+    assert cli(["methods", "list"]) == 0
+    assert cli(["datasets"]) == 0
+    out = capsys.readouterr().out
+    assert "AM" in out and "dd" in out
+
+
+# ------------------------------------------------------------------ bench
+def test_bench_builtin_all_kinds(bundle_root, outdir):
+    res = gg.bench(["AM", "sift"], datasets=["dd", "clinvar_balanced", "gnomad"], vs="none", out=outdir,
+                   figures=True, n_boot=20, formats=["png"])
+    # the synthetic signal is real: enrichment > 1, AUROC > 0.5, depletion > 0
+    assert _value(res, "dd", "AM", "enrichment@0.95") > 1.5
+    assert _value(res, "clinvar_balanced", "AM", "auroc") > 0.6
+    assert _value(res, "gnomad", "AM", "depletion@0.95") > 0.1
+    assert _value(res, "gnomad", "AM", "depletion_wg@0.95") > 0
+    # less noisy method beats a noisier one on the depletion benchmark
+    assert _value(res, "gnomad", "AM", "depletion@0.95") > _value(res, "gnomad", "sift", "depletion@0.95")
+    assert (outdir / "results.tsv").exists() and (outdir / "run.json").exists()
+    assert list((outdir / "figures").glob("*.png"))
+
+
+def test_bench_user_file_matches_itself_across_formats(bundle_root, user_file, tmp_path):
+    # same scores as gzipped TSV with a `variant` column and as parquet with 4 key columns
+    df = pl.read_csv(user_file, separator="\t")
+    parts = df["variant"].str.split(":")
+    pq = tmp_path / "same.parquet"
+    df.with_columns(chrom=parts.list.get(0), pos=parts.list.get(1).cast(pl.Int64), ref=parts.list.get(2),
+                    alt=parts.list.get(3)).drop("variant").write_parquet(pq)
+    kw = dict(datasets=["dd", "gnomad"], vs="none", figures=False, n_boot=10)
+    a = gg.bench([str(user_file)], out=tmp_path / "a", **kw)
+    b = gg.bench([f"{pq}:avg_am_popeve"], out=tmp_path / "b", **kw)
+    ta = a["results"].select("dataset", "metric", "value").sort("dataset", "metric")
+    tb = b["results"].select("dataset", "metric", "value").sort("dataset", "metric")
+    np.testing.assert_allclose(ta["value"].to_numpy(), tb["value"].to_numpy(), rtol=1e-9)
+
+
+def test_user_cache_is_per_bundle(bundle_root, user_file, tmp_path):
+    import shutil
+
+    from geneticsgym.data.bundle import Bundle
+    from geneticsgym.methods.aligned import UserData
+    from geneticsgym.methods.registry import method_from_file
+
+    other = tmp_path / "copy" / bundle_root.name
+    shutil.copytree(bundle_root, other)
+    m = method_from_file(str(user_file))
+    a, b = UserData(m, Bundle(bundle_root)), UserData(m, Bundle(other))
+    assert a.dir != b.dir
+    np.testing.assert_array_equal(a.universe(), b.universe())
+
+
+def test_lower_is_better_direction(bundle_root, user_file, tmp_path):
+    df = pl.read_csv(user_file, separator="\t").with_columns(neg=-pl.col("avg_am_popeve"))
+    neg = tmp_path / "neg.tsv"
+    df.select("variant", "ensg", "neg").write_csv(neg, separator="\t")
+    kw = dict(datasets=["dd"], metrics=["enrichment@0.9", "auroc"], vs="none", figures=False, n_boot=10)
+    up = gg.bench([str(user_file)], out=tmp_path / "up", **kw)
+    down = gg.bench([str(neg)], direction="lower", out=tmp_path / "down", **kw)
+    for m in ("enrichment@0.9", "auroc"):
+        assert _value(down, "dd", "neg", m) == pytest.approx(_value(up, "dd", "avg_am_popeve", m))
+
+
+def test_custom_dataset_and_custom_stat(bundle_root, tmp_path):
+    from geneticsgym.data.bundle import Bundle
+
+    b = Bundle(bundle_root)
+    lab = (b.scan_benchmarks().filter(pl.col("y__clinvar").is_not_null())
+           .select("chrom", "pos", "ref", "alt", pl.col("y__clinvar").cast(pl.Int8).alias("is_pos")).collect()
+           .unique(subset=["chrom", "pos", "ref", "alt"]))
+    path = tmp_path / "my_labels.tsv"
+    lab.write_csv(path, separator="\t")
+    stat = tmp_path / "stats.py"
+    stat.write_text("import numpy as np\n"
+                    "def top_decile_precision(score, label):\n"
+                    "    label = np.asarray(label, bool)\n"
+                    "    return float(label[score >= np.quantile(score, 0.9)].mean())\n")
+    res = gg.bench(["AM"], datasets=[str(path)], metrics=["auroc", f"{stat}:top_decile_precision"], vs="none",
+                   out=tmp_path / "o", figures=False, n_boot=10)
+    t = res["results"]
+    assert set(t["metric"]) == {"auroc", "top_decile_precision"}
+    assert t.filter(pl.col("metric") == "top_decile_precision")["value"][0] > lab["is_pos"].mean()
+
+
+# ------------------------------------------------------------------ compare
+def test_compare_h2h_with_user_method(bundle_root, user_file, outdir):
+    res = gg.compare([str(user_file), "AM", "popEVE", "sift"], datasets=["dd", "gnomad"],
+                     metrics=["enrichment@0.95", "depletion@0.95"], out=outdir, n_boot=20, formats=["png"])
+    rk = res["ranking"]
+    assert set(rk["method"]) == {"avg_am_popeve", "AM", "popEVE", "sift"}
+    pairs = res["pairs"]
+    assert pairs.height == 6 * 2          # 6 pairs x (dd enrichment, gnomad depletion)
+    assert pairs["winner"].is_in(["a", "b", "tie"]).all()
+    assert list((outdir / "figures").glob("winmatrix_*.png"))
+
+
+@pytest.mark.parametrize("merge", ["outer", "inner"])
+def test_compare_merges(bundle_root, merge, tmp_path):
+    res = gg.compare(["AM", "EVE", "cadd"], datasets=["clinvar_balanced"], metrics=["auroc"], merge=merge,
+                     out=tmp_path / merge, figures=False, n_boot=10)
+    t = res["results"]
+    n = t["n"].unique().to_list()
+    if merge == "inner":
+        assert len(n) == 1                  # every method evaluated on the same variants
+    else:
+        assert t.filter(pl.col("method") == "EVE")["n"][0] < t.filter(pl.col("method") == "AM")["n"][0]
+
+
+# ------------------------------------------------------------------ decompose
+def test_decompose_partitions_are_exact(bundle_root, user_file, outdir):
+    res = gg.decompose([str(user_file)], datasets=["dd", "gnomad"], vs=["AM", "mpc"], out=outdir,
+                       formats=["png"])
+    pt = res["partition"]
+    cells = pt["gene_only"] + pt["within_only"] + pt["both"] + pt["neither"]
+    np.testing.assert_allclose(cells.to_numpy(), pt["total"].to_numpy(), atol=1e-12)
+    dp = res["depletion_partition"]
+    cells = dp["gene_only"] + dp["within_only"] + dp["both"] + dp["neither"]
+    np.testing.assert_allclose(cells.to_numpy(), dp["total"].to_numpy(), atol=1e-9)
+    assert set(res["levels"]["method"]) == {"avg_am_popeve", "AM", "mpc"}
+
+
+# ------------------------------------------------------------------ explain
+def test_explain_with_shapley(bundle_root, user_file, outdir):
+    res = gg.explain([str(user_file)], vs=["AM", "popEVE", "cadd"], genes=60, shapley=True,
+                     shapley_features=["rsasa", "foldx_ddg", "plddt"], out=outdir, formats=["png"])
+    tr = res["tracking"]
+    assert {"avg_am_popeve", "AM"} <= set(tr["method"])
+    assert tr["tracking"].is_between(0, 1).all()
+    sh = res["shapley"]
+    assert sh.height > 0
+    assert (outdir / "utility.tsv").exists()
+
+
+# ------------------------------------------------------------------ chives
+def test_chives_train_and_reuse(bundle_root, outdir):
+    pytest.importorskip("sklearn")
+    res = gg.chives_train(name="CHIVES_test", methods=["AM", "popEVE"], max_iter=15, folds=3, fit_cap=50_000,
+                          out=outdir, figures=False, vs="none")
+    ev = res["evaluation"]
+    d = ev.filter((pl.col("dataset") == "gnomad") & (pl.col("metric") == "depletion@0.95"))["value"][0]
+    assert d > 0.1
+    # the registered model is usable by name in other commands
+    b = gg.bench(["CHIVES_test"], datasets=["dd"], vs="none", out=outdir / "reuse", figures=False, n_boot=10)
+    assert b["results"].height > 0
+
+
+# ------------------------------------------------------------------ report + CLI
+def test_report(bundle_root, user_file, outdir):
+    res = gg.report([str(user_file)], vs=["AM"], datasets=["dd", "clinvar_balanced"], out=outdir,
+                    formats=["png"])
+    html = next(outdir.glob("*.html")).read_text()
+    assert "avg_am_popeve" in html and "data:image/png;base64" in html
+    assert res.outdir == outdir
+
+
+def test_cli_bench_with_resource_limits(bundle_root, user_file, outdir, capsys):
+    rc = cli(["bench", str(user_file), "--datasets", "dd", "--vs", "AM", "--no-figures", "--out", str(outdir),
+              "--threads", "1", "--max-memory", "1G"])
+    assert rc == 0
+    t = pl.read_csv(outdir / "results.tsv", separator="\t")
+    assert {"avg_am_popeve", "AM"} <= set(t["method"])
+    run = json.loads((outdir / "run.json").read_text())
+    assert run["budget"].startswith("1 threads, memory budget 1.0G")
+
+
+def test_cli_reports_bad_input_cleanly(bundle_root, tmp_path, capsys):
+    bad = tmp_path / "bad.tsv"
+    bad.write_text("foo\tbar\n1\t2\n")
+    rc = cli(["bench", str(bad), "--datasets", "dd", "--no-figures", "--out", str(tmp_path / "o")])
+    assert rc != 0
+    assert "chrom" in capsys.readouterr().err

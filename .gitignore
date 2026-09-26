@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.pytest_tmp/
+scratch/
+.ruff_cache/
+build/
+dist/
+ggym_out/
+/pr1.diff
+/review/

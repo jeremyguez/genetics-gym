@@ -1,0 +1,83 @@
+# Benchmark datasets shipped in the data bundles.
+#   kind: binary (is_pos) | continuous (value) | counts (observed / expected)
+#   bundle: core (labelled variants) | full (whole missense universe)
+datasets:
+  dd:
+    label: DDD
+    kind: binary
+    bundle: core
+    type: de novo
+    description: De novo missense variants in developmental disorders (cases) vs controls
+    citation: See the GeneticsGym manuscript (Methods)
+  chd:
+    label: CHD
+    kind: binary
+    bundle: core
+    type: de novo
+    description: De novo missense variants in congenital heart disease vs controls
+    citation: See the GeneticsGym manuscript (Methods)
+  asd:
+    label: ASD
+    kind: binary
+    bundle: core
+    type: de novo
+    description: De novo missense variants in autism vs controls
+    citation: See the GeneticsGym manuscript (Methods)
+  schema:
+    label: SCHEMA
+    kind: binary
+    bundle: core
+    type: case-control
+    description: Rare missense variants in schizophrenia cases vs controls
+    citation: See the GeneticsGym manuscript (Methods)
+  epi25:
+    label: Epi25
+    kind: binary
+    bundle: core
+    type: case-control
+    description: Rare missense variants in epilepsy cases vs controls
+    citation: See the GeneticsGym manuscript (Methods)
+  asc:
+    label: ASC
+    kind: binary
+    bundle: core
+    type: case-control
+    description: Rare missense variants in autism cases vs controls (Autism Sequencing Consortium)
+    citation: See the GeneticsGym manuscript (Methods)
+  clinvar:
+    label: ClinVar
+    kind: binary
+    bundle: core
+    type: clinical
+    description: ClinVar pathogenic / likely pathogenic vs benign / likely benign
+    citation: See the GeneticsGym manuscript (Methods)
+    leakage: Labels used to train or calibrate several predictors; strongly ascertained at the gene level.
+  clinvar_balanced:
+    label: ClinVar (balanced)
+    kind: binary
+    bundle: core
+    type: clinical
+    description: ClinVar in genes whose pathogenic fraction is between 0.4 and 0.6
+    citation: See the GeneticsGym manuscript (Methods)
+    leakage: Labels used to train or calibrate several predictors.
+  genebass:
+    label: Genebass
+    kind: binary
+    bundle: core
+    type: association
+    description: Missense variants associated with UK Biobank phenotypes (Genebass) vs tested non-associated variants
+    citation: See the GeneticsGym manuscript (Methods)
+  fine_mapped:
+    label: Fine-mapped GWAS
+    kind: binary
+    bundle: core
+    type: association
+    description: Fine-mapped causal missense variants from GWAS vs non-causal
+    citation: See the GeneticsGym manuscript (Methods)
+  gnomad:
+    label: gnomAD v4 depletion
+    kind: counts
+    bundle: full
+    type: population
+    description: Rare missense variants newly observed in gnomAD v4 (absent from gnomAD v2 and UK Biobank), observed vs expected
+    citation: See the GeneticsGym manuscript (Methods)

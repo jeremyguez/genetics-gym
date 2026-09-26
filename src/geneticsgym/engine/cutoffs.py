@@ -1,0 +1,132 @@
+"""Operating points for each merge scheme.
+
+* outer : each method's own genome-wide cutoff (all rows it scores)
+* inner : cutoff over the universe rows scored by every compared method
+* h2h   : cutoff over the universe rows scored by both methods of the pair
+
+Exact inner / head-to-head cutoffs for arbitrary method sets need the full
+bundle. The core bundle stores them for the published predictors (all 17 for
+inner, every pair for h2h at q = 0.90, 0.95, 0.99); otherwise the method's own
+genome-wide cutoff is used and a warning says so.
+"""
+
+from __future__ import annotations
+
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+
+from geneticsgym import resources
+from geneticsgym.log import info, warn
+from geneticsgym.methods.aligned import BuiltinData, MethodData
+from geneticsgym.metrics.cutoffs import cutoffs_from_values
+
+
+class CutoffResolver:
+    def __init__(self, mdatas: list[MethodData], bundle):
+        self.mdatas = {md.name: md for md in mdatas}
+        self.bundle = bundle
+        self._arrays: dict[str, np.ndarray] = {}
+        self._inner: dict[tuple, float] = {}
+        self._pair: dict[tuple, float] = {}
+        self._lock = threading.Lock()
+
+    def _universe(self, name: str) -> np.ndarray:
+        with self._lock:
+            if name not in self._arrays:
+                self._arrays[name] = self.mdatas[name].universe()
+            return self._arrays[name]
+
+    def prepare_pairs(self, pairs: list[tuple[str, str]], qs: list[float]) -> None:
+        """Compute, before any threaded evaluation, the pair cutoffs the bundle does not store."""
+        todo = []
+        for a, b in pairs:
+            ma, mb = self.mdatas[a], self.mdatas[b]
+            for q in qs:
+                if (a, b, q) in self._pair:
+                    continue
+                if isinstance(ma, BuiltinData) and isinstance(mb, BuiltinData):
+                    ca, cb = ma.stored_pair_cutoff(b, q), mb.stored_pair_cutoff(a, q)
+                    if ca is not None and cb is not None:
+                        self._pair[(a, b, q)], self._pair[(b, a, q)] = ca, cb
+                        continue
+                todo.append((a, b))
+                break
+        if not todo:
+            return
+        if not self.bundle.has_full:
+            warn("Head-to-head cutoffs involving user methods need the full bundle for the exact pair "
+                 "intersection; using each method's own genome-wide cutoff instead.")
+            for a, b in todo:
+                for q in qs:
+                    self._pair[(a, b, q)], self._pair[(b, a, q)] = self.mdatas[a].cutoff(q), self.mdatas[b].cutoff(q)
+            return
+        for n in dict.fromkeys(x for ab in todo for x in ab):
+            self._universe(n)
+        n_rows = self.bundle.universe_rows
+
+        def task(ab):
+            a, b = ab
+            ua, ub = self._arrays[a], self._arrays[b]
+            mask = np.isfinite(ua) & np.isfinite(ub)
+            return a, b, cutoffs_from_values(ua[mask], qs), cutoffs_from_values(ub[mask], qs)
+
+        workers = resources.budget().workers_for(n_rows * 20, cap=len(todo))
+        info(f"  pair cutoffs on the universe: {len(todo)} pairs, {workers} worker(s)")
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for a, b, ca, cb in ex.map(task, todo):
+                for q in qs:
+                    self._pair[(a, b, q)], self._pair[(b, a, q)] = ca[q], cb[q]
+
+    def prepare_inner(self, names: list[str], qs: list[float]) -> None:
+        for n in names:
+            for q in qs:
+                self.inner(n, q, names)
+
+    def release(self) -> None:
+        self._arrays.clear()
+
+    def outer(self, name: str, q: float, kind: str = "s") -> float:
+        return self.mdatas[name].cutoff(q, kind)
+
+    def inner(self, name: str, q: float, names: list[str]) -> float:
+        key = (name, q, tuple(sorted(names)))
+        if key in self._inner:
+            return self._inner[key]
+        md = self.mdatas[name]
+        builtin_names = set(self.bundle.core_manifest.get("methods", []))
+        val = None
+        if isinstance(md, BuiltinData) and set(names) == builtin_names:
+            val = md.stored_inner_cutoff(q)
+        if val is None and self.bundle.has_full:
+            mask = np.logical_and.reduce([np.isfinite(self._universe(n)) for n in names])
+            for n in names:
+                self._inner[(n, q, tuple(sorted(names)))] = cutoffs_from_values(self._universe(n)[mask], [q])[q]
+            val = self._inner[key]
+        if val is None:
+            warn("Inner-merge cutoffs for this method set need the full bundle; using each method's own "
+                 "genome-wide cutoff instead.")
+            val = md.cutoff(q)
+        self._inner[key] = val
+        return val
+
+    def pair(self, a: str, b: str, q: float) -> tuple[float, float]:
+        key = (a, b, q)
+        if key in self._pair:
+            return self._pair[key], self._pair[(b, a, q)]
+        ma, mb = self.mdatas[a], self.mdatas[b]
+        ca = cb = None
+        if isinstance(ma, BuiltinData) and isinstance(mb, BuiltinData):
+            ca, cb = ma.stored_pair_cutoff(b, q), mb.stored_pair_cutoff(a, q)
+        if (ca is None or cb is None) and self.bundle.has_full:
+            ua, ub = self._universe(a), self._universe(b)
+            mask = np.isfinite(ua) & np.isfinite(ub)
+            ca = cutoffs_from_values(ua[mask], [q])[q]
+            cb = cutoffs_from_values(ub[mask], [q])[q]
+        if ca is None or cb is None:
+            warn("Head-to-head cutoffs involving user methods need the full bundle for the exact pair "
+                 "intersection; using each method's own genome-wide cutoff instead.")
+            ca, cb = ma.cutoff(q), mb.cutoff(q)
+        self._pair[key], self._pair[(b, a, q)] = ca, cb
+        return ca, cb
