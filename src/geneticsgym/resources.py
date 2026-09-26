@@ -21,11 +21,71 @@ _THREAD_ENV_VARS = (
 )
 
 
+_CGROUP_ROOT = "/sys/fs/cgroup"
+
+
+def _read(path: str) -> str | None:
+    try:
+        with open(path) as fh:
+            return fh.read().strip()
+    except OSError:
+        return None
+
+
+def _cgroup_v2_dirs(root: str) -> list[str]:
+    """This process's cgroup v2 directory and its ancestors (limits can sit on a parent)."""
+    rel = None
+    for line in (_read("/proc/self/cgroup") or "").splitlines():
+        if line.startswith("0::"):
+            rel = line[3:].strip("/")
+    if rel is None or not os.path.exists(os.path.join(root, "cgroup.controllers")):
+        return []
+    parts = [p for p in rel.split("/") if p]
+    return [os.path.join(root, *parts[:i]) for i in range(len(parts), -1, -1)]
+
+
+def cgroup_cpu_limit(root: str | None = None) -> float | None:
+    """CPU quota imposed by a container or job scheduler, in CPUs (None if unlimited)."""
+    root = root or _CGROUP_ROOT
+    limits = []
+    for d in _cgroup_v2_dirs(root):
+        fields = (_read(os.path.join(d, "cpu.max")) or "").split()
+        if len(fields) == 2 and fields[0] != "max":
+            limits.append(int(fields[0]) / int(fields[1]))
+    quota = _read(os.path.join(root, "cpu", "cpu.cfs_quota_us"))
+    period = _read(os.path.join(root, "cpu", "cpu.cfs_period_us"))
+    if quota and period and int(quota) > 0:
+        limits.append(int(quota) / int(period))
+    return min(limits) if limits else None
+
+
+def cgroup_memory(root: str | None = None) -> tuple[int, int] | None:
+    """(limit, currently used) bytes of the tightest cgroup memory limit, or None."""
+    root = root or _CGROUP_ROOT
+    best = None
+    for d in _cgroup_v2_dirs(root):
+        limit = _read(os.path.join(d, "memory.max"))
+        if limit and limit != "max":
+            used = int(_read(os.path.join(d, "memory.current")) or 0)
+            if best is None or int(limit) - used < best[0] - best[1]:
+                best = (int(limit), used)
+    if best is None:
+        limit = _read(os.path.join(root, "memory", "memory.limit_in_bytes"))
+        if limit and int(limit) < 1 << 60:
+            used = int(_read(os.path.join(root, "memory", "memory.usage_in_bytes")) or 0)
+            best = (int(limit), used)
+    return best
+
+
 def available_cpus() -> int:
     try:
-        return len(os.sched_getaffinity(0))
+        n = len(os.sched_getaffinity(0))
     except (AttributeError, OSError):
-        return os.cpu_count() or 1
+        n = os.cpu_count() or 1
+    quota = cgroup_cpu_limit()
+    if quota is not None:
+        n = min(n, max(1, int(quota)))
+    return n
 
 
 def _meminfo() -> dict[str, int]:
@@ -40,7 +100,7 @@ def _meminfo() -> dict[str, int]:
     return out
 
 
-def total_memory() -> int:
+def _host_total_memory() -> int:
     info = _meminfo()
     if "MemTotal" in info:
         return info["MemTotal"]
@@ -50,9 +110,16 @@ def total_memory() -> int:
         return 8 * 1024**3
 
 
+def total_memory() -> int:
+    host = _host_total_memory()
+    cg = cgroup_memory()
+    return min(host, cg[0]) if cg else host
+
+
 def available_memory() -> int:
-    info = _meminfo()
-    return info.get("MemAvailable", total_memory() // 2)
+    avail = _meminfo().get("MemAvailable", _host_total_memory() // 2)
+    cg = cgroup_memory()
+    return min(avail, max(0, cg[0] - cg[1])) if cg else avail
 
 
 def current_rss() -> int:

@@ -29,6 +29,51 @@ def test_workers_bounded_by_threads_and_memory(monkeypatch):
     assert b.workers_for(1, cap=3) == 3
 
 
+def _fake_cgroup(monkeypatch, tmp_path, proc_cgroup, files):
+    for rel, content in files.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content)
+    real_read = resources._read
+    monkeypatch.setattr(resources, "_read",
+                        lambda path: proc_cgroup if path == "/proc/self/cgroup" else real_read(path))
+    monkeypatch.setattr(resources, "_CGROUP_ROOT", str(tmp_path))
+
+
+def test_cgroup_v2_limits_use_tightest_ancestor(monkeypatch, tmp_path):
+    _fake_cgroup(monkeypatch, tmp_path, "0::/job/step\n", {
+        "cgroup.controllers": "cpu memory",
+        "cpu.max": "max 100000",
+        "job/cpu.max": "400000 100000",
+        "job/step/cpu.max": "max 100000",
+        "job/memory.max": str(8 * 1024**3),
+        "job/memory.current": str(3 * 1024**3),
+        "job/step/memory.max": "max",
+    })
+    assert resources.cgroup_cpu_limit() == 4.0
+    assert resources.cgroup_memory() == (8 * 1024**3, 3 * 1024**3)
+    assert resources.available_cpus() <= 4
+    assert resources.total_memory() <= 8 * 1024**3
+    assert resources.available_memory() <= 5 * 1024**3
+
+
+def test_cgroup_v1_limits_and_unlimited(monkeypatch, tmp_path):
+    _fake_cgroup(monkeypatch, tmp_path, "4:memory:/docker/x\n", {
+        "cpu/cpu.cfs_quota_us": "150000",
+        "cpu/cpu.cfs_period_us": "100000",
+        "memory/memory.limit_in_bytes": str(2 * 1024**3),
+        "memory/memory.usage_in_bytes": str(1024**3),
+    })
+    assert resources.cgroup_cpu_limit() == 1.5
+    assert resources.cgroup_memory() == (2 * 1024**3, 1024**3)
+    assert resources.available_cpus() == 1
+
+    _fake_cgroup(monkeypatch, tmp_path / "none", "0::/\n", {
+        "cgroup.controllers": "", "cpu.max": "max 100000", "memory.max": "max",
+    })
+    assert resources.cgroup_cpu_limit() is None and resources.cgroup_memory() is None
+
+
 def test_configure_precedence(monkeypatch):
     for var in resources._THREAD_ENV_VARS:
         monkeypatch.setenv(var, "1")

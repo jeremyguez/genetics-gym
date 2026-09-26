@@ -374,6 +374,11 @@ RAM (at most 70% of the total). Each parallel step estimates the memory of one w
 swapping. Large arrays (the 80 M-row universe) are loaded once and shared between threads; within-gene rankings are
 processed in gene chunks of bounded size.
 
+**Containers and clusters.** "Available" means what the process is actually allowed to use: the CPU affinity set
+(SLURM `--cpus-per-task`, `taskset`) and cgroup limits (Docker `--cpus`/`--memory`, Kubernetes limits, SLURM or
+systemd memory caps, cgroup v1 and v2). Inside `docker run --cpus=4 --memory=6g`, the defaults become 3 threads and
+a budget of ~4 GB, not the host's totals.
+
 **Changing them** (first match wins):
 
 | Where | Example |
