@@ -155,7 +155,8 @@ class Bundle:
         parts = [str(self.root.resolve())]
         for d, ok in ((self.core_dir, self.has_core), (self.full_dir, self.has_full)):
             if ok:
-                parts.append(json.loads((d / "manifest.json").read_text()).get("built_at", ""))
+                man = json.loads((d / "manifest.json").read_text())
+                parts += [man.get("built_at", ""), man.get("part", ""), ",".join(man.get("methods", []))]
         return hashlib.sha1("|".join(parts).encode()).hexdigest()[:10]
 
     @cached_property

@@ -43,7 +43,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 geneticsgym = ["methods/*.yaml", "datasets/*.yaml", "chives/*.yaml", "report/*.html", "figures/r/*.R",
-               "data/resources/*.tsv.gz", "figures/paper/*.R", "figures/paper/*/*.R", "figures/paper/static/*"]
+               "data/resources/*.tsv.gz", "data/LICENSES.md", "figures/paper/*.R", "figures/paper/*/*.R", "figures/paper/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

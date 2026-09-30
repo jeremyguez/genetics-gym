@@ -89,6 +89,7 @@ FIGURES = {f.id: f for f in [
            (("fig4", "features"), ("fig4", "shapley")), _grid("pa pb pc pd", 7.5, 7.75), dpi=170, heavy=True),
 ]}
 ALIASES = {"fig": "fig", "figure": "fig", "ed": "ed", "edf": "ed", "extended": "ed"}
+FEATURE_FIGURES = {"fig4", "fig5", "ed10"}
 
 
 def parse(token: str) -> tuple[str, str | None]:
@@ -110,15 +111,25 @@ def rscript_command(work: Path) -> list[str]:
     return shlex.split(cmd.replace("{dir}", str(work)))
 
 
+def missing_note(fid: str, missing: dict[str, list[str]]) -> str | None:
+    """Caption naming what the figure lacks: ``missing`` holds the absent method and feature labels."""
+    names = missing.get("methods", []) + (missing.get("features", []) if fid in FEATURE_FIGURES else [])
+    if not names:
+        return None
+    return f"Not shown: {', '.join(names)} (restricted licenses; `ggym data download --internal`)."
+
+
 def render(fid: str, panel: str | None, root: Path, out: Path,
-           fill: Callable[[Figure, Path, Path], None] | None = None) -> list[Path]:
+           fill: Callable[[Figure, Path, Path], None] | None = None, note: str | None = None) -> list[Path]:
     """Draw figure ``fid`` (or one panel) from the ``ggym paper`` tables under ``root`` into ``out``.
 
-    ``fill(figure, root, data_dir)`` writes the script's input tables (default: the tool's builders).
+    ``fill(figure, root, data_dir)`` writes the script's input tables (default: the tool's builders);
+    ``note`` is added as a caption.
     """
     from geneticsgym.figures import paper_inputs
 
     fig = FIGURES[fid]
+    root, out = Path(root).resolve(), Path(out).resolve()
     work = out / "work" / fid
     if work.exists():
         shutil.rmtree(work)
@@ -128,6 +139,8 @@ def render(fid: str, panel: str | None, root: Path, out: Path,
     for f in fig.static:
         shutil.copy(HERE / "static" / f, work / "data" / f)
     (fill or paper_inputs.build)(fig, root, work / "data")
+    if note:
+        (work / "ggym_note.txt").write_text(note + "\n")
     name = fid + (panel or "")
     if panel:
         expr, w, h = fig.panels[panel]

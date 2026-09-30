@@ -299,8 +299,11 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
             record(panel, step, status, round(time.time() - t0, 1))
     else:
         _run_parallel(todo, after, jobs, version, quick, root, figures, data, record)
+    from geneticsgym.data.bundle import get_bundle
+    from geneticsgym.data.split import missing
+
     (root / "paper.json").write_text(json.dumps({"version": version, "quick": quick, "datasets": VERSIONS[version],
-                                                 "panels": wanted}, indent=2))
+                                                 "panels": wanted, "missing": missing(get_bundle(data))}, indent=2))
     info(f"Manuscript panels written to {root} in {time.time() - t_all:.0f}s")
     return pl.DataFrame(list(rows.values()))
 
@@ -406,6 +409,7 @@ def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quic
     from geneticsgym.figures import paper_figures as PF
 
     root = Path(out) / (f"{version}-quick" if quick else version)
+    meta = json.loads((root / "paper.json").read_text()) if (root / "paper.json").exists() else {}
     written = []
     for fid, panel in figs:
         missing = [f"{p}/{s}" for p, s in PF.FIGURES[fid].steps if not (root / p / s / "run.json").exists()]
@@ -413,7 +417,8 @@ def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quic
             warn(f"{fid}{panel or ''}: steps not done ({', '.join(missing)}); figure skipped")
             continue
         try:
-            written += PF.render(fid, panel, root, root / "figures")
+            written += PF.render(fid, panel, root, root / "figures",
+                                 note=PF.missing_note(fid, meta.get("missing") or {}))
         except Exception as e:  # noqa: BLE001 - one figure must not stop the others
             warn(f"{fid}{panel or ''}: {e}")
     return written

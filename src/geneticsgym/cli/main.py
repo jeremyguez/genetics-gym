@@ -312,6 +312,11 @@ def build_parser() -> argparse.ArgumentParser:
     dl.add_argument("--bundle", choices=["core", "full", "all"], default="core")
     dl.add_argument("--url", help="base URL or local folder holding the bundle archives")
     dl.add_argument("--data")
+    dl.add_argument("--internal", action="store_true",
+                    help="also add CADD, M-CAP, FoldX and PrimateAI-3D (Broad Institute accounts, `gcloud auth login`)")
+    dl.add_argument("--internal-url", help="gs:// URL or local folder holding the internal archives")
+    dl.add_argument("--pai3d-contacted", action="store_true", default=None,
+                    help="you contacted Konrad Karczewski about reusing PrimateAI-3D (skips the question)")
     b = dsub.add_parser("build", help="build bundles from source tables (maintainers)")
     b.add_argument("--scores", required=True)
     b.add_argument("--oe")
@@ -668,9 +673,11 @@ def _datasets_cmd(args, ap) -> int:
 def _data_cmd(args, ap) -> int:
     from geneticsgym.data import download
     from geneticsgym.data.bundle import get_bundle
+    from geneticsgym.data.split import missing_labels
 
     if args.data_cmd == "download":
-        download.download(args.bundle, url=args.url, data=args.data)
+        download.download(args.bundle, url=args.url, data=args.data, internal=args.internal,
+                          internal_url=args.internal_url, pai3d_contacted=args.pai3d_contacted)
     elif args.data_cmd == "build":
         from pathlib import Path
 
@@ -690,10 +697,16 @@ def _data_cmd(args, ap) -> int:
         print(f"full bundle: {'installed' if b.has_full else 'missing (ggym data download --bundle full)'}")
         if b.has_core:
             m = b.core_manifest
-            print(f"  version {m['data_version']}, built {m['built_at']}, {m['n_benchmark_rows']:,} labelled rows")
+            print(f"  version {m['data_version']}, built {m['built_at']}, {m['n_benchmark_rows']:,} labelled rows, "
+                  f"{len(m['methods'])} methods")
         if b.has_full:
             m = b.full_manifest
             print(f"  universe: {m['n_rows']:,} (variant, gene) rows, {len(m['features'])} features")
+        missing = missing_labels(b) if b.has_core or b.has_full else []
+        if missing:
+            print(f"  open data: {', '.join(missing)} not installed (ggym data download --internal)")
+        elif b.has_core or b.has_full:
+            print("  complete data (open + internal)")
     return 0
 
 

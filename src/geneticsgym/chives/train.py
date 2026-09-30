@@ -59,7 +59,10 @@ def resolve_features(features: str | list[str] | None, available: list[str]) -> 
         for tok in features.split(","):
             tok = tok.strip()
             if tok in PRESETS:
-                out += PRESETS[tok]
+                absent = [f for f in PRESETS[tok] if f not in available]
+                if absent:
+                    warn(f"{tok}: {', '.join(absent)} not in the installed data, left out")
+                out += [f for f in PRESETS[tok] if f in available]
             elif tok:
                 out.append(tok)
         features = out

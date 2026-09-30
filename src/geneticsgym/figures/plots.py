@@ -197,7 +197,10 @@ def win_matrix(pairs: pl.DataFrame, ranking: pl.DataFrame, methods: dict, datase
         win, lose = (a, b) if r["winner"] == "a" else (b, a)
         i, j = pos[win], pos[lose]
         p = r["p_value"]
-        t = "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else "ns"
+        if p is None or not np.isfinite(p):
+            t = "ns"
+        else:
+            t = "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else "ns"
         if i < j:
             tier[i, j] = t
         else:

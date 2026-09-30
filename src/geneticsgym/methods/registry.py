@@ -35,6 +35,8 @@ import yaml
 
 from geneticsgym import config
 from geneticsgym.data.bundle import Bundle, get_bundle
+from geneticsgym.data.split import LABELS as RESTRICTED_LABELS
+from geneticsgym.data.split import RESTRICTED_METHODS
 
 FILE_SUFFIXES = (".parquet", ".pq", ".tsv", ".csv", ".txt", ".gz", ".bgz", ".tsv.gz", ".csv.gz")
 
@@ -255,6 +257,9 @@ def resolve(tokens: list[str] | str | None, bundle: Bundle | None = None,
             add(Method(**reg[tok]))
         elif _looks_like_file(tok):
             add(method_from_file(tok, direction=direction, training=training))
+        elif low in {n.lower() for m in RESTRICTED_METHODS for n in (m, RESTRICTED_LABELS[m])}:
+            raise ValueError(f"{tok} is in the internal part of the data (Broad Institute accounts): "
+                             "`ggym data download --internal`.")
         else:
             raise ValueError(
                 f"Unknown method {tok!r}. Use a published id ({', '.join(builtin)}), "

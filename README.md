@@ -66,18 +66,34 @@ ggym data info          # installed bundles
 
 ## 2. Data bundles
 
-Data are versioned separately from the code (current data version: `2026.09`).
+Data are versioned separately from the code (current data version: `2026.10.2`).
 
-| Bundle | Size | Content | Needed for |
+| Bundle | Size (open + internal) | Content | Needed for |
 |---|---|---|---|
-| `core` | ~0.5 GB | labelled variants of the 10 labelled benchmarks, the 17 published scores on them, their genome-wide cutoffs, per-gene means and within-gene percentiles, gene constraint (LOEUF, s_het) | `bench`, `compare`, `decompose` on labelled benchmarks |
-| `full` | ~15 GB | every possible missense (variant, gene) row of the genome (~80 M) with the 17 scores, gnomAD v4 observed / expected counts, gnomAD v2 + UK Biobank observed / expected counts and residue / site features | gnomAD depletion benchmark, `explain`, `chives train`, gene statistics of user methods without an `ensg` column |
+| `core` | 0.6 + 0.2 GB | labelled variants of the 10 labelled benchmarks, the published scores on them, their genome-wide cutoffs, per-gene means and within-gene percentiles, gene constraint (LOEUF, s_het), ProteinGym | `bench`, `compare`, `decompose` on labelled benchmarks |
+| `full` | 3.6 + 0.9 GB | every possible missense (variant, gene) row of the genome (~80 M) with the scores, gnomAD observed / expected counts (current and manuscript v2.2 definitions) and residue / site features | gnomAD depletion benchmark, `explain`, `chives train`, gene statistics of user methods without an `ensg` column |
+
+Each bundle comes in two parts:
+
+- **open** (Zenodo, [doi:10.5281/zenodo.23072078](https://doi.org/10.5281/zenodo.23072078), CC BY 4.0): 14 of the
+  17 predictors and 48 of the 49 residue features. `ggym data download` installs it.
+- **internal**: CADD, M-CAP, PrimateAI-3D and FoldX ΔΔG, whose licenses do not allow open redistribution. It sits in
+  a bucket readable by Broad Institute accounts (`gcloud auth login` with your `@broadinstitute.org` account) and
+  `--internal` adds it to the installed bundles. PrimateAI-3D is under an Illumina academic license held by
+  Konrad Karczewski: the first `--internal` download asks whether you contacted him (konradk@broadinstitute.org)
+  about its reuse, and leaves PrimateAI-3D out until you did.
 
 ```bash
-ggym data download                     # core
-ggym data download --bundle full       # full (or --bundle all)
-ggym data download --url /path/or/url  # from a mirror or a local folder with the archives
+ggym data download                          # core, open part
+ggym data download --bundle all             # core + full
+ggym data download --bundle all --internal  # + CADD, M-CAP, PrimateAI-3D, FoldX (Broad accounts)
+ggym data download --url /path/or/url       # from a mirror or a local folder with the archives
 ```
+
+Without the internal part every analysis runs on the methods and features installed: `all` means the 14 open
+methods, the CHIVES feature preset drops FoldX, and the manuscript figures leave CADD, M-CAP, PrimateAI-3D (and
+FoldX) out with a caption saying so. `ggym data info` tells which part is installed. The sources and licenses
+of every value are in [`src/geneticsgym/data/LICENSES.md`](src/geneticsgym/data/LICENSES.md).
 
 Bundles go to `~/.cache/geneticsgym/data/<version>/` by default. Change it with `GGYM_DATA=/big/disk/ggym`, `--data`
 on any command, or `ggym config set data_dir /big/disk/ggym`. Downloads are checked against their SHA-256.
@@ -104,7 +120,8 @@ on any command, or `ggym config set data_dir /big/disk/ggym`. Downloads are chec
 ### Built-in methods
 
 AlphaMissense (`AM`), popEVE, MPC (`mpc`), MisFit-S / MisFit-D, gMVP, M-CAP, PrimateAI-3D (`PAI3D`), CPT, ESM-1b,
-ESM-1v, EVE, GPN-MSA, CADD, PolyPhen-2, SIFT and phyloP. `ggym methods list` shows the names and their training flags.
+ESM-1v, EVE, GPN-MSA, CADD, PolyPhen-2, SIFT and phyloP (CADD, M-CAP and PrimateAI-3D come with the internal part).
+`ggym methods list` shows the installed ones and their training flags.
 All bundled scores are oriented so that **higher = more deleterious**.
 
 ## 3. Your method: input format
@@ -480,7 +497,9 @@ Figs. 2, 4, 5, 8) match it up to the placement of a few labels; the others diffe
 and bootstraps are refitted on other random draws; see `scratch/v03/validate.py` for the comparison, number by number).
 
 The gnomAD analyses use the inner merge (the variants scored by all 17 methods). The manuscript's tables were
-computed by research scripts; `ggym paper` computes them from the bundles.
+computed by research scripts; `ggym paper` computes them from the bundles. The manuscript's numbers need the
+internal part (`ggym data download --bundle all --internal`); on the open part alone, every figure is drawn without
+CADD, M-CAP, PrimateAI-3D and FoldX, and the inner merge is the variants scored by the 14 open methods.
 
 ## 11. Worked example: an ad-hoc method
 
@@ -494,7 +513,7 @@ python examples/make_demo_inputs.py --out demo_inputs
 ggym bench demo_inputs/avg_am_popeve.parquet -d dd,clinvar_balanced,gnomad
 ggym compare demo_inputs/avg_am_popeve.parquet all -d dd,clinvar_balanced -m enrichment@0.95,auroc
 ggym decompose demo_inputs/avg_am_popeve.parquet -d dd,gnomad --vs AM,popEVE
-ggym explain demo_inputs/avg_am_popeve.parquet --vs AM,popEVE,cadd,esm1b
+ggym explain demo_inputs/avg_am_popeve.parquet --vs AM,popEVE,gpn_msa,esm1b
 ggym bench demo_inputs/noisy_am_chr22.tsv.gz --direction lower -d demo_inputs/clinvar_constrained.tsv \
     -m auroc,examples/my_stats.py:precision_top1pct
 ggym report demo_inputs/avg_am_popeve.parquet --full
@@ -513,14 +532,17 @@ ggym report demo_inputs/avg_am_popeve.parquet --full
 | `figure_formats` | `png,svg` | default figure formats |
 
 Environment variables: `GGYM_DATA` (data folder), `GGYM_CACHE` (aligned-file cache), `GGYM_CONFIG_DIR` (config and
-method registry), `GGYM_THREADS`, `GGYM_MAX_MEMORY`, `GGYM_DATA_URL` (download mirror).
+method registry), `GGYM_THREADS`, `GGYM_MAX_MEMORY`, `GGYM_DATA_URL` (download mirror of the open part),
+`GGYM_INTERNAL_URL` (location of the internal part), `GGYM_GCS_TOKEN` (Google access token, instead of `gcloud`).
 
 ## 13. Troubleshooting
 
 | Message / symptom | Fix |
 |---|---|
-| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.09/` |
+| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.10.2/` |
 | `... needs the full data bundle` | `ggym data download --bundle full` |
+| `cadd is in the internal part of the data` (or `mcap`, `PAI3D`) | `ggym data download --internal` (Broad accounts) |
+| `Access denied to gs://genetics-gym-internal/...` | log in with your Broad account: `gcloud auth login`, check `gcloud auth list` |
 | `need columns chrom, pos, ref, alt` | rename your key columns or provide a `variant` column |
 | `cannot tell which column holds the score` | name it `score` or pass `file:column` |
 | low coverage warning | check the genome build (GRCh38) and that alleles are on the forward strand |
@@ -548,7 +570,7 @@ src/geneticsgym/
   api.py              Python API
   resources.py        thread / memory budget
   config.py           user configuration and paths
-  data/               bundle reader, builder, downloader
+  data/               bundle reader, builder, downloader, open / internal parts (split.py), LICENSES.md
   methods/            built-in registry, user files (reading, keys, alignment, cache)
   datasets/           built-in and user benchmarks
   metrics/            cutoffs, enrichment, curves (AUROC / AUPRC / pAUC, DeLong, bootstrap), depletion

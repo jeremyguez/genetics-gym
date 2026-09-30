@@ -8,5 +8,6 @@ scratch/
 build/
 dist/
 ggym_out/
+ggym_paper/
 /pr1.diff
 /review/
