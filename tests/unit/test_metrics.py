@@ -157,6 +157,93 @@ def test_auprc_perfect_and_random():
     assert curves.auprc_value(y, rng.normal(size=y.size)) == pytest.approx(0.1, abs=0.02)
 
 
+def _pauc_loop(y, s, x):
+    r = curves.RankedLabels(y, s)
+    tp, fp, P, N = r.curve()
+    tpr, fpr = np.r_[0.0, tp / P], np.r_[0.0, fp / N]
+    raw = 0.0
+    for i in range(1, fpr.size):
+        f0, f1, t0, t1 = fpr[i - 1], fpr[i], tpr[i - 1], tpr[i]
+        if f0 >= x:
+            break
+        if f1 > x:
+            t1, f1 = t0 + (t1 - t0) * (x - f0) / (f1 - f0), x
+        raw += (f1 - f0) * (t0 + t1) / 2
+    return 0.5 * (1 + (raw - x * x / 2) / (x - x * x / 2))
+
+
+def test_pauc_vectorised_matches_trapezoid_loop():
+    rng = np.random.default_rng(7)
+    y = rng.random(3000) < 0.3
+    s = np.round(rng.normal(size=y.size) + y, 1)
+    for x in (0.01, 0.05, 0.2):
+        assert curves.pauc_value(y, s, x) == pytest.approx(_pauc_loop(y, s, x))
+
+
+def test_binary_spearman_from_curve_matches_scipy():
+    from scipy.stats import spearmanr
+
+    rng = np.random.default_rng(8)
+    y = rng.random(2000) < 0.2
+    s = np.round(rng.normal(size=y.size) + y, 1)
+    r = curves.RankedLabels(y, s)
+    assert curves._spearman_from_curve(*r.curve()) == pytest.approx(spearmanr(y, s).statistic)
+    idx = rng.integers(0, y.size, y.size)
+    assert curves._spearman_from_curve(*r.curve_idx(idx)) == pytest.approx(spearmanr(y[idx], s[idx]).statistic)
+
+
+def test_index_bootstrap_equals_weight_bootstrap():
+    rng = np.random.default_rng(9)
+    y = rng.random(1000) < 0.3
+    s = np.round(rng.normal(size=y.size), 1)
+    r = curves.RankedLabels(y, s)
+    for w, idx in zip(curves._boot_weights(y.size, 5, 1), curves._boot_indices(y.size, 5, 1)):
+        for a, b in zip(r.curve(w), r.curve_idx(idx)):
+            np.testing.assert_allclose(a, b)
+
+
+def test_analytic_gate_rules():
+    assert curves.analytic_ok("auprc", 100, 5000) and not curves.analytic_ok("auprc", 99, 5000)
+    assert curves.analytic_ok("pauc", 10, 1000, 0.05) and not curves.analytic_ok("pauc", 10, 999, 0.05)
+    assert not curves.analytic_ok("spearman", 10_000, 10_000)
+
+
+@pytest.mark.parametrize("which", ["auprc", "pauc"])
+def test_analytic_ci_matches_bootstrap(which):
+    rng = np.random.default_rng(10)
+    y = rng.random(20_000) < 0.25
+    s = rng.normal(size=y.size) + 0.8 * y
+    v, lo, hi = curves.curve_metric_ci(y, s, which, 0.05, n_boot=1000)
+    vb, lob, hib = curves.curve_metric_ci(y, s, which, 0.05, n_boot=1000, analytic=False)
+    assert v == vb
+    assert (hi - lo) == pytest.approx(hib - lob, rel=0.15)
+
+
+@pytest.mark.parametrize("which", ["auprc", "pauc"])
+def test_paired_analytic_matches_bootstrap(which):
+    rng = np.random.default_rng(11)
+    y = rng.random(20_000) < 0.25
+    z = rng.normal(size=y.size)
+    a = z + 0.80 * y + 0.5 * rng.normal(size=y.size)
+    b = z + 0.75 * y + 0.5 * rng.normal(size=y.size)
+    va, vb, pa, pb = curves.paired_curve_test(y, a, b, which)
+    _, _, qa, qb = curves.paired_curve_test(y, a, b, which, n_boot=1000, analytic=False)
+    assert pa + pb == pytest.approx(1.0)
+    assert (pa < pb) == (va > vb) == (qa < qb)
+    assert min(pa, pb) == pytest.approx(min(qa, qb), abs=0.03)
+    assert curves.paired_curve_test(y, b, a, which)[2] == pytest.approx(pb)
+
+
+def test_small_sets_fall_back_to_bootstrap():
+    rng = np.random.default_rng(12)
+    y = rng.random(300) < 0.2
+    a, b = rng.normal(size=300) + y, rng.normal(size=300)
+    boot = curves.paired_curve_test(y, a, b, "auprc", n_boot=200, seed=3, analytic=False)
+    assert curves.paired_curve_test(y, a, b, "auprc", n_boot=200, seed=3) == boot
+    k = 201
+    assert all(abs(p * k - round(p * k)) < 1e-9 for p in boot[2:])
+
+
 # ------------------------------------------------------------------ metric specs
 def test_parse_metrics():
     m = parse_metric("enrichment@0.99")

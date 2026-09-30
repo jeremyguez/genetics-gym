@@ -3,8 +3,8 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "genetics-gym"
-version = "0.1.0"
+name = "ggym"
+version = "0.2.0"
 description = "Benchmark, compare and decompose missense variant effect predictors on human genetic datasets"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -27,21 +27,23 @@ dependencies = [
 
 [project.optional-dependencies]
 chives = ["scikit-learn>=1.3", "threadpoolctl>=3.1"]
-fast = ["numba>=0.59"]
-all = ["scikit-learn>=1.3", "threadpoolctl>=3.1", "numba>=0.59"]
-dev = ["pytest>=8.0", "ruff>=0.4"]
+fast = ["numba>=0.59", "treelite>=4.1", "tl2cgen>=1.0"]
+all = ["scikit-learn>=1.3", "threadpoolctl>=3.1", "numba>=0.59", "treelite>=4.1", "tl2cgen>=1.0"]
+dev = ["pytest>=8.0", "ruff>=0.4", "build>=1.0", "twine>=5.0"]
 
 [project.scripts]
 ggym = "geneticsgym.cli.main:main"
 
 [project.urls]
-Homepage = "https://github.com/genetics-gym/genetics-gym"
+Homepage = "https://github.com/jeremyguez/genetics-gym"
+Repository = "https://github.com/jeremyguez/genetics-gym"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-geneticsgym = ["methods/*.yaml", "datasets/*.yaml", "chives/*.yaml", "report/*.html"]
+geneticsgym = ["methods/*.yaml", "datasets/*.yaml", "chives/*.yaml", "report/*.html", "figures/r/*.R",
+               "data/resources/*.tsv.gz", "figures/paper/*.R", "figures/paper/*/*.R", "figures/paper/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

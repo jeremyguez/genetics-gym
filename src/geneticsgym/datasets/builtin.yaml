@@ -9,6 +9,8 @@ datasets:
     type: de novo
     description: De novo missense variants in developmental disorders (cases) vs controls
     citation: See the GeneticsGym manuscript (Methods)
+    n_cases: 31058
+    n_controls: 7281
   chd:
     label: CHD
     kind: binary
@@ -49,7 +51,8 @@ datasets:
     kind: binary
     bundle: core
     type: clinical
-    description: ClinVar pathogenic / likely pathogenic vs benign / likely benign
+    description: ClinVar (release 2026-09-23) pathogenic / likely pathogenic vs benign / likely benign, with
+      variants above 0.1% allele frequency in gnomAD v4.1 added as benign
     citation: See the GeneticsGym manuscript (Methods)
     leakage: Labels used to train or calibrate several predictors; strongly ascertained at the gene level.
   clinvar_balanced:
@@ -57,7 +60,27 @@ datasets:
     kind: binary
     bundle: core
     type: clinical
-    description: ClinVar in genes whose pathogenic fraction is between 0.4 and 0.6
+    description: ClinVar with the majority class of each gene randomly reduced to the minority size (genes with
+      at least one P/LP and one B/LB variant; seed 0), so every gene has as many P/LP as B/LB variants; in the
+      inner merge it is re-balanced on the rows scored by every compared method
+    balance_of: clinvar
+    citation: See the GeneticsGym manuscript (Methods)
+    leakage: Labels used to train or calibrate several predictors.
+  clinvar_2024:
+    label: ClinVar (2024)
+    kind: binary
+    bundle: core
+    type: clinical
+    description: The ClinVar dataset of manuscript v2.2 (P/LP vs B/LB), kept to reproduce its numbers
+    citation: See the GeneticsGym manuscript (Methods)
+    leakage: Labels used to train or calibrate several predictors; strongly ascertained at the gene level.
+  clinvar_2024_balanced:
+    label: ClinVar 2024 (balanced)
+    kind: binary
+    bundle: core
+    type: clinical
+    description: ClinVar (2024) balanced within gene as clinvar_balanced
+    balance_of: clinvar_2024
     citation: See the GeneticsGym manuscript (Methods)
     leakage: Labels used to train or calibrate several predictors.
   genebass:
@@ -74,10 +97,47 @@ datasets:
     type: association
     description: Fine-mapped causal missense variants from GWAS vs non-causal
     citation: See the GeneticsGym manuscript (Methods)
+  gnomad_chr20:
+    label: gnomAD (chr20)
+    kind: binary
+    bundle: core
+    type: population
+    description: Possible missense variants of chromosome 20 with an expected count in the gnomAD new v2 cohort,
+      positive when no rare allele is observed in its samples
+    citation: See the GeneticsGym manuscript (Extended Data Fig. 9)
+    leakage: Methods trained or tuned on human allele frequencies have seen these observations.
+  gnomad_chr20_v1:
+    label: gnomAD v1 (chr20)
+    kind: binary
+    bundle: core
+    type: population
+    description: Possible missense variants of chromosome 20 never observed in gnomAD (positives) vs observed ones
+      (the v1 site-level definition of manuscript v2.2)
+    citation: See the GeneticsGym manuscript (Extended Data Fig. 9)
+    leakage: Methods trained or tuned on human allele frequencies have seen these observations.
+  proteingym:
+    label: ProteinGym
+    kind: continuous
+    bundle: core
+    type: functional
+    table: proteingym.parquet
+    metrics: [spearman_macro]
+    description: Deep mutational scans of human proteins (ProteinGym substitutions) mapped to genomic missense
+      variants; |Spearman rho| between score and DMS fitness within each assay, averaged over assays
+    citation: Notin et al., NeurIPS 2023 (ProteinGym); see the GeneticsGym manuscript (Extended Data Fig. 7)
   gnomad:
-    label: gnomAD v4 depletion
+    label: gnomAD depletion
     kind: counts
     bundle: full
     type: population
-    description: Rare missense variants newly observed in gnomAD v4 (absent from gnomAD v2 and UK Biobank), observed vs expected
+    description: Rare missense variation in gnomAD new v2, the v4 individuals outside UK Biobank and gnomAD v2
+      (N ~ 230,747), observed vs expected
+    citation: See the GeneticsGym manuscript (Methods)
+  gnomad_v1:
+    label: gnomAD v1 depletion
+    kind: counts
+    bundle: full
+    type: population
+    description: Rare missense variants newly observed in gnomAD v4 (absent from gnomAD v2 and UK Biobank), observed
+      vs expected (the v1 site-level definition of manuscript v2.2)
     citation: See the GeneticsGym manuscript (Methods)

@@ -37,7 +37,7 @@ class Result:
     def save_tables(self, outdir: Path) -> None:
         outdir.mkdir(parents=True, exist_ok=True)
         for name, df in self.tables.items():
-            df.write_csv(outdir / f"{name}.tsv", separator="\t", float_precision=6)
+            df.write_csv(outdir / f"{name}.tsv", separator="\t")
 
     def write_run_info(self, outdir: Path, bundle: Bundle) -> None:
         info = {

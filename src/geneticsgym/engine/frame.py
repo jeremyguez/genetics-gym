@@ -44,15 +44,24 @@ def build_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene
 
 
 def _builtin_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool) -> pl.DataFrame:
-    ycol = f"y__{ds.name}"
-    cols = [pl.col("uid"), pl.col("gene").fill_null(-1), pl.col(ycol).alias("y")]
+    table = ds.meta.get("table")
+    cols = [] if table else [pl.col("uid"), pl.col("gene").fill_null(-1), pl.col(f"y__{ds.name}").alias("y")]
     for md in mdatas:
         if isinstance(md, BuiltinData):
             cols.append(pl.col(md.name).alias(s_col(md.name)))
             if need_gene:
                 cols += [pl.col(f"{md.name}__gmean").alias(g_col(md.name)),
                          pl.col(f"{md.name}__wpct").alias(w_col(md.name))]
-    df = bundle.scan_benchmarks().filter(pl.col(ycol).is_not_null()).select(cols).collect()
+    if table:
+        # one row per measurement (a variant can be measured by several assays); scores come by uid
+        t = (pl.read_parquet(bundle.core_dir / table, columns=["uid", "gene", "value", "group"])
+             .with_columns(pl.col("gene").fill_null(-1),
+                           pl.col("group").cast(pl.Categorical).to_physical().cast(pl.Int64))
+             .rename({"value": "y"}))
+        s = bundle.scan_benchmarks().select([pl.col("uid")] + cols).collect()
+        df = t.join(s, on="uid", how="left")
+    else:
+        df = bundle.scan_benchmarks().filter(pl.col(f"y__{ds.name}").is_not_null()).select(cols).collect()
     for md in mdatas:
         if isinstance(md, UserData):
             b = md.bench().rename({"s": s_col(md.name), "g": g_col(md.name), "w": w_col(md.name)})
@@ -108,7 +117,7 @@ def _take(arr: np.ndarray, uid: np.ndarray) -> np.ndarray:
 
 
 def _user_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool) -> pl.DataFrame:
-    labels, kind, has_ensg = load_user_labels(ds.path)
+    labels, kind, has_ensg = load_user_labels(ds.path, ds.meta.get("genes"))
     info(f"{ds.name}: {labels.height:,} labelled variants ({kind})")
     df = _locate_rows(labels, has_ensg, bundle)
     uid = df["uid"].cast(pl.Int64).fill_null(-1).to_numpy()
@@ -135,6 +144,9 @@ def _user_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene
         if need_gene:
             new_cols += [pl.Series(g_col(md.name), g), pl.Series(w_col(md.name), w)]
     keep = ["uid", "gene"] + label_columns(kind)
+    if "group" in df.columns:
+        df = df.with_columns(pl.col("group").cast(pl.Categorical).to_physical().cast(pl.Int64).fill_null(-1))
+        keep.append("group")
     return df.select(keep).with_columns(new_cols)
 
 
@@ -169,9 +181,42 @@ def restrict_inner(df: pl.DataFrame, names: list[str]) -> pl.DataFrame:
     return df.filter(cond)
 
 
+def balance_parent(ds: Dataset) -> str | None:
+    """The dataset a gene-balanced benchmark was drawn from (``balance_of``; bundles built before that key:
+    the name without its ``_balanced`` suffix)."""
+    if not ds.is_builtin:
+        return None
+    return ds.meta.get("balance_of") or (ds.name.removesuffix("_balanced") if ds.name.endswith("_balanced")
+                                         else None)
+
+
+def rebalance(df: pl.DataFrame) -> pl.DataFrame:
+    """Per gene, the majority class reduced to the minority size (genes with both classes), rows ordered by a
+    seeded hash of their universe row: the balanced benchmark re-drawn on the rows left by a restriction."""
+    n_min = pl.min_horizontal(pl.col("y").cast(pl.Int64).sum().over("gene"),
+                              (~pl.col("y")).cast(pl.Int64).sum().over("gene"))
+    return (df.filter(pl.col("gene") >= 0)
+            .with_columns(pl.col("uid").hash(seed=1).rank("ordinal").over("gene", "y").alias("_r"),
+                          n_min.alias("_n"))
+            .filter(pl.col("_r") <= pl.col("_n")).drop("_r", "_n"))
+
+
+def inner_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, names: list[str],
+                need_gene: bool = False) -> pl.DataFrame:
+    """Rows scored by every method in ``names``. A gene-balanced benchmark is re-balanced on those rows (from
+    the benchmark it was drawn from), so that it stays balanced in the inner merge."""
+    parent = balance_parent(ds)
+    if parent:
+        from geneticsgym.datasets.registry import resolve
+
+        return rebalance(restrict_inner(build_frame(resolve(parent, bundle)[0], mdatas, bundle, need_gene), names))
+    return restrict_inner(build_frame(ds, mdatas, bundle, need_gene), names)
+
+
 def arrays(df: pl.DataFrame, name: str, kind: str = "s") -> np.ndarray:
     col = {"s": s_col, "g": g_col, "w": w_col}[kind](name)
     return df[col].cast(pl.Float64).fill_null(np.nan).to_numpy()
 
 
-__all__ = ["build_frame", "restrict_inner", "arrays", "s_col", "g_col", "w_col", "universe_genes"]
+__all__ = ["build_frame", "inner_frame", "rebalance", "restrict_inner", "arrays", "s_col", "g_col", "w_col",
+           "universe_genes"]

@@ -190,8 +190,12 @@ def configure(threads: int | None = None, max_memory: str | int | None = None,
          or parse_size(cfg.get("max_memory")) or base.max_memory)
     t = max(1, min(int(t), available_cpus()))
     _BUDGET = Budget(threads=t, max_memory=int(m))
+    import sys
+
     for var in _THREAD_ENV_VARS:
-        os.environ[var] = str(t)
+        # numba rejects a new NUMBA_NUM_THREADS once its threads run; it is limited by set_num_threads below
+        if not (var == "NUMBA_NUM_THREADS" and "numba" in sys.modules):
+            os.environ[var] = str(t)
     _apply_to_loaded_libraries(t)
     return _BUDGET
 

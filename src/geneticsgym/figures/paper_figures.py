@@ -1,0 +1,153 @@
+"""The manuscript's figures, drawn by the manuscript's own R scripts from the tables of ``ggym paper``.
+
+Each figure has its R script (``figures/paper/<id>/<id>.R``, the script that drew the published figure,
+with its input and output paths pointed at a work folder), the ``ggym paper`` steps it reads, and a
+builder that writes those steps' tables in the formats the script expects (``figures/paper_inputs.py``).
+``render("fig4")`` draws the whole figure, ``render("fig4", "b")`` one panel alone.
+
+The R environment decides the pixels: the manuscript was drawn with the Ubuntu 26.04 R 4.5.2 packages
+(``docker/figures.Dockerfile``). ``GGYM_RSCRIPT`` replaces the ``Rscript`` command, e.g. to run it in
+that image; ``{dir}`` in it is replaced by the work folder.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+import shutil
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from geneticsgym.log import info
+
+HERE = Path(__file__).resolve().parent / "paper"
+
+
+@dataclass(frozen=True)
+class Figure:
+    id: str
+    title: str
+    out: str                                         # stem the script writes next to itself
+    steps: tuple[tuple[str, str], ...]               # (panel, step) of `ggym paper` it reads
+    panels: dict[str, tuple[str, float, float]]      # letter -> (R expression, width, height in inches)
+    args: tuple[str, ...] = ()
+    static: tuple[str, ...] = ()                     # files of figures/paper/static copied into data/
+    dpi: int = 150
+    heavy: bool = False
+    notes: dict = field(default_factory=dict, compare=False)
+
+
+def _grid(names: str, w: float, h: float) -> dict[str, tuple[str, float, float]]:
+    return {chr(ord("a") + i): (n, w, h) for i, n in enumerate(names.split())}
+
+
+FIGURES = {f.id: f for f in [
+    Figure("fig1", "Benchmarking practice and the multiverse of analytical choices", "figure1_no_gnomad",
+           (("fig1", "multiverse"), ("fig2", "enrichment")), _grid("pA pB pC pD", 8, 7.5), ("--no-gnomad",),
+           ("extracted.csv", "extracted_benchmarks_long_normalized.csv"), dpi=200),
+    Figure("fig2", "Enrichment-based comparison across datasets", "figure2_no_gnomad",
+           (("fig2", "enrichment"), ("fig2", "h2h")),
+           _grid("panel_A() panel_B() panel_C() panel_D()", 7, 6.75), ("--no-gnomad",)),
+    Figure("fig3", "Between- and within-gene contributions (DDD)", "figure3", (("fig3", "ddd"),),
+           _grid("pA pB pC pD", 5.75, 5.25)),
+    Figure("fig4", "gnomAD depletion and its mechanistic basis", "figure",
+           (("fig4", "depletion"), ("fig4", "partition"), ("fig4", "features"), ("fig4", "shapley")),
+           _grid("pA pB pC pD pE pF", 7.5, 6.5), heavy=True),
+    Figure("fig5", "Models trained on gnomAD depletion", "figure",
+           tuple(("fig5", s) for s in ("featmodel", "featmodel10", "vsmmodel", "featmodel_vsm", "evaluation",
+                                       "lomo")) + (("fig4", "depletion"),),
+           _grid("pA pB pC pD", 8.5, 7.75), heavy=True),
+    Figure("ed1", "Survey detail, multiverse sensitivity and case/control coverage",
+           "extended_data_figure1_no_gnomad", (("fig1", "multiverse"), ("ed4", "ddd_rate_ratio_auc")),
+           _grid("pA pB pC pD", 9, 8.5), ("--no-gnomad",), ("extracted_benchmarks_long_normalized.csv",),
+           dpi=200),
+    Figure("ed2", "The variant-merging scheme barely changes the ranking", "extended_data_figure2",
+           (("fig2", "rank_outer"), ("fig2", "rank_inner"), ("fig2", "h2h")), _grid("pA pB pC pD", 4.3, 4.5),
+           dpi=200),
+    Figure("ed3", "Gene-level ascertainment of ClinVar", "clinvar_bias", (("ed3", "ascertainment"),),
+           _grid("pA pB pC pD", 6, 5), dpi=200, heavy=True),
+    Figure("ed4", "DDD discrimination and method-rank robustness", "extended_data_figure4_no_gnomad",
+           (("ed4", "ddd_rate_ratio_auc"), ("ed4", "rank_bootstrap"), ("fig2", "h2h")),
+           _grid("A B C D", 6.25, 6.25), ("--no-gnomad",)),
+    Figure("ed5", "Head-to-head win matrices across datasets", "extended_data_figure3_no_gnomad",
+           (("fig2", "h2h"),), {chr(ord("a") + i): (f"plots[[{i + 1}]]", 6, 6.3) for i in range(9)},
+           ("--no-gnomad",)),
+    Figure("ed6", "Between- and within-gene contributions on ClinVar", "extended_data_figure5",
+           (("ed6", "clinvar"),), _grid("pA pB pC pD pE pF", 5.75, 5)),
+    Figure("ed7", "ProteinGym concordance with DDD and ClinVar", "extended_data_figure6",
+           (("ed7", "proteingym"), ("ed7", "clinvar"), ("ed7", "ddd")), _grid("pA pB pC pD", 5.5, 5.3),
+           static=("model_clinvar_leakage.tsv",), dpi=200),
+    Figure("ed8", "What drives DDD true- and false-positive rates", "extended_data_figure7", (("fig3", "ddd"),),
+           _grid("pA pB pC pD", 6.25, 4.75)),
+    Figure("ed9", "The gnomAD dataset alongside the nine established datasets", "extended_data_figure_gnomad",
+           (("ed9", "ten_datasets"), ("fig2", "h2h")),
+           {"a": ('tagit(panel_A(ms_load()), "A")', 10.2, 9), "b": ('tagit(panel_B(), "B")', 8.8, 9)}, dpi=200),
+    Figure("ed10", "Publication year, features used alone and amino-acid contributions", "figure",
+           (("fig4", "features"), ("fig4", "shapley")), _grid("pa pb pc pd", 7.5, 7.75), dpi=170, heavy=True),
+]}
+ALIASES = {"fig": "fig", "figure": "fig", "ed": "ed", "edf": "ed", "extended": "ed"}
+
+
+def parse(token: str) -> tuple[str, str | None]:
+    """``fig1`` -> ("fig1", None); ``fig1a`` -> ("fig1", "a"); ``ED5b`` / ``edf5b`` -> ("ed5", "b")."""
+    m = re.fullmatch(r"(fig|figure|ed|edf|extended)\.?\s*(\d+)([a-z])?", token.strip().lower())
+    if not m:
+        raise ValueError(f"not a figure: {token!r} (e.g. fig1, fig4b, ed5, ed9a)")
+    fid = f"{ALIASES[m.group(1)]}{int(m.group(2))}"
+    if fid not in FIGURES:
+        raise ValueError(f"no {fid}; figures: {', '.join(FIGURES)}")
+    panel = m.group(3)
+    if panel and panel not in FIGURES[fid].panels:
+        raise ValueError(f"{fid} has panels {', '.join(FIGURES[fid].panels)}")
+    return fid, panel
+
+
+def rscript_command(work: Path) -> list[str]:
+    cmd = os.environ.get("GGYM_RSCRIPT", "Rscript")
+    return shlex.split(cmd.replace("{dir}", str(work)))
+
+
+def render(fid: str, panel: str | None, root: Path, out: Path,
+           fill: Callable[[Figure, Path, Path], None] | None = None) -> list[Path]:
+    """Draw figure ``fid`` (or one panel) from the ``ggym paper`` tables under ``root`` into ``out``.
+
+    ``fill(figure, root, data_dir)`` writes the script's input tables (default: the tool's builders).
+    """
+    from geneticsgym.figures import paper_inputs
+
+    fig = FIGURES[fid]
+    work = out / "work" / fid
+    if work.exists():
+        shutil.rmtree(work)
+    (work / "data").mkdir(parents=True)
+    shutil.copy(HERE / fid / f"{fid}.R", work / f"{fid}.R")
+    shutil.copy(HERE / "ggym_panel.R", work / "ggym_panel.R")
+    for f in fig.static:
+        shutil.copy(HERE / "static" / f, work / "data" / f)
+    (fill or paper_inputs.build)(fig, root, work / "data")
+    name = fid + (panel or "")
+    if panel:
+        expr, w, h = fig.panels[panel]
+        (work / "ggym_panel.tsv").write_text("expr\twidth\theight\tdpi\tout\n"
+                                             f"{expr}\t{w}\t{h}\t{fig.dpi}\t{work / name}\n")
+    cmd = rscript_command(work) + [str(work / f"{fid}.R"), *fig.args]
+    info(f"figure {name}: {' '.join(cmd[-2:])}")
+    run = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
+    (work / "render.log").write_text(run.stdout + run.stderr)
+    if run.returncode != 0:
+        raise RuntimeError(f"R failed on {name} (log: {work / 'render.log'}):\n{run.stderr[-2000:]}")
+    stem = work / (name if panel else fig.out)
+    if not stem.with_suffix(".png").exists():
+        raise RuntimeError(f"R wrote no {stem.name}.png for {name} (log: {work / 'render.log'})")
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for ext in (".png", ".pdf"):
+        src = stem.with_suffix(ext)
+        if src.exists():
+            dst = out / f"{name}{ext}"
+            shutil.copy(src, dst)
+            written.append(dst)
+    return written

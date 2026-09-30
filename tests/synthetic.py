@@ -65,6 +65,13 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path
         lab = pl.Series(col, y, dtype=pl.Boolean)
         df = df.with_columns(pl.when(pl.Series(labelled)).then(lab).otherwise(None).alias(col))
 
+    # the source tables carry MPC v2 as mpc_liftover* and MPC v4 as mpc*
+    df = df.with_columns(pl.col("mpc").alias("mpc_liftover"), pl.col("mpc_mean").alias("mpc_liftover_mean"),
+                         (pl.col("mpc") + pl.Series(rng.normal(scale=0.3, size=n).astype(np.float32)))
+                         .alias("mpc_v4_tmp"))
+    df = df.with_columns(pl.col("mpc_v4_tmp").alias("mpc"),
+                         pl.col("mpc_v4_tmp").mean().over("ensg").alias("mpc_mean")).drop("mpc_v4_tmp")
+
     scores = out / "scores.parquet"
     df.drop("_g").write_parquet(scores, row_group_size=4000)
 
@@ -80,6 +87,38 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path
     oe_path = out / "oe.parquet"
     oe.write_parquet(oe_path, row_group_size=4000)
 
+    exp_v2 = rng.uniform(0.05, 1.0, n)
+    exp_old = rng.uniform(0.05, 1.0, n)
+    v2 = df.select("chrom", "pos", "ref", "alt", "ensg").with_columns(
+        observed_gnomad_new_v2=rng.poisson(exp_v2 * keep).astype(np.float64),
+        expected_gnomad_new_v2=exp_v2,
+        observed_gnomad_old_v2=rng.poisson(exp_old * keep).astype(np.float64),
+        expected_gnomad_old_v2=exp_old,
+    ).with_columns(pl.when(pl.Series(rng.random(n) < 0.02)).then(None).otherwise(pl.col("ensg")).alias("ensg"))
+    v2 = v2.with_columns(pl.concat_str(pl.lit("chr"), pl.col("chrom")).alias("chrom"))
+    v2_path = out / "gnomad_v2_targets.parquet"
+    v2.write_parquet(v2_path, row_group_size=4000)
+
+    lab = rng.random(n) < 0.4
+    clin = (df.select("chrom", "pos", "ref", "alt", "ensg")
+            .with_columns(pl.Series("y_new", rng.random(n) < prob))
+            .filter(pl.Series(lab))
+            .with_columns(pl.concat_str(pl.lit("chr"), pl.col("chrom")).alias("chrom")))
+    clin_path = out / "clinvar_release.parquet"
+    clin.write_parquet(clin_path)
+
+    # ProteinGym-like assays: a few genes, one fitness value per (variant, assay), some unmapped rows
+    in_assay = pl.Series(np.isin(g, np.arange(0, n_genes, 12)))
+    dms = df.select("chrom", "pos", "ref", "alt", "ensg", "_g").with_columns(pl.Series("_d", d)).filter(in_assay)
+    dms = pl.concat([dms.with_columns(pl.format("ASSAY{}", "_g").alias("assay_id")),
+                     dms.filter(pl.col("_g") % 24 == 0).with_columns(pl.format("ASSAY{}b", "_g").alias("assay_id"))])
+    dms = dms.with_columns((-pl.col("_d") + pl.Series(rng.normal(size=dms.height))).alias("DMS_score")).drop("_g", "_d")
+    unmapped = dms.head(20).with_columns([pl.lit(None, pl.Utf8).alias(c) for c in ("chrom", "ref", "alt", "ensg")]
+                                         + [pl.lit(None, pl.Int64).alias("pos")])
+    dms = pl.concat([dms, unmapped])
+    pg_path = out / "proteingym.parquet"
+    dms.write_parquet(pg_path)
+
     feats = {}
     for j, f in enumerate(PRESETS["chives_v1"] + ["mu_snp"]):
         feats[f] = (0.5 * d * (-1) ** j + rng.normal(size=n)).astype(np.float32)
@@ -91,7 +130,8 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path
                           "LOEUF": 1.0 - 0.3 * gene_c, "SHET": 1 / (1 + np.exp(-gene_c))})
     genes_path = out / "genes.tsv"
     genes.write_csv(genes_path, separator="\t")
-    return {"scores": scores, "oe": oe_path, "features": feat_path, "genes": genes_path}
+    return {"scores": scores, "oe": oe_path, "features": feat_path, "genes": genes_path,
+            "gnomad_v2": v2_path, "clinvar": clin_path, "proteingym": pg_path}
 
 
 def user_method(bundle_root: Path, out: Path, seed: int = 1) -> Path:

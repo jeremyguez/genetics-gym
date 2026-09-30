@@ -14,7 +14,7 @@ from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
 from geneticsgym.engine.cutoffs import CutoffResolver
 from geneticsgym.engine.evaluate import evaluate
-from geneticsgym.engine.frame import arrays, build_frame, restrict_inner
+from geneticsgym.engine.frame import arrays, build_frame, inner_frame
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics.spec import Metric
@@ -23,16 +23,29 @@ DEFAULT_METRICS = {"binary": ["enrichment@0.95", "auroc", "auprc"], "continuous"
                    "counts": ["depletion@0.95", "depletion_wg@0.95"]}
 
 
-def metrics_for(ds: Dataset, metrics: list[Metric]) -> list[Metric]:
-    return [m for m in metrics if m.kind == ds.kind]
+def default_metrics(ds: Dataset) -> list[str]:
+    return list(ds.meta.get("metrics") or DEFAULT_METRICS[ds.kind])
 
 
-def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric], bundle: Bundle,
-        merge: str = "outer", n_boot: int = 200, focus: list[str] | None = None) -> Result:
+def metrics_for(ds: Dataset, metrics: list[Metric] | None) -> list[Metric]:
+    """The requested metrics that apply to ``ds``; ``None`` means the dataset's own defaults."""
+    if metrics is None:
+        from geneticsgym.metrics.spec import parse_metrics
+
+        return parse_metrics(default_metrics(ds))
+    return [m for m in metrics if m.applies_to(ds.kind)]
+
+
+def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
+        merge: str = "outer", n_boot: int = 200, focus: list[str] | None = None, rank_boot: int = 0,
+        seed: int = 0, analytic: bool = True) -> Result:
     if merge not in ("outer", "inner"):
         raise ValueError("bench supports --merge outer or inner (use `ggym compare` for head-to-head).")
     res = Result(kind="bench", params={"methods": [m.name for m in mdatas], "datasets": [d.name for d in datasets],
-                                       "metrics": [m.key for m in metrics], "merge": merge, "n_boot": n_boot})
+                                       "metrics": [m.key for m in metrics] if metrics is not None else "default",
+                                       "merge": merge, "n_boot": n_boot,
+                                       "rank_boot": rank_boot, "seed": seed,
+                                       "analytic": analytic})
     resolver = CutoffResolver(mdatas, bundle)
     names = [md.name for md in mdatas]
     rows: list[dict] = []
@@ -45,43 +58,58 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
         if ds.is_builtin and ds.bundle == "full":
             rows += population.bench_rows(ds, mdatas, ms, bundle, merge)
             continue
-        df = build_frame(ds, mdatas, bundle, need_gene=any(m.name == "depletion_wg" for m in ms))
-        if merge == "inner":
-            df = restrict_inner(df, names)
-        rows += _evaluate_frame(df, ds, mdatas, ms, resolver, merge, names, n_boot)
-    resolver.release()
+        need_gene = any(m.name in ("depletion_wg", "enrichment_wg") for m in ms)
+        df = inner_frame(ds, mdatas, bundle, names, need_gene) if merge == "inner" else \
+            build_frame(ds, mdatas, bundle, need_gene=need_gene)
+        if any(m.name == "rate_ratio" for m in ms) and not (ds.meta.get("n_cases") and ds.meta.get("n_controls")):
+            res.notes.append(f"{ds.label}: rate_ratio needs the numbers of case and control individuals "
+                             "(n_cases / n_controls in the dataset metadata); reported as NA.")
+        rows += _evaluate_frame(df, ds, mdatas, ms, resolver, merge, names, n_boot, analytic)
     table = pl.DataFrame(rows, infer_schema_length=None)
     if table.height:
         table = _add_leakage(table, mdatas, datasets)
     res.tables["results"] = table
+    if rank_boot:
+        rb = rank_bootstrap(mdatas, datasets, metrics, bundle, resolver, merge, rank_boot, seed)
+        if rb is not None:
+            res.tables["rank_bootstrap"] = rb
+    resolver.release()
     res.tables["leakage"] = leakage_table([md.method for md in mdatas], datasets)
     res.summary = summarize(table, focus)
     return res
 
 
 def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list[Metric],
-                    resolver: CutoffResolver, merge: str, names: list[str], n_boot: int) -> list[dict]:
+                    resolver: CutoffResolver, merge: str, names: list[str], n_boot: int,
+                    analytic: bool = True) -> list[dict]:
     y_all = df["y"].to_numpy() if ds.kind != "counts" else None
     obs_all = df["obs"].to_numpy() if ds.kind == "counts" else None
     exp_all = df["exp"].to_numpy() if ds.kind == "counts" else None
     gene_all = df["gene"].to_numpy()
+    group_all = df["group"].to_numpy() if "group" in df.columns else gene_all
+    totals = (ds.meta.get("n_cases"), ds.meta.get("n_controls"))
 
     def task(args):
         md, metric = args
         s = arrays(df, md.name)
         ok = np.isfinite(s)
+        wp = None
+        if metric.name == "enrichment_wg":
+            wp = arrays(df, md.name, "w")
+            ok &= np.isfinite(wp)
+            wp = wp[ok]
         cutoff = None
-        if metric.name == "enrichment" or metric.needs_cutoffs:
+        if metric.uses_cutoff:
             q = metric.param or 0.95
             cutoff = resolver.inner(md.name, q, names) if merge == "inner" else resolver.outer(md.name, q)
         r = evaluate(metric, None if y_all is None else y_all[ok], s[ok], cutoff=cutoff, gene=gene_all[ok],
                      obs=None if obs_all is None else obs_all[ok], exp=None if exp_all is None else exp_all[ok],
-                     n_boot=n_boot)
+                     n_boot=n_boot, group=group_all[ok], totals=totals, wpct=wp, analytic=analytic)
         r.update(dataset=ds.name, dataset_label=ds.label, method=md.name, label=md.method.label,
                  metric=metric.key, merge=merge, coverage=float(ok.mean()) if ok.size else float("nan"))
         return r
 
-    qs = sorted({m.param or 0.95 for m in ms if m.name == "enrichment" or m.needs_cutoffs})
+    qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff})
     if merge == "inner" and qs:
         resolver.prepare_inner(names, qs)
     tasks = [(md, m) for md in mdatas for m in ms]
@@ -89,6 +117,84 @@ def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms:
                                              cap=len(tasks))
     with ThreadPoolExecutor(max_workers=workers) as ex:
         return list(ex.map(task, tasks))
+
+
+def rank_bootstrap(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
+                   resolver: CutoffResolver, merge: str, n_rep: int, seed: int = 0) -> pl.DataFrame | None:
+    """Median and mean rank over the binary datasets, with 95% intervals from paired variant-level bootstraps.
+
+    Each replicate gives every variant of a dataset a Poisson(1) weight shared by all methods and re-ranks
+    the methods by enrichment at their fixed genome-wide cutoff (ties at their average rank, infinite
+    enrichment first, undefined last). ``rank`` is the observed statistic, ``boot_median`` / ``boot_mean``
+    and ``rank_lo`` / ``rank_hi`` summarise its replicates (Extended Data Fig. 4c plots ``boot_median``).
+    """
+    if metrics is None:
+        from geneticsgym.metrics.spec import parse_metrics
+
+        metrics = parse_metrics(DEFAULT_METRICS["binary"])
+    metric = next((m for m in metrics if m.name == "enrichment"), None)
+    binary = [d for d in datasets if d.kind == "binary" and not (d.is_builtin and d.bundle == "full")]
+    if metric is None or len(binary) < 1:
+        return None
+    q = metric.param or 0.95
+    names = [md.name for md in mdatas]
+    k = len(names)
+    info(f"bench: rank bootstrap, {n_rep} paired replicates over {len(binary)} dataset(s)")
+
+    def one(ds: Dataset, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+        df = inner_frame(ds, mdatas, bundle, names) if merge == "inner" else build_frame(ds, mdatas, bundle)
+        y = df["y"].to_numpy().astype(bool)
+        sel = np.zeros((df.height, k), dtype=np.float32)
+        cov = np.zeros_like(sel)
+        for j, md in enumerate(mdatas):
+            s = arrays(df, md.name)
+            cut = resolver.inner(md.name, q, names) if merge == "inner" else resolver.outer(md.name, q)
+            ok = np.isfinite(s)
+            cov[:, j] = ok
+            sel[:, j] = ok & (s >= cut)
+        pos, neg = y.astype(np.float32), (~y).astype(np.float32)
+        # integer weights and 0/1 indicators: every sum is an integer, exact in float32 below 2^24
+        dtype = np.float32 if 2 * df.height < 1 << 24 else np.float64
+        M = np.concatenate([sel * pos[:, None], sel * neg[:, None], cov * pos[:, None], cov * neg[:, None]],
+                           axis=1).astype(dtype)
+        obs = _ranks(_enrichment_rows(np.ones((1, df.height), dtype) @ M, k))[0]
+        reps = np.empty((n_rep, k))
+        batch = max(1, min(n_rep, (256 << 20) // (4 * max(1, df.height))))
+        for b0 in range(0, n_rep, batch):
+            W = rng.poisson(1.0, size=(min(batch, n_rep - b0), df.height)).astype(dtype)
+            reps[b0:b0 + W.shape[0]] = _ranks(_enrichment_rows(W @ M, k))
+        return obs, reps
+
+    rngs = [np.random.default_rng(c) for c in np.random.SeedSequence(seed).spawn(len(binary))]
+    workers = resources.budget().workers_for(512 << 20, cap=len(binary))
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        per_ds = list(ex.map(one, binary, rngs))
+    obs_ranks = np.vstack([o for o, _ in per_ds])
+    boot_ranks = np.stack([r for _, r in per_ds])
+    out = []
+    for stat, f in (("median", np.median), ("mean", np.mean)):
+        agg = f(boot_ranks, axis=0)
+        out.append(pl.DataFrame({
+            "dataset": stat, "metric": metric.key, "method": names, "label": [md.method.label for md in mdatas],
+            "rank": f(obs_ranks, axis=0), "boot_median": np.median(agg, axis=0), "boot_mean": agg.mean(axis=0),
+            "rank_lo": np.percentile(agg, 2.5, axis=0), "rank_hi": np.percentile(agg, 97.5, axis=0),
+            "n_datasets": len(binary), "n_rep": n_rep}).sort("rank"))
+    return pl.concat(out)
+
+
+def _enrichment_rows(T: np.ndarray, k: int) -> np.ndarray:
+    """Enrichment per replicate (row) and method from the stacked sums [tp | fp | n_pos | n_neg]."""
+    tp, fp, n_p, n_n = T[:, :k], T[:, k:2 * k], T[:, 2 * k:3 * k], T[:, 3 * k:]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return (tp / n_p) / (fp / n_n)
+
+
+def _ranks(v: np.ndarray) -> np.ndarray:
+    """Ranks along the last axis: 1 = highest, ties at their average rank, +inf first, NaN last."""
+    from scipy.stats import rankdata
+
+    key = np.where(np.isnan(v), np.inf, -np.asarray(v, dtype=np.float64))
+    return rankdata(key, method="average", axis=-1)
 
 
 def _add_leakage(table: pl.DataFrame, mdatas: list[MethodData], datasets: list[Dataset]) -> pl.DataFrame:

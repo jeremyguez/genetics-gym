@@ -34,8 +34,8 @@ Design principles:
 
 | Item | Name |
 |---|---|
-| Repository | `genetics-gym` |
-| PyPI distribution | `genetics-gym` |
+| Repository | `genetics-gym` (`github.com/jeremyguez/genetics-gym`) |
+| PyPI distribution | `ggym` |
 | Python import | `geneticsgym` |
 | CLI | `ggym` |
 | Data cache | `$GGYM_DATA`, default `~/.cache/geneticsgym/<data_version>/` |
@@ -134,8 +134,8 @@ Documented in the manual; used less often.
 ### 5.1 Installation
 
 ```bash
-pip install genetics-gym            # quick tier on core data
-pip install "genetics-gym[all]"     # + CHIVES, Shapley, HTML report, numba
+pip install ggym                    # quick tier on core data
+pip install "ggym[all]"             # + CHIVES, Shapley, HTML report, numba
 ggym data download                  # core bundle, ~0.5 GB
 ggym data download --bundle full    # ~15 GB: gnomAD benchmark, features, CHIVES
 ```

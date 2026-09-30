@@ -1,0 +1,18 @@
+score_col	model	clinvar_training	clinical_source
+AM_score_percentile	AlphaMissense	clinvar	ClinVar (calibration/early-stopping, per-gene balanced)
+gmvp_score_percentile	gMVP	clinvar	ClinVar + HGMD + UniProt_humsavar
+mpc_score_percentile	MPC	clinvar	ClinVar (v.20230305)
+polyphen_score_percentile	PolyPhen-2	other_clinical	UniProt_humsavar (HumDiv/HumVar)
+mcap_score_percentile	M-CAP	other_clinical	HGMD (Pro 2015.2)
+MisFit_S_score_percentile	MisFit-S	none	-
+MisFit_D_score_percentile	MisFit-D	none	-
+score_PAI3D_percentile	PrimateAI-3D	none	-
+popEVE_percentile	popEVE	none	-
+cpt_score_percentile	CPT	none	-
+EVE_percentile	EVE	none	-
+esm1b_percentile	ESM-1b	none	-
+ESM_1v_percentile	ESM-1v	none	-
+cadd_score_percentile	CADD	none	- (Type=Clinical-trained but proxy derived-vs-simulated, not a clinical DB)
+gpn_msa_score_percentile	GPN-MSA	none	-
+sift_score_percentile	SIFT	none	-
+phylop_percentile	phyloP	none	-

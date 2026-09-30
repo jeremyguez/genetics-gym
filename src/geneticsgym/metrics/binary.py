@@ -64,6 +64,15 @@ def enrichment_ci(c: Contingency) -> tuple[float, float]:
     return lo, hi
 
 
+def rate_ratio(c: Contingency, n_cases: float, n_controls: float) -> tuple[float, float, float]:
+    """(TP / case individuals) / (FP / control individuals) with a Wald CI on log RR (SE = sqrt(1/TP + 1/FP))."""
+    if c.tp <= 0 or c.fp <= 0 or n_cases <= 0 or n_controls <= 0:
+        return math.nan, math.nan, math.nan
+    rr = (c.tp / n_cases) / (c.fp / n_controls)
+    se = math.sqrt(1.0 / c.tp + 1.0 / c.fp)
+    return rr, math.exp(math.log(rr) - Z95 * se), math.exp(math.log(rr) + Z95 * se)
+
+
 def enrichment_p(c: Contingency) -> float:
     """One-sided Fisher test that the selected set is enriched for positives."""
     if (c.tp + c.fp) <= 0 or (c.fn + c.tn) <= 0:

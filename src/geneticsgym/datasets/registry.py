@@ -5,16 +5,25 @@ A user benchmark file has variant keys (see ``methods.userfile``), optionally
   * ``is_pos`` (or ``label``) boolean / 0-1      -> binary benchmark
   * ``value``                                     -> continuous benchmark
   * ``observed`` and ``expected``                 -> count benchmark (depletion)
+and optionally ``group`` (e.g. the assay of a deep mutational scan) for ``spearman_macro``.
+
+A sidecar YAML next to the file (``cohort.yaml`` or ``cohort.tsv.yaml``) may give
+``name``, ``label``, ``description``, ``citation``, ``n_cases`` / ``n_controls``
+(numbers of individuals, for ``rate_ratio``) and ``genes`` (a list of ENSG ids or a
+file with one per line) to restrict the benchmark to those genes.
+Files can be registered under a name with ``ggym datasets add``.
 """
 
 from __future__ import annotations
 
+import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import polars as pl
 
+from geneticsgym import config
 from geneticsgym.data.bundle import Bundle, get_bundle
 from geneticsgym.methods.userfile import InputError, normalize_keys, read_table
 
@@ -42,12 +51,19 @@ def builtin_datasets(bundle: Bundle | None = None) -> dict[str, Dataset]:
             for k, v in b.builtin_datasets.items()}
 
 
-def load_user_labels(path: str | Path) -> tuple[pl.DataFrame, str, bool]:
+def load_user_labels(path: str | Path, genes: list[str] | None = None) -> tuple[pl.DataFrame, str, bool]:
     """Return (frame with keys [+ensg] and y | value | obs, exp), kind, has_ensg)."""
     raw = read_table(path)
     df, has_gene = normalize_keys(raw, str(path))
+    if genes:
+        if not has_gene:
+            raise InputError(f"{path}: a gene filter needs an `ensg` column in the benchmark file.")
+        df = df.filter(pl.col("ensg").is_in(list(genes)))
     low = {c.lower(): c for c in df.columns}
     keep = ["chrom", "pos", "ref", "alt"] + (["ensg"] if has_gene else [])
+    if "group" in low:
+        df = df.with_columns(pl.col(low["group"]).cast(pl.Utf8).alias("group"))
+        keep.append("group")
     if "observed" in low and "expected" in low:
         out = df.select(keep + [pl.col(low["observed"]).cast(pl.Float64).alias("obs"),
                                 pl.col(low["expected"]).cast(pl.Float64).alias("exp")])
@@ -77,11 +93,27 @@ def load_user_labels(path: str | Path) -> tuple[pl.DataFrame, str, bool]:
         n_pos = int(out["y"].sum())
         if n_pos == 0 or n_pos == out.height:
             raise InputError(f"{path}: a binary benchmark needs both positive and negative variants.")
-    out = out.unique(subset=keep, keep="first")
+    out = out.unique(subset=[c for c in keep if c != "group"], keep="first")
     return out, kind, has_gene
 
 
-def dataset_from_file(token: str) -> Dataset:
+META_KEYS = ("description", "citation", "n_cases", "n_controls", "genes")
+
+
+def read_sidecar(path: str | Path) -> dict:
+    from geneticsgym.methods.registry import read_sidecar as _read
+
+    meta = _read(path)
+    genes = meta.get("genes")
+    if isinstance(genes, str):
+        gp = Path(genes).expanduser()
+        if not gp.is_absolute():
+            gp = Path(path).parent / gp
+        meta["genes"] = [x.strip() for x in gp.read_text().split() if x.strip()]
+    return meta
+
+
+def dataset_from_file(token: str, meta: dict | None = None) -> Dataset:
     name = None
     ref = token
     if "=" in token and not Path(token).exists():
@@ -89,9 +121,49 @@ def dataset_from_file(token: str) -> Dataset:
     p = Path(ref).expanduser()
     if not p.exists():
         raise FileNotFoundError(f"Benchmark file not found: {p}")
-    _, kind, _ = load_user_labels(p)
-    name = name or p.name.split(".")[0]
-    return Dataset(name=name, label=name, kind=kind, source="user", bundle="user", path=str(p.resolve()))
+    meta = {**read_sidecar(p), **(meta or {})}
+    _, kind, _ = load_user_labels(p, meta.get("genes"))
+    name = name or meta.get("name") or p.name.split(".")[0]
+    return Dataset(name=name, label=meta.get("label") or name, kind=kind, source="user", bundle="user",
+                   path=str(p.resolve()), meta={k: meta[k] for k in META_KEYS if meta.get(k) is not None})
+
+
+def _registry_file() -> Path:
+    return config.config_dir() / "datasets.json"
+
+
+def load_registry() -> dict[str, dict]:
+    p = _registry_file()
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def _save_registry(reg: dict) -> None:
+    p = _registry_file()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(reg, indent=2, sort_keys=True))
+
+
+def register(name: str, path: str, label: str | None = None, **meta) -> Dataset:
+    """Register a benchmark file under ``name`` (sidecar values fill what is not given)."""
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.\-]*", name):
+        raise ValueError("Benchmark names must start with a letter and use letters, digits, '_', '-' or '.'.")
+    extra = {k: v for k, v in meta.items() if v is not None}
+    if label:
+        extra["label"] = label
+    d = dataset_from_file(f"{name}={Path(path).expanduser().resolve()}", extra)
+    reg = load_registry()
+    reg[name] = asdict(d)
+    _save_registry(reg)
+    return d
+
+
+def unregister(name: str) -> bool:
+    reg = load_registry()
+    if name in reg:
+        del reg[name]
+        _save_registry(reg)
+        return True
+    return False
 
 
 def resolve(tokens: list[str] | str | None, bundle: Bundle | None = None) -> list[Dataset]:
@@ -116,10 +188,13 @@ def resolve(tokens: list[str] | str | None, bundle: Bundle | None = None) -> lis
             items = [builtin[k] for k in CORE_DEFAULT if k in builtin]
         elif low in by_label and by_label[low] is not None:
             items = [by_label[low]]
+        elif tok in (reg := load_registry()):
+            items = [Dataset(**reg[tok])]
         elif Path(tok.split("=", 1)[-1]).expanduser().exists():
             items = [dataset_from_file(tok)]
         else:
-            raise ValueError(f"Unknown benchmark {tok!r}. Known: {', '.join(builtin)} or a label file path.")
+            known = ", ".join(list(builtin) + list(load_registry()))
+            raise ValueError(f"Unknown benchmark {tok!r}. Known: {known} or a label file path.")
         for d in items:
             if all(x.name != d.name for x in out):
                 out.append(d)

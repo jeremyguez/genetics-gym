@@ -25,10 +25,11 @@ from geneticsgym.analyses.common import Result, leakage_table, text_table
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
 from geneticsgym.engine.cutoffs import CutoffResolver
-from geneticsgym.engine.frame import arrays, build_frame, restrict_inner
+from geneticsgym.engine.frame import arrays, build_frame, inner_frame
 from geneticsgym.log import info, warn
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics import binary
+from geneticsgym.metrics.depletion import PCT_TOL, in_top_percentile
 
 CELLS = ("gene_only", "within_only", "both", "neither")
 
@@ -53,9 +54,8 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], bundle: Bundle, q: fl
         if ds.kind != "binary":
             warn(f"{ds.label}: decomposition is defined for binary and count benchmarks; skipped.")
             continue
-        df = build_frame(ds, usable, bundle, need_gene=True)
-        if merge == "inner":
-            df = restrict_inner(df, [md.name for md in usable])
+        df = inner_frame(ds, usable, bundle, [md.name for md in usable], need_gene=True) if merge == "inner" \
+            else build_frame(ds, usable, bundle, need_gene=True)
         y_all = df["y"].to_numpy().astype(bool)
         for md in usable:
             s_all, g_all, w_all = (arrays(df, md.name, k) for k in ("s", "g", "w"))
@@ -66,13 +66,13 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], bundle: Bundle, q: fl
             cut_s = resolver.inner(md.name, q, [m.name for m in usable]) if merge == "inner" \
                 else resolver.outer(md.name, q)
             cut_g = md.cutoff(q, "g")
-            sel, in_g, in_w = s >= cut_s, g >= cut_g, w >= q
+            sel, in_g, in_w = s >= cut_s, g >= cut_g, in_top_percentile(w, q)
             row = {"dataset": ds.name, "dataset_label": ds.label, "method": md.name, "label": md.method.label,
                    "n_pos": int(y.sum()), "n_neg": int((~y).sum())}
             # outer: each level on the rows where its own score exists (as in the manuscript), so an
             # unscored variant still counts at the gene level when its gene has a mean
             for level, v, cut in (("variant", s_all, cut_s), ("between_gene", g_all, cut_g),
-                                  ("within_gene", w_all, q)):
+                                  ("within_gene", w_all, q - PCT_TOL)):
                 has = np.isfinite(v) if merge == "outer" else ok
                 c = binary.contingency(y_all[has], v[has] >= cut)
                 lo, hi = binary.enrichment_ci(c)
@@ -82,11 +82,12 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], bundle: Bundle, q: fl
                 n = int(cls.sum())
                 pr = {"dataset": ds.name, "dataset_label": ds.label, "method": md.name,
                       "label": md.method.label, "metric": metric,
-                      "total": float((sel & cls).sum() / n)}
+                      "total": float((sel & cls).sum() / n), "n": n, "n_selected": int((sel & cls).sum())}
                 cells = {"both": in_g & in_w, "gene_only": in_g & ~in_w, "within_only": ~in_g & in_w,
                          "neither": ~in_g & ~in_w}
                 for cname, cm in cells.items():
                     pr[cname] = float((sel & cls & cm).sum() / n)
+                    pr[f"n_{cname}"] = int((sel & cls & cm).sum())
                 parts.append(pr)
     resolver.release()
     lv = pl.DataFrame(levels, infer_schema_length=None)

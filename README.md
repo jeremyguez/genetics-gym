@@ -43,7 +43,7 @@ Everything is also available from Python (`import geneticsgym as gg`).
 Python ≥ 3.10. No R, Spark or Hail needed.
 
 ```bash
-git clone <repo-url> genetics-gym && cd genetics-gym
+git clone https://github.com/jeremyguez/genetics-gym.git && cd genetics-gym
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[all]"          # core + scikit-learn (CHIVES, Shapley) + numba
 # pip install -e .               # minimal: bench / compare / decompose / explain
@@ -449,26 +449,38 @@ rep = gg.report(["my_scores.parquet"], vs="default")
 
 Pass `figures=False` to skip figures and `out=...` to choose the folder.
 
-## 10. Reproducing the manuscript analyses
+## 10. Reproducing the manuscript
 
-With both bundles installed, these commands recompute the manuscript analyses (panels are rendered in the
-manuscript style by matplotlib; the separate manuscript repository assembles the final figures).
+`ggym paper` recomputes the manuscript's analyses and draws its figures with the manuscript's own R scripts:
 
-| Manuscript | Command | Agreement with the published values |
-|---|---|---|
-| Fig. 2a (enrichment across benchmarks) | `ggym bench --vs all -d core,clinvar_balanced -m enrichment@0.95` | < 10⁻⁶ (all 17 methods × 10 benchmarks) |
-| Fig. 2b (head-to-head win matrix, DDD) | `ggym compare all -d dd -m enrichment@0.95` | identical ranking and significance tiers (136 pairs) |
-| Fig. 2d (enrichment vs coverage, DDD) | `coverage` column of the Fig. 2a run | < 10⁻⁶ |
-| Fig. 3a–d (between vs within genes, DDD) | `ggym decompose --vs all -d dd` | < 10⁻⁶, except within-gene enrichment of 4 methods (see below) |
-| Fig. 4a (gnomAD depletion, genome-wide vs within gene) | `ggym bench --vs all -d gnomad --merge inner` | < 10⁻⁶ |
-| Fig. 4b (depletion split between / within) | `ggym decompose --vs all -d gnomad --merge inner` | total < 10⁻⁶, cells < 10⁻⁴ |
-| Fig. 4c–f (feature tracking, utility, Shapley) | `ggym explain --vs all --shapley` | |
-| Fig. 5 (CHIVES) | `ggym chives train --name CHIVES_repro --target gnomad --methods all` | |
+```bash
+ggym paper                 # every figure (about 13 min on a 224-core machine; resumable)
+ggym paper fig4            # Fig. 4 only: its steps, then the whole figure
+ggym paper fig4b ed5c      # single panels, at their size in the figure
+ggym paper --quick         # every figure, gnomAD analyses on fewer variants (installation check, minutes)
+ggym paper --list          # the figures and their panels
+```
 
-The gnomAD analyses of the manuscript use the inner merge (the 42 M variants scored by all 17 methods); the default
-outer merge evaluates each method on all the variants it scores. The manuscript's within-gene percentile breaks ties by
-row order; GeneticsGym gives tied variants the same (upper) rank, which changes the within-gene enrichment of
-PrimateAI-3D, CPT, ESM-1v and EVE (heavily tied within genes) by at most 0.014.
+Figures are written to `ggym_paper/<version>/figures/` (`fig1.png`, `fig4b.pdf`, …); each step keeps its own run
+folder beside them, and finished steps are reused. `--version v2.2` reproduces manuscript v2.2 instead of the current
+datasets. Fig. 4, Fig. 5, Extended Data Figs. 3 and 10 need the full bundle.
+
+The pixels depend on the R environment: the manuscript was drawn with the Ubuntu 26.04 R 4.5.2 packages. Build
+`docker/figures.Dockerfile` and point the tool at it:
+
+```bash
+docker build -f docker/figures.Dockerfile -t ggym-figures docker
+export GGYM_RSCRIPT='docker run --rm -u $(id -u):$(id -g) -e HOME={dir} -v {dir}:{dir} -w {dir} ggym-figures Rscript'
+```
+
+Fed the manuscript's own input tables in that image, 12 of the 15 figures come out pixel-identical to the published
+ones; the other three (Fig. 3, Extended Data Figs. 6 and 7) placed their labels at random, and now use a fixed seed.
+Drawn from the tool's tables, the figures whose numbers are identical to the manuscript's (Fig. 2, 3, Extended Data
+Figs. 2, 4, 5, 8) match it up to the placement of a few labels; the others differ where the numbers do (gnomAD models
+and bootstraps are refitted on other random draws; see `scratch/v03/validate.py` for the comparison, number by number).
+
+The gnomAD analyses use the inner merge (the variants scored by all 17 methods). The manuscript's tables were
+computed by research scripts; `ggym paper` computes them from the bundles.
 
 ## 11. Worked example: an ad-hoc method
 

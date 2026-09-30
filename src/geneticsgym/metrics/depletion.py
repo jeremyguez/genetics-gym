@@ -15,6 +15,8 @@ import math
 
 import numpy as np
 
+from geneticsgym.metrics.kernels import gene_lexsort
+
 
 def _tie_groups(key_sorted: np.ndarray, s_sorted: np.ndarray) -> np.ndarray:
     """Start flag of each (key, score) run in arrays sorted by key then score."""
@@ -88,7 +90,7 @@ def _topq_within(s: np.ndarray, gene: np.ndarray, frac: float) -> np.ndarray:
         return w
     g = gene[ok].astype(np.int64)
     neg = -s[ok].astype(np.float64)
-    order = np.lexsort((neg, g))
+    order = gene_lexsort(neg, g)
     gs, ss = g[order], neg[order]
     del g, neg
     gstart = np.ones(gs.size, dtype=bool)
@@ -107,26 +109,29 @@ def _topq_within(s: np.ndarray, gene: np.ndarray, frac: float) -> np.ndarray:
     return w
 
 
-def within_gene_percentile(score: np.ndarray, gene: np.ndarray) -> np.ndarray:
-    """Empirical within-gene CDF ``#(scores <= s in gene) / n_gene`` (ties share the upper rank)."""
+def within_gene_percentile(score: np.ndarray, gene: np.ndarray, ties: str = "max") -> np.ndarray:
+    """Within-gene rank / n_gene. ``ties="max"``: empirical CDF ``#(scores <= s) / n_gene`` (scores);
+    ``ties="average"``: midrank, which keeps discrete features (e.g. BLOSUM62) centred within the gene."""
+    if ties not in ("max", "average"):
+        raise ValueError(f"ties must be 'max' or 'average', not {ties!r}")
     s = np.asarray(score)
     gene = np.asarray(gene)
     if s.size > CHUNK_ROWS:
         out = np.full(s.size, np.nan)
         for rows in _gene_chunks(gene, s.size):
-            out[rows] = _wpct(s[rows], gene[rows])
+            out[rows] = _wpct(s[rows], gene[rows], ties)
         return out
-    return _wpct(s, gene)
+    return _wpct(s, gene, ties)
 
 
-def _wpct(score: np.ndarray, gene: np.ndarray) -> np.ndarray:
+def _wpct(score: np.ndarray, gene: np.ndarray, ties: str = "max") -> np.ndarray:
     s = np.asarray(score, dtype=np.float64)
     out = np.full(s.size, np.nan)
     ok = np.flatnonzero(np.isfinite(s) & (np.asarray(gene) >= 0))
     if ok.size == 0:
         return out
     g = np.asarray(gene)[ok].astype(np.int64)
-    order = np.lexsort((s[ok], g))
+    order = gene_lexsort(s[ok], g)
     gs, ss = g[order], s[ok][order]
     gstart = np.ones(gs.size, dtype=bool)
     gstart[1:] = gs[1:] != gs[:-1]
@@ -137,9 +142,22 @@ def _wpct(score: np.ndarray, gene: np.ndarray) -> np.ndarray:
     tend[:-1] = (gs[1:] != gs[:-1]) | (ss[1:] != ss[:-1])
     last = np.flatnonzero(tend)
     tid = np.cumsum(np.concatenate(([True], tend[:-1]))) - 1
-    rank_max = last[tid] - gfirst[gidx] + 1
-    out[ok[order]] = rank_max / gcount[gidx]
+    rank = (last[tid] - gfirst[gidx] + 1).astype(np.float64)
+    if ties == "average":
+        first = np.flatnonzero(np.concatenate(([True], tend[:-1])))
+        rank = (rank + first[tid] - gfirst[gidx] + 1) / 2
+    out[ok[order]] = rank / gcount[gidx]
     return out
+
+
+# Stored within-gene percentiles are float32: 19/20 reads back as 0.94999999. Genuine percentiles of one gene
+# are at least 1/n_gene (> 2e-5) apart, so this tolerance restores ">= q" exactly.
+PCT_TOL = 1e-6
+
+
+def in_top_percentile(pct: np.ndarray, q: float) -> np.ndarray:
+    """Rows whose within-gene percentile is at least q (NaN: False)."""
+    return pct >= q - PCT_TOL
 
 
 def gene_mean(score: np.ndarray, gene: np.ndarray) -> np.ndarray:

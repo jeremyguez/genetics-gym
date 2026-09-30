@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-DATA_VERSION = "2026.09"
+DATA_VERSION = "2026.10.1"
 DEFAULT_VS = ["AM", "popEVE", "mpc", "MisFit_S"]
 
 
@@ -53,6 +53,11 @@ def default_vs() -> list[str]:
 def figure_formats() -> list[str]:
     fmt = user_config().get("figure_formats") or ["png", "pdf"]
     return [fmt] if isinstance(fmt, str) else list(fmt)
+
+
+def figure_backend() -> str:
+    """Default figure backend: ``py`` (matplotlib), ``r`` (ggplot2) or ``both``; env GGYM_FIGURES."""
+    return os.environ.get("GGYM_FIGURES") or user_config().get("figures") or "py"
 
 
 def save_user_config(updates: dict) -> Path:

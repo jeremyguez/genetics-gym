@@ -307,6 +307,45 @@ def decompose_bars(partition: pl.DataFrame, methods: dict, outdir: Path, formats
     return out
 
 
+def decompose_counts(partition: pl.DataFrame, methods: dict, outdir: Path, formats: list[str]) -> dict:
+    """Numerator (selected variants by cell) and denominator (cohort scored) of FPR and TPR (ED Fig. 8 style)."""
+    out = {}
+    if "n_selected" not in partition.columns:
+        return out
+    for ds, sub in partition.group_by("dataset", maintain_order=True):
+        ds = ds[0]
+        nh = sub.filter(pl.col("metric") == "FPR").height
+        fig, axes = plt.subplots(2, 2, figsize=(9, 0.5 * nh + 2.4))
+        for col, (metric, what) in enumerate((("FPR", "benign/control"), ("TPR", "case"))):
+            d = sub.filter(pl.col("metric") == metric).sort("n_selected" if metric == "FPR" else "total")
+            names = d["method"].to_list()
+            y = np.arange(len(names))
+            ax = axes[0, col]
+            left = np.zeros(len(names))
+            for cell in ("gene_only", "within_only", "both", "neither"):
+                v = d[f"n_{cell}"].to_numpy().astype(float)
+                ax.barh(y, v, left=left, color=CELLS[cell], height=0.78, label=CELL_LABELS[cell])
+                left += v
+            for yi, x, r in zip(y, left, d["total"].to_numpy()):
+                ax.text(x, yi, f" {100 * r:.1f}%", va="center", fontsize=6.5, color="#444444")
+            ax.set_yticks(y, [_label(methods, n) for n in names])
+            ax.set_xlabel(f"{what.capitalize()} variants selected at top 5%")
+            panel_letter(ax, "ab"[col])
+            xgrid(ax)
+            ax = axes[1, col]
+            ax.barh(y, d["n"].to_numpy(), color="#999999", height=0.78)
+            ax.set_yticks(y, [_label(methods, n) for n in names])
+            ax.set_xlabel(f"{what.capitalize()} variants scored (coverage)")
+            panel_letter(ax, "cd"[col])
+            xgrid(ax)
+        h, lab = axes[0, 0].get_legend_handles_labels()
+        fig.legend(h, lab, title="Decomposition", loc="lower center", ncol=4, bbox_to_anchor=(0.5, -0.04))
+        fig.tight_layout()
+        name = f"decompose_counts_{ds}"
+        out[name] = save(fig, outdir, name, formats)
+    return out
+
+
 def depletion_partition_bars(ct: pl.DataFrame, methods: dict, outdir: Path, formats: list[str]) -> list[Path]:
     """Genome-wide depletion split into the four axis cells (Fig. 4b style)."""
     d = ct.sort("total")
@@ -439,6 +478,27 @@ def explain_utility(utility: pl.DataFrame, tracking: pl.DataFrame, user: list[st
     return save(fig, outdir, name, formats)
 
 
+def utility_scatter(utility: pl.DataFrame, x: str, y: str, features_meta: dict, outdir: Path, formats: list[str],
+                    name: str, xlabel: str, ylabel: str) -> list[Path]:
+    """Utility of each feature on two targets (Fig. 4d style)."""
+    d = utility.filter(pl.col(x).is_finite() & pl.col(y).is_finite())
+    if d.height < 2:
+        return []
+    fig, ax = plt.subplots(figsize=(4.6, 4.2))
+    ax.scatter(d[x], d[y], color="steelblue", s=30, zorder=3)
+    repel_labels(ax, d[x].to_numpy(), d[y].to_numpy(),
+                 [features_meta.get(f, {}).get("label", f) for f in d["feature"].to_list()])
+    from scipy.stats import spearmanr
+
+    if d.height >= 3:
+        ax.text(0.03, 0.96, f"Spearman {spearmanr(d[x], d[y]).statistic:.2f}", transform=ax.transAxes, va="top",
+                fontsize=8)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ygrid(ax)
+    return save(fig, outdir, name, formats)
+
+
 def shapley_bars(shap: pl.DataFrame, methods: dict, features_meta: dict, outdir: Path,
                  formats: list[str]) -> list[Path]:
     shap = shap.filter(pl.col("feature") != "crude")
@@ -470,11 +530,149 @@ def shapley_bars(shap: pl.DataFrame, methods: dict, features_meta: dict, outdir:
     return save(fig, outdir, "explain_shapley", formats)
 
 
+# ------------------------------------------------------- coverage / ranks
+def coverage_lollipop(results: pl.DataFrame, methods: dict, dataset: str, outdir: Path, formats: list[str],
+                      name: str) -> list[Path]:
+    """Cases and controls each method scores, as % of the best-covered method (Fig. 1d style)."""
+    d = results.filter(pl.col("dataset") == dataset)
+    if d.height == 0 or "n_pos" not in d.columns:
+        return []
+    d = (d.group_by("method").agg(pl.col("n_pos").max(), pl.col("n_neg").max())
+         .with_columns((100 * pl.col("n_pos") / pl.col("n_pos").max()).alias("cases"),
+                       (100 * pl.col("n_neg") / pl.col("n_neg").max()).alias("controls"))
+         .sort("cases"))
+    names = d["method"].to_list()
+    y = np.arange(len(names))
+    fig, ax = plt.subplots(figsize=(4.2, 0.22 * len(names) + 1.1))
+    lo = np.minimum(d["cases"], d["controls"])
+    hi = np.maximum(d["cases"], d["controls"])
+    ax.hlines(y, lo, hi, color="#BBBBBB", lw=0.8)
+    ax.scatter(d["cases"], y, color="#D55E00", s=22, zorder=3, label="Cases")
+    ax.scatter(d["controls"], y, color="#0072B2", s=22, zorder=3, label="Controls")
+    ax.set_yticks(y, [_label(methods, n) for n in names])
+    _bold_user(ax.get_yticklabels(), names, methods)
+    ax.set_xlabel("Variant-level coverage (% of best-covered method)")
+    ax.legend(loc="lower right", fontsize=7)
+    xgrid(ax)
+    return save(fig, outdir, name, formats)
+
+
+def rank_bootstrap(rb: pl.DataFrame, methods: dict, outdir: Path, formats: list[str], name: str) -> list[Path]:
+    """Mean rank over datasets with its 95% interval over paired variant-level bootstraps (ED 4c style)."""
+    stat = "mean" if "mean" in set(rb["dataset"]) else rb["dataset"][0]
+    point = "boot_median" if "boot_median" in rb.columns else "rank"
+    sub = rb.filter(pl.col("dataset") == stat).sort([point, "method"], descending=[True, True])
+    names = sub["method"].to_list()
+    y = np.arange(len(names))
+    fig, ax = plt.subplots(figsize=(4.2, 0.22 * len(names) + 1.1))
+    ax.hlines(y, sub["rank_lo"], sub["rank_hi"], color="#777777", lw=1.4)
+    ax.scatter(sub[point], y, c=[_pop_color(methods, n) for n in names], s=26, zorder=3)
+    ax.set_yticks(y, [_label(methods, n) for n in names])
+    _bold_user(ax.get_yticklabels(), names, methods)
+    ax.invert_xaxis()
+    ax.set_xlabel(f"{stat.capitalize()} rank across {int(sub['n_datasets'][0])} datasets (95% bootstrap CI)")
+    ax.set_title(_metric_label(sub["metric"][0]), loc="left")
+    xgrid(ax)
+    return save(fig, outdir, name, formats)
+
+
+def rank_range(rs: pl.DataFrame, methods: dict, outdir: Path, formats: list[str], name: str) -> list[Path]:
+    """Best / median / worst rank of each method over the multiverse of choices (Fig. 1c style)."""
+    d = rs.sort(["median", "best"], descending=True)
+    names = d["method"].to_list()
+    y = np.arange(len(names))
+    fig, ax = plt.subplots(figsize=(4.4, 0.24 * len(names) + 1.2))
+    ax.hlines(y, d["best"], d["worst"], color="#9E9E9E", lw=2.2, zorder=1)
+    ax.scatter(d["best"], y, color="#D62728", s=18, zorder=3, label="Best")
+    ax.scatter(d["median"], y, color="black", s=18, zorder=4, label="Median")
+    ax.scatter(d["worst"], y, color="#1F77B4", s=18, zorder=3, label="Worst")
+    ax.set_yticks(y, [_label(methods, n) for n in names])
+    _bold_user(ax.get_yticklabels(), names, methods)
+    ax.invert_xaxis()
+    ax.set_xlabel(f"Rank across {int(d['n_combos'].max())} analysis choices (1 = best)")
+    ax.legend(loc="lower left", fontsize=7, ncol=3, bbox_to_anchor=(0, 1.0))
+    xgrid(ax)
+    return save(fig, outdir, name, formats)
+
+
+def axis_sensitivity(sens: pl.DataFrame, outdir: Path, formats: list[str], name: str) -> list[Path]:
+    """Ranking change when one analysis choice varies and the others are fixed (ED 1c style)."""
+    d = sens.drop_nulls("mean_d").sort("mean_d")
+    y = np.arange(d.height)
+    fig, ax = plt.subplots(figsize=(4.2, 0.45 * d.height + 1.0))
+    ax.barh(y, d["mean_d"], xerr=d["se_d"].fill_null(0).fill_nan(0), color="#4292C6", height=0.6,
+            error_kw=dict(ecolor="#555555", lw=0.7))
+    for yi, v, w in zip(y, d["mean_d"], d["winner_change_rate"]):
+        ax.text(v, yi + 0.34, f"  winner changes {100 * w:.0f}%", va="center", fontsize=7, color="#444444")
+    ax.set_yticks(y, d["label"].to_list())
+    ax.set_xlabel("Ranking change, 1 − Kendall τ_b (mean ± s.e.)")
+    xgrid(ax)
+    return save(fig, outdir, name, formats)
+
+
+def pcoa_biplot(combos: pl.DataFrame, mvec: pl.DataFrame, axes: pl.DataFrame, methods: dict, outdir: Path,
+                formats: list[str], name: str) -> list[Path]:
+    """Analysis choices embedded by their method rankings, with method directions (ED 1b / ED 9a style)."""
+    fig, ax = plt.subplots(figsize=(5.2, 4.6))
+    colour_by = ("dataset_label" if "dataset_label" in combos.columns else "dataset") \
+        if combos.select("dataset").n_unique() > 1 else "metric"
+    levels = combos[colour_by].unique(maintain_order=True).to_list()
+    cmap = plt.get_cmap("tab10")
+    for k, lev in enumerate(levels):
+        s = combos.filter(pl.col(colour_by) == lev)
+        ax.scatter(s["pc1"], s["pc2"], s=22, color=cmap(k % 10), label=lev, alpha=0.85, zorder=3)
+    r = max(np.abs(combos["pc1"]).max(), np.abs(combos["pc2"]).max()) or 1
+    for row in mvec.iter_rows(named=True):
+        ax.annotate("", xy=(row["pc1"] * r, row["pc2"] * r), xytext=(0, 0),
+                    arrowprops=dict(arrowstyle="->", color=USER if _is_user(methods, row["method"]) else "#888888",
+                                    lw=0.6))
+    repel_labels(ax, (mvec["pc1"] * r).to_numpy(), (mvec["pc2"] * r).to_numpy(),
+                 [_label(methods, n) for n in mvec["method"]], fontsize=6.5,
+                 bold=[_is_user(methods, n) for n in mvec["method"]])
+    ve = dict(zip(axes["axis"], axes["var_explained"]))
+    ax.set_xlabel(f"PCo1 ({100 * ve.get('pc1', np.nan):.0f}%)")
+    ax.set_ylabel(f"PCo2 ({100 * ve.get('pc2', np.nan):.0f}%)")
+    ax.axhline(0, color="#DDDDDD", lw=0.5)
+    ax.axvline(0, color="#DDDDDD", lw=0.5)
+    ax.legend(title="Dataset" if colour_by != "metric" else "Metric", loc="center left", bbox_to_anchor=(1.02, 0.5),
+              fontsize=7)
+    return save(fig, outdir, name, formats)
+
+
+def lomo_bars(lomo: pl.DataFrame, methods: dict, outdir: Path, formats: list[str], name: str) -> list[Path]:
+    """Each method alone vs the model without it, against the complete model (Fig. 5d style)."""
+    d = lomo.sort("alone")
+    names = d["method"].to_list()
+    y = np.arange(len(names))
+    fig, ax = plt.subplots(figsize=(4.6, 0.24 * len(names) + 1.3))
+    ax.axvspan(d["complete_lo"][0], d["complete_hi"][0], color="#DDDDDD", zorder=0)
+    ax.axvline(d["complete"][0], color="#555555", ls="--", lw=0.8, zorder=1)
+    ax.hlines(y, d["alone"], d["without"], color="#CCCCCC", lw=0.8, zorder=1)
+    ax.scatter(d["alone"], y, color="#2C7BB6", s=24, zorder=3, label="Method alone")
+    ax.scatter(d["without"], y, color="#E1A730", s=24, zorder=3, label="Features + other methods")
+    ax.set_yticks(y, [_label(methods, n) for n in names])
+    _bold_user(ax.get_yticklabels(), names, methods)
+    ax.set_xlabel("gnomAD depletion, top 5% within gene")
+    ax.legend(loc="lower right", fontsize=7)
+    xgrid(ax)
+    return save(fig, outdir, name, formats)
+
+
 # ------------------------------------------------------------------ utils
+def _bold_user(ticklabels, names, methods) -> None:
+    for t, n in zip(ticklabels, names):
+        if _is_user(methods, n):
+            t.set_fontweight("bold")
+
+
 def _metric_label(metric: str) -> str:
     name, _, p = metric.partition("@")
     if name == "enrichment":
         return f"Enrichment @ top {100 * (1 - float(p)):g}%"
+    if name == "rate_ratio":
+        return f"Rate ratio @ top {100 * (1 - float(p)):g}%"
+    if name == "spearman_macro":
+        return "Mean |Spearman ρ| per group"
     if name == "depletion":
         return f"Depletion, top {100 * (1 - float(p)):g}% genome-wide"
     if name == "depletion_wg":

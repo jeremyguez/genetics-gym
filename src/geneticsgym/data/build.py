@@ -3,12 +3,20 @@
 Maintainer tool (``ggym data build``); users download the bundles instead.
 
 Sources:
-  --scores    VSM2 table: chrom, pos, ref, alt, ensg, the 17 scores, their per-gene
-              ``{score}_mean`` columns and the ``is_pos_*`` labels (outer join).
-  --oe        table with observed_/expected_ gnomad_new and gnomad_v2_ukb (joined on
-              chrom, pos, ref, alt, ensg).
-  --features  residue / site features per (variant, ensg).
-  --genes     TSV with ensg, LOEUF, SHET.
+  --scores     VSM2 outer table: chrom, pos, ref, alt, ensg, the 17 scores, their per-gene
+               ``{score}_mean`` columns, the ``is_pos_*`` labels and, when present, the gnomAD v1
+               observed_/expected_ counts. Columns ``mpc_liftover*`` (MPC v2) are read as ``mpc*``
+               and the table's ``mpc*`` (MPC v4) as ``mpc_v4*``; ``mpc_v4`` is kept for validation.
+  --oe         separate table with the v1 counts (optional; default: read from --scores).
+  --gnomad-v2  sample-level gnomAD cohorts: observed_/expected_ gnomad_new_v2 (the depletion
+               benchmark) and gnomad_old_v2 (the CHIVES training target). The v1 counts stay
+               available as ``gnomad_v1`` / ``train_v1``.
+  --clinvar    ClinVar release table (chrom, pos, ref, alt, ensg, y_new): becomes ``clinvar`` and
+               ``clinvar_balanced``; the scores table's ``is_pos_clinvar`` is kept as ``clinvar_2024``.
+  --proteingym ProteinGym deep mutational scans mapped to the genome (chrom, pos, ref, alt, ensg,
+               DMS_score, assay_id); rows without coordinates are dropped.
+  --features   residue / site features per (variant, ensg).
+  --genes      TSV with ensg, LOEUF, SHET.
 
 Each source is first split by chromosome in one streaming pass (bounded memory),
 then each chromosome is joined and written as one universe partition.
@@ -40,9 +48,32 @@ BUILTIN = ["AM", "popEVE", "mpc", "MisFit_S", "MisFit_D", "gmvp", "mcap", "PAI3D
            "ESM_1v", "EVE", "gpn_msa", "cadd", "polyphen", "sift", "phylop"]
 LABELS = {"dd": "is_pos_dd", "chd": "is_pos_chd", "asd": "is_pos_asd", "schema": "is_pos_schema",
           "epi25": "is_pos_epi25", "asc": "is_pos_asc", "clinvar": "is_pos_clinvar",
-          "genebass": "is_pos_genebass", "fine_mapped": "is_pos_fine_mapped"}
+          "genebass": "is_pos_genebass", "fine_mapped": "is_pos_fine_mapped", "gnomad_chr20": "is_pos_gnomad"}
+# labels kept on some chromosomes only (the binary gnomAD set is used on chr20, as in the manuscript)
+LABEL_CHROMS = {"gnomad_chr20": ("chr20",), "gnomad_chr20_v1": ("chr20",)}
+CLINVAR_NEW = "is_pos_clinvar__release"
 OE = {"gnomad_obs": "observed_gnomad_new", "gnomad_exp": "expected_gnomad_new",
       "train_obs": "observed_gnomad_v2_ukb", "train_exp": "expected_gnomad_v2_ukb"}
+OE_V2 = {"gnomad_obs": "observed_gnomad_new_v2", "gnomad_exp": "expected_gnomad_new_v2",
+         "train_obs": "observed_gnomad_old_v2", "train_exp": "expected_gnomad_old_v2"}
+V1_NAMES = {"gnomad_obs": "gnomad_v1_obs", "gnomad_exp": "gnomad_v1_exp",
+            "train_obs": "train_v1_obs", "train_exp": "train_v1_exp"}
+LEGACY_SCORES = ["mpc_v4"]
+
+
+def mpc_renames(cols: list[str]) -> dict[str, str]:
+    """Source column -> bundle column: ``mpc_liftover*`` (MPC v2) -> ``mpc*``, ``mpc*`` (MPC v4) -> ``mpc_v4*``.
+
+    Empty when the table has no ``mpc_liftover`` columns (its ``mpc`` is then taken as MPC v2)."""
+    if not any(c.startswith("mpc_liftover") for c in cols):
+        return {}
+    out = {}
+    for c in cols:
+        if c.startswith("mpc_liftover"):
+            out[c] = "mpc" + c[len("mpc_liftover"):]
+        elif c == "mpc" or (c.startswith("mpc_") and not c.startswith("mpc_v4")):
+            out[c] = "mpc_v4" + c[len("mpc"):]
+    return out
 PAIR_GRID = (0.9, 0.95, 0.99)
 FEATURE_GROUPS = {
     "structural": ["rsasa", "foldx_ddg", "plddt", "mobidb_score", "af2bind_pocket", "druggability_score",
@@ -80,8 +111,9 @@ def split_by_chrom(src: Path, columns: list[str], out_dir: Path, rename: dict | 
         return json.loads(done.read_text())
     out_dir.mkdir(parents=True, exist_ok=True)
     pf = pq.ParquetFile(src)
-    avail = set(pf.schema_arrow.names)
-    cols = [c for c in columns if c in avail]
+    rename = rename or {}
+    wanted = set(columns)
+    cols = [c for c in pf.schema_arrow.names if rename.get(c, c) in wanted]
     writers: dict[str, pq.ParquetWriter] = {}
     schema = None
     t0 = time.time()
@@ -106,6 +138,40 @@ def split_by_chrom(src: Path, columns: list[str], out_dir: Path, rename: dict | 
     return list(writers)
 
 
+def join_v2_targets(df: pl.DataFrame, targets: pl.DataFrame | None) -> pl.DataFrame:
+    """Left-join the gnomAD v2 cohort counts on (variant, ensg); target rows without a gene match
+    on the variant alone when that variant is unique among them."""
+    cols = list(OE_V2.values())
+    if targets is None:
+        return df.with_columns([pl.lit(None, pl.Float32).alias(c) for c in cols])
+    t = targets.with_columns(pl.col("pos").cast(pl.Int32))
+    by_gene = t.filter(pl.col("ensg").is_not_null()).unique(subset=ROWKEY, keep="first")
+    df = df.join(by_gene, on=ROWKEY, how="left")
+    no_gene = t.filter(pl.col("ensg").is_null()).drop("ensg").filter(pl.len().over(KEYS) == 1)
+    if no_gene.height:
+        ng = no_gene.rename({c: f"{c}__ng" for c in cols})
+        df = (df.join(ng, on=KEYS, how="left")
+              .with_columns([pl.coalesce(c, f"{c}__ng").alias(c) for c in cols])
+              .drop([f"{c}__ng" for c in cols]))
+    return df
+
+
+def label_exprs(df: pl.DataFrame, chrom: str, clinvar_release: bool, gnomad_v2: bool) -> dict[str, pl.Expr]:
+    """Benchmark label of each built-in binary dataset for one chromosome partition."""
+    exprs = {k: pl.col(v) for k, v in LABELS.items() if v in df.columns}
+    if clinvar_release:
+        if "clinvar" in exprs:
+            exprs["clinvar_2024"] = exprs.pop("clinvar")
+        exprs["clinvar"] = pl.col(CLINVAR_NEW)
+    if gnomad_v2:
+        if "gnomad_chr20" in exprs:
+            exprs["gnomad_chr20_v1"] = exprs.pop("gnomad_chr20")
+        exprs["gnomad_chr20"] = (pl.when(pl.col(OE_V2["gnomad_exp"]).is_not_null())
+                                 .then(pl.col(OE_V2["gnomad_obs"]) == 0))
+    return {k: (e if k not in LABEL_CHROMS or chrom in LABEL_CHROMS[k] else pl.lit(None, pl.Boolean))
+            for k, e in exprs.items()}
+
+
 def _file_md5(path: Path) -> str:
     h = hashlib.md5()
     with open(path, "rb") as fh:
@@ -115,7 +181,8 @@ def _file_md5(path: Path) -> str:
 
 
 def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path | None = None,
-          genes: Path | None = None, workdir: Path | None = None, keep_workdir: bool = False) -> Path:
+          genes: Path | None = None, workdir: Path | None = None, keep_workdir: bool = False,
+          gnomad_v2: Path | None = None, clinvar: Path | None = None, proteingym: Path | None = None) -> Path:
     out = Path(out_root) / config.DATA_VERSION
     core_dir, full_dir = out / "core", out / "full"
     work = Path(workdir) if workdir else out / "_build"
@@ -124,12 +191,36 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     t0 = time.time()
 
     # ---- 1. split sources by chromosome
-    score_cols = ROWKEY + BUILTIN + [f"{m}_mean" for m in BUILTIN] + list(LABELS.values())
+    rename = mpc_renames(pq.read_schema(scores).names)
+    if rename:
+        info("MPC: reading mpc_liftover* as mpc (MPC v2), mpc* as mpc_v4 (validation only)")
+    score_cols = (ROWKEY + BUILTIN + LEGACY_SCORES + [f"{m}_mean" for m in BUILTIN] + list(LABELS.values())
+                  + ([] if oe else list(OE.values())))
     info("Splitting the score table by chromosome")
-    chroms = _chrom_order(split_by_chrom(Path(scores), score_cols, work / "scores"))
+    chroms = _chrom_order(split_by_chrom(Path(scores), score_cols, work / "scores", rename=rename))
     if oe:
         info("Splitting the observed / expected table by chromosome")
         split_by_chrom(Path(oe), ROWKEY + list(OE.values()), work / "oe")
+    if gnomad_v2:
+        info("Splitting the gnomAD v2 cohort table by chromosome")
+        split_by_chrom(Path(gnomad_v2), ROWKEY + list(OE_V2.values()), work / "v2")
+    count_map = ({**OE_V2, **{V1_NAMES[k]: v for k, v in OE.items()}} if gnomad_v2 else dict(OE))
+    clin = None
+    if clinvar:
+        clin = (pl.read_parquet(clinvar, columns=ROWKEY + ["y_new"])
+                .filter(pl.col("y_new").is_not_null())
+                .with_columns(_norm_chrom(pl.col("chrom")).alias("chrom"), pl.col("pos").cast(pl.Int32),
+                              pl.col("y_new").cast(pl.Boolean).alias(CLINVAR_NEW))
+                .drop("y_new").unique(subset=ROWKEY, keep="first"))
+        info(f"ClinVar release table: {int(clin[CLINVAR_NEW].sum()):,} P/LP, "
+             f"{int((~clin[CLINVAR_NEW]).sum()):,} B/LB")
+    pg = None
+    if proteingym:
+        pg = (pl.read_parquet(proteingym, columns=ROWKEY + ["DMS_score", "assay_id"])
+              .filter(pl.col("chrom").is_not_null() & pl.col("DMS_score").is_not_null())
+              .with_columns(_norm_chrom(pl.col("chrom")).alias("chrom"), pl.col("pos").cast(pl.Int32)))
+        info(f"ProteinGym: {pg.height:,} mapped measurements in {pg['assay_id'].n_unique()} assays")
+    pg_parts = []
     feat_cols: list[str] = []
     if features:
         schema = pq.read_schema(features)
@@ -166,6 +257,11 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
             o = pl.read_parquet(work / "oe" / f"{c}.parquet").with_columns(pl.col("pos").cast(pl.Int32))
             o = o.unique(subset=ROWKEY, keep="first")
             df = df.join(o, on=ROWKEY, how="left")
+        if gnomad_v2:
+            v2 = work / "v2" / f"{c}.parquet"
+            df = join_v2_targets(df, pl.read_parquet(v2) if v2.exists() else None)
+        if clin is not None:
+            df = df.join(clin.filter(pl.col("chrom") == c), on=ROWKEY, how="left")
         if features and (work / "features" / f"{c}.parquet").exists():
             f = pl.read_parquet(work / "features" / f"{c}.parquet").with_columns(pl.col("pos").cast(pl.Int32))
             f = f.unique(subset=ROWKEY, keep="first")
@@ -174,24 +270,26 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
         df = df.sort(["pos", "ref", "alt", "gene"]).with_row_index("uid", offset=offset)
         n = df.height
 
-        uni_cols = (["uid", "chrom", "pos", "ref", "alt", "gene"] + BUILTIN
-                    + [c2 for c2 in OE.values() if c2 in df.columns] + [c2 for c2 in feat_cols if c2 in df.columns])
-        uni = df.select(uni_cols).rename({v: k for k, v in OE.items() if v in df.columns})
-        uni = uni.with_columns(
-            [pl.col(m).cast(pl.Float32) for m in BUILTIN]
-            + [pl.col(k).cast(pl.Float32) for k in OE if k in uni.columns]
-            + [pl.col(f2).cast(pl.Float32) for f2 in feat_cols if f2 in uni.columns]
-        ).drop("uid")
+        uni = df.select(
+            [pl.col(k) for k in ("chrom", "pos", "ref", "alt", "gene")]
+            + [pl.col(m).cast(pl.Float32) for m in BUILTIN + LEGACY_SCORES if m in df.columns]
+            + [pl.col(src).cast(pl.Float32).alias(dst) for dst, src in count_map.items() if src in df.columns]
+            + [pl.col(f2).cast(pl.Float32) for f2 in feat_cols if f2 in df.columns])
         fname = f"{i:02d}_{c}.parquet"
         uni.write_parquet(full_dir / "universe" / fname, compression="zstd", row_group_size=500_000)
         parts.append({"file": f"universe/{fname}", "chrom": c, "offset": offset, "n_rows": n})
 
-        lab_cols = [v for v in LABELS.values() if v in df.columns]
-        labelled = df.filter(pl.any_horizontal([pl.col(v).is_not_null() for v in lab_cols]))
+        ycols = label_exprs(df, c, clinvar_release=clin is not None, gnomad_v2=bool(gnomad_v2))
+        keep = pl.any_horizontal([e.is_not_null() for e in ycols.values()])
+        if pg is not None:
+            pg_c = pg.filter(pl.col("chrom") == c).join(df.select(ROWKEY + ["uid", "gene"]), on=ROWKEY, how="inner")
+            pg_parts.append(pg_c)
+            keep = keep | pl.col("uid").is_in(pg_c["uid"].unique().implode())
+        labelled = df.filter(keep)
         bench_parts.append(
             labelled.select(
                 ["uid", "chrom", "pos", "ref", "alt", "ensg", "gene"]
-                + [pl.col(v).alias(f"y__{k}") for k, v in LABELS.items() if v in df.columns]
+                + [e.alias(f"y__{k}") for k, e in ycols.items()]
                 + [pl.col(m).cast(pl.Float32) for m in BUILTIN]
                 + [pl.col(f"{m}_mean").cast(pl.Float32).alias(f"{m}__gmean") for m in BUILTIN]
             )
@@ -260,18 +358,46 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
 
     # ---- 5. benchmarks table
     bench = bench.with_columns([pl.Series(k, v) for k, v in wpct_cols.items()])
-    if "y__clinvar" in bench.columns:
-        bench = bench.with_columns(balanced_clinvar(bench))
+    balanced = {"clinvar": clin} if clin is not None else {"clinvar": None}
+    if clin is not None:
+        balanced["clinvar_2024"] = None
+    for name, labels in balanced.items():
+        if f"y__{name}" not in bench.columns:
+            continue
+        keep = downsampled_clinvar_keys(Path(scores), labels=labels)
+        col = f"y__{name}_balanced"
+        bench = bench.join(keep, on=ROWKEY, how="left").with_columns(
+            pl.when(pl.col("_keep")).then(pl.col(f"y__{name}")).otherwise(None).alias(col)
+        ).drop("_keep")
+        info(f"{name} balanced: {int(bench[col].sum()):,} P/LP and {int((~bench[col]).sum()):,} B/LB in "
+             f"{bench.filter(pl.col(col).is_not_null())['ensg'].n_unique():,} genes")
     bench.write_parquet(core_dir / "benchmarks.parquet", compression="zstd")
     info(f"benchmarks.parquet: {bench.height:,} labelled rows")
+    tables = {}
+    if pg_parts:
+        t = (pl.concat(pg_parts).select("uid", "gene", *ROWKEY, pl.col("DMS_score").cast(pl.Float64).alias("value"),
+                                        pl.col("assay_id").alias("group"))
+             .sort("group", "uid"))
+        t.write_parquet(core_dir / "proteingym.parquet", compression="zstd")
+        tables["proteingym"] = {"n": t.height, "n_groups": t["group"].n_unique()}
+        info(f"proteingym.parquet: {t.height:,} measurements of {t['uid'].n_unique():,} universe variants, "
+             f"{t['group'].n_unique()} assays")
 
     # ---- 6. metadata and manifests
     pkg = Path(__file__).resolve().parent.parent
     shutil.copy(pkg / "methods" / "builtin.yaml", core_dir / "methods.yaml")
-    shutil.copy(pkg / "datasets" / "builtin.yaml", core_dir / "datasets.yaml")
+    all_ds = yaml.safe_load((pkg / "datasets" / "builtin.yaml").read_text())
+    present = {k: v for k, v in all_ds["datasets"].items()
+               if (k in tables if v.get("table") else f"{k}_obs" in count_map if v["kind"] == "counts"
+                   else f"y__{k}" in bench.columns)}
+    (core_dir / "datasets.yaml").write_text(yaml.safe_dump({"datasets": present}, sort_keys=False,
+                                                           allow_unicode=True))
     counts = {k.removeprefix("y__"): {"n_pos": int(bench[k].sum()), "n_neg": int((~bench[k]).sum())}
               for k in bench.columns if k.startswith("y__")}
+    counts.update(tables)
     sources = {"scores": str(scores), "oe": str(oe) if oe else None,
+               "gnomad_v2": str(gnomad_v2) if gnomad_v2 else None, "clinvar": str(clinvar) if clinvar else None,
+               "proteingym": str(proteingym) if proteingym else None,
                "features": str(features) if features else None, "genes": str(genes) if genes else None}
     core_manifest = {"bundle": "core", "data_version": config.DATA_VERSION, "built_with": __version__,
                      "built_at": time.strftime("%Y-%m-%d %H:%M:%S"), "methods": BUILTIN,
@@ -286,7 +412,8 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     full_manifest = {"bundle": "full", "data_version": config.DATA_VERSION, "built_with": __version__,
                      "built_at": core_manifest["built_at"], "n_rows": n_rows, "partitions": parts,
                      "methods": BUILTIN, "features": feat_cols,
-                     "counts": {k: k in OE for k in OE}, "sources": sources}
+                     "counts": list(count_map), "legacy_scores": LEGACY_SCORES if rename else [],
+                     "sources": sources}
     (full_dir / "manifest.json").write_text(json.dumps(full_manifest, indent=2))
     for d in (core_dir, full_dir):
         man_path = d / "manifest.json"
@@ -314,20 +441,37 @@ def _gene_mean_cutoffs(parts: list[dict], work: Path, full_dir: Path) -> list[di
     return rows
 
 
-BALANCED_CF = (0.4, 0.6)
+def downsampled_clinvar_keys(scores: Path, seed: int = 0, min_cases: int = 1, min_controls: int = 1,
+                             label: str = "is_pos_clinvar", labels: pl.DataFrame | None = None) -> pl.DataFrame:
+    """Rows kept in balanced ClinVar: per gene, the majority class is randomly reduced to the minority size.
 
-
-def balanced_clinvar(bench: pl.DataFrame, cf: tuple[float, float] = BALANCED_CF) -> pl.Series:
-    """ClinVar restricted to genes whose pathogenic fraction lies in ``cf`` (manuscript: [0.4, 0.6]).
-
-    The fraction is ``n_path / (n_path + n_benign)`` over the gene's labelled
-    (variant, gene) rows. Rows of the other genes get a null label.
+    Genes need at least ``min_cases`` P/LP and ``min_controls`` B/LB rows. Within each (gene, label)
+    group rows are ordered by a seeded hash of (chrom, pos, ref, alt, ensg) computed on the source
+    table's own dtypes, so the selection matches the manuscript's (polars 1.40, seed 0).
+    ``labels`` (normalised keys + ``CLINVAR_NEW``) replaces the table's own ``label`` column, as the
+    manuscript did for a new ClinVar release.
+    Returns the kept row keys (normalised chrom, Int32 pos) with ``_keep = True``.
     """
-    y = pl.col("y__clinvar")
-    frac = y.cast(pl.Float64).mean().over("ensg")
-    return (bench.select(pl.when(y.is_not_null() & pl.col("ensg").is_not_null() & frac.is_between(*cf))
-                         .then(y).otherwise(None).alias("y__clinvar_balanced"))
-            .to_series())
+    g = "ensg"
+    if labels is None:
+        lab = (pl.scan_parquet(scores).filter(pl.col(label).is_not_null())
+               .select(*KEYS, g, label).collect())
+    else:
+        lab = (pl.scan_parquet(scores).select(*KEYS, g)
+               .with_columns(_norm_chrom(pl.col("chrom")).alias("_c"), pl.col("pos").cast(pl.Int32).alias("_p"))
+               .join(labels.lazy().rename({"chrom": "_c", "pos": "_p"}), on=["_c", "_p", "ref", "alt", g],
+                     how="inner")
+               .select(*KEYS, g, pl.col(CLINVAR_NEW).alias(label)).collect())
+    allowed = (lab.group_by(g).agg(cases=pl.col(label).cast(pl.Int64).sum(), n=pl.col(label).count())
+               .filter((pl.col("cases") >= min_cases) & (pl.col("n") - pl.col("cases") >= min_controls))[g])
+    keep = (lab.filter(pl.col(g).is_in(allowed.implode()))
+            .with_columns(_rand=pl.struct([*KEYS, g]).hash(seed=seed + 1))
+            .with_columns(_rank=pl.col("_rand").rank("ordinal").over(g, label),
+                          _n_min=pl.min_horizontal(pl.col(label).cast(pl.Int64).sum().over(g),
+                                                   (~pl.col(label)).cast(pl.Int64).sum().over(g)))
+            .filter(pl.col("_rank") <= pl.col("_n_min")))
+    return keep.select(_norm_chrom(pl.col("chrom")).alias("chrom"), pl.col("pos").cast(pl.Int32), "ref", "alt", g,
+                       pl.lit(True).alias("_keep"))
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -336,8 +480,12 @@ if __name__ == "__main__":  # pragma: no cover
     ap = argparse.ArgumentParser()
     ap.add_argument("--scores", required=True, type=Path)
     ap.add_argument("--oe", type=Path)
+    ap.add_argument("--gnomad-v2", type=Path)
+    ap.add_argument("--clinvar", type=Path)
+    ap.add_argument("--proteingym", type=Path)
     ap.add_argument("--features", type=Path)
     ap.add_argument("--genes", type=Path)
     ap.add_argument("--out", required=True, type=Path)
     a = ap.parse_args()
-    build(a.scores, a.out, a.oe, a.features, a.genes)
+    build(a.scores, a.out, a.oe, a.features, a.genes, gnomad_v2=a.gnomad_v2, clinvar=a.clinvar,
+          proteingym=a.proteingym)

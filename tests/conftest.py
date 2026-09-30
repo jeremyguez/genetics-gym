@@ -32,7 +32,8 @@ def bundle_root(sources) -> Path:
     from geneticsgym.data.build import build
 
     out = build(sources["scores"], Path(os.environ["GGYM_DATA"]), oe=sources["oe"],
-                features=sources["features"], genes=sources["genes"])
+                features=sources["features"], genes=sources["genes"], gnomad_v2=sources["gnomad_v2"],
+                clinvar=sources["clinvar"], proteingym=sources["proteingym"])
     return out
 
 

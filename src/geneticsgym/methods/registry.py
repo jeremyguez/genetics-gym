@@ -6,6 +6,21 @@ A method token on the command line can be:
   * a name registered with ``ggym methods add``
   * a file path, optionally ``path.parquet:column`` or ``name=path.tsv:column``
   * ``-name`` to remove a method from the list built so far
+
+A score file may have a sidecar YAML next to it (``my_vep.yaml`` or ``my_vep.parquet.yaml``):
+
+    name: MyVEP
+    label: My VEP v2
+    direction: higher            # or lower / higher_is_deleterious / lower_is_deleterious
+    citation: Doe et al. 2026
+    flags:
+      population_sources: [gnomad_v2]    # gnomad_v2, gnomad_v3, gnomad_v4, ukb
+      trained_on_clinical_labels: false  # true / clinvar / other
+      uses_ddd_gene_labels: false
+    columns:                     # optional, per score column
+      score_b: {label: My VEP (b), direction: lower}
+
+Sidecar values fill what the command line leaves at its default.
 """
 
 from __future__ import annotations
@@ -15,6 +30,8 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+import yaml
 
 from geneticsgym import config
 from geneticsgym.data.bundle import Bundle, get_bundle
@@ -35,6 +52,7 @@ class Method:
     ddd_gene_labels: bool = False
     citation: str = ""
     training: list[str] = field(default_factory=list)
+    description: str = ""
 
     @property
     def is_builtin(self) -> bool:
@@ -67,6 +85,7 @@ def save_registry(reg: dict[str, dict]) -> None:
 
 def register(name: str, path: str, column: str | None = None, direction: str = "higher",
              label: str | None = None, training: list[str] | None = None) -> Method:
+    """Register a score file under ``name`` (its sidecar YAML, if any, fills the unset metadata)."""
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.\-]*", name):
         raise ValueError("Method names must start with a letter and use letters, digits, '_', '-' or '.'.")
     if direction not in ("higher", "lower"):
@@ -76,6 +95,7 @@ def register(name: str, path: str, column: str | None = None, direction: str = "
         raise FileNotFoundError(p)
     m = Method(name=name, label=label or name, source="user", path=str(p), column=column,
                direction=direction, training=list(training or []))
+    apply_sidecar(m, keep_name=True, keep_label=label is not None)
     _apply_training_flags(m)
     reg = load_registry()
     reg[name] = asdict(m)
@@ -102,6 +122,64 @@ def _apply_training_flags(m: Method) -> None:
         m.clinical_labels = "other_clinical"
     if "ddd" in t:
         m.ddd_gene_labels = True
+
+
+DIRECTIONS = {"higher": "higher", "lower": "lower", "higher_is_deleterious": "higher",
+              "lower_is_deleterious": "lower"}
+
+
+def sidecar_path(path: str | Path) -> Path | None:
+    p = Path(path)
+    stem = p.name.split(".")[0]
+    for c in (p.with_name(p.name + ".yaml"), p.with_name(p.name + ".yml"), p.with_name(stem + ".yaml"),
+              p.with_name(stem + ".yml")):
+        if c.exists() and c != p:
+            return c
+    return None
+
+
+def read_sidecar(path: str | Path) -> dict:
+    sc = sidecar_path(path)
+    if sc is None:
+        return {}
+    data = yaml.safe_load(sc.read_text()) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{sc}: a sidecar must be a YAML mapping")
+    return data
+
+
+def apply_sidecar(m: Method, keep_name: bool = False, keep_label: bool = False) -> None:
+    """Fill ``m`` from the sidecar YAML of its file; flags are converted to training sources."""
+    meta = read_sidecar(m.path)
+    if not meta:
+        return
+    per_col = (meta.get("columns") or {}).get(m.column, {}) if m.column else {}
+    top_name = meta.get("name") if not m.column else None
+    meta = {**{k: v for k, v in meta.items() if k not in ("columns", "name")}, **per_col}
+    new_name = per_col.get("name") or top_name
+    if new_name and not keep_name:
+        m.name = str(new_name)
+    if not keep_label:
+        m.label = str(meta.get("label") or m.name)
+    if "direction" in meta and m.direction == "higher":
+        d = DIRECTIONS.get(str(meta["direction"]).lower())
+        if d is None:
+            raise ValueError(f"sidecar of {m.path}: direction must be one of {', '.join(DIRECTIONS)}")
+        m.direction = d
+    m.citation = str(meta.get("citation", m.citation) or "")
+    m.description = str(meta.get("description", m.description) or "")
+    flags = meta.get("flags") or {}
+    training = list(meta.get("training") or []) + list(flags.get("population_sources") or [])
+    if any(str(x).lower().startswith(("gnomad", "ukb")) for x in training):
+        training.append("gnomad")
+    clin = flags.get("trained_on_clinical_labels")
+    if clin is True or str(clin).lower() == "clinvar":
+        training.append("clinvar")
+    elif str(clin).lower() in ("other", "other_clinical", "hgmd"):
+        training.append("clinical")
+    if flags.get("uses_ddd_gene_labels"):
+        training.append("ddd")
+    m.training = list(dict.fromkeys(m.training + [str(x) for x in training]))
 
 
 def builtin_methods(bundle: Bundle | None = None) -> dict[str, Method]:
@@ -138,6 +216,7 @@ def method_from_file(token: str, direction: str = "higher", training: list[str] 
     name = name or (column if column and column != "score" else stem)
     m = Method(name=name, label=name, source="user", path=str(p.resolve()), column=column,
                direction=direction, training=list(training or []))
+    apply_sidecar(m, keep_name="=" in token and not Path(token).exists())
     _apply_training_flags(m)
     return m
 

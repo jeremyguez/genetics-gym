@@ -61,7 +61,7 @@ class RankedLabels:
     """Labels grouped by tied score, sorted by decreasing score.
 
     Bootstrap replicates reuse this ordering: a resample only changes the
-    per-row multiplicities, so every replicate is an O(n) weighted pass.
+    per-group counts, so every replicate is an O(n) counting pass.
     """
 
     def __init__(self, y: np.ndarray, s: np.ndarray):
@@ -75,6 +75,17 @@ class RankedLabels:
         self.group = np.cumsum(self.group)
         self.n_groups = int(self.group[-1]) + 1 if ss.size else 0
         self.y = np.asarray(y, dtype=bool)[order]
+        self.row_group = np.empty_like(self.group)
+        self.row_group[order] = self.group
+        self.row_y = np.asarray(y, dtype=bool)
+
+    def curve_idx(self, idx: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, float]:
+        """``curve`` for the resample drawing rows ``idx`` (with replacement)."""
+        g = self.row_group[idx]
+        pos = np.bincount(g[self.row_y[idx]], minlength=self.n_groups).astype(np.float64)
+        tot = np.bincount(g, minlength=self.n_groups).astype(np.float64)
+        tp, fp = np.cumsum(pos), np.cumsum(tot - pos)
+        return tp, fp, float(tp[-1]) if tp.size else 0.0, float(fp[-1]) if fp.size else 0.0
 
     def curve(self, w: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, float, float]:
         """Cumulative (TP, FP) at each tie-group boundary, and class totals."""
@@ -104,18 +115,43 @@ def _pauc_from_curve(tp: np.ndarray, fp: np.ndarray, P: float, N: float, x: floa
         return math.nan
     tpr = np.concatenate(([0.0], tp / P))
     fpr = np.concatenate(([0.0], fp / N))
-    raw = 0.0
-    for i in range(1, fpr.size):
-        f0, f1 = fpr[i - 1], fpr[i]
-        if f0 >= x:
-            break
-        t0, t1 = tpr[i - 1], tpr[i]
-        if f1 > x:
-            t1 = t0 + (t1 - t0) * (x - f0) / (f1 - f0)
-            f1 = x
-        raw += (f1 - f0) * (t0 + t1) / 2.0
+    f0, f1, t0, t1 = fpr[:-1], fpr[1:], tpr[:-1], tpr[1:]
+    keep = f0 < x
+    f0, f1, t0, t1 = f0[keep], f1[keep], t0[keep], t1[keep]
+    cut = f1 > x
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t1 = np.where(cut, t0 + (t1 - t0) * (x - f0) / (f1 - f0), t1)
+    f1 = np.where(cut, x, f1)
+    raw = float(((f1 - f0) * (t0 + t1) / 2.0).sum())
     lo, hi = x * x / 2.0, x
     return 0.5 * (1.0 + (raw - lo) / (hi - lo))
+
+
+def _spearman_from_curve(tp: np.ndarray, fp: np.ndarray, P: float, N: float) -> float:
+    """Spearman rho between a binary label and the score (mid-ranks), from the tie-group curve."""
+    W = P + N
+    if P <= 0 or N <= 0:
+        return math.nan
+    pc = np.diff(np.concatenate(([0.0], tp)))
+    nc = np.diff(np.concatenate(([0.0], fp)))
+    wg = pc + nc
+    above = np.cumsum(wg) - wg
+    m = (W + 1) / 2.0
+    dr = (W - above - (wg - 1) / 2.0) - m
+    dpos, dneg = N + (P + 1) / 2.0 - m, (N + 1) / 2.0 - m
+    cov = float((dr * (pc * dpos + nc * dneg)).sum())
+    var_s = float((wg * dr * dr).sum())
+    var_y = P * dpos * dpos + N * dneg * dneg
+    if var_s <= 0 or var_y <= 0:
+        return math.nan
+    return cov / math.sqrt(var_s * var_y)
+
+
+_FROM_CURVE = {
+    "auprc": lambda tp, fp, P, N, x: _ap_from_curve(tp, fp, P),
+    "pauc": lambda tp, fp, P, N, x: _pauc_from_curve(tp, fp, P, N, x),
+    "spearman": lambda tp, fp, P, N, x: _spearman_from_curve(tp, fp, P, N),
+}
 
 
 def auprc_value(y: np.ndarray, s: np.ndarray) -> float:
@@ -136,24 +172,150 @@ def _boot_weights(n: int, n_boot: int, seed: int):
         yield np.bincount(rng.integers(0, n, n), minlength=n).astype(np.float64)
 
 
+def _boot_indices(n: int, n_boot: int, seed: int):
+    """Same draws as ``_boot_weights``, as row indices."""
+    rng = np.random.default_rng(seed)
+    for _ in range(n_boot):
+        yield rng.integers(0, n, n)
+
+
+# ------------------------------------------- analytic (influence-function) SEs
+# Validated against the B=2000 bootstrap (single and paired, ClinVar and gnomAD):
+# SEs agree to ~1-2% above these minority-class effective counts.
+ANALYTIC_MIN_AUPRC = 100   # min(n_pos, n_neg)
+ANALYTIC_MIN_PAUC = 50     # n_neg * x
+
+
+def analytic_ok(which: str, n_pos: int, n_neg: int, x: float = 0.05) -> bool:
+    if which == "auprc":
+        return min(n_pos, n_neg) >= ANALYTIC_MIN_AUPRC
+    if which == "pauc":
+        return math.floor(n_neg * x) >= ANALYTIC_MIN_PAUC
+    return False
+
+
+def _auprc_influence(y: np.ndarray) -> np.ndarray | None:
+    """Per-row dAP/dw_i for labels sorted by decreasing score (ties by row order)."""
+    y = y.astype(np.float64)
+    n = y.size
+    D = np.arange(1, n + 1, dtype=np.float64)
+    C = np.cumsum(y)
+    P = float(C[-1]) if n else 0.0
+    if P < 1 or P >= n:
+        return None
+    prec = C / D
+    ap = float((y * prec).sum() / P)
+    a_rev = np.cumsum((y / D)[::-1])[::-1]
+    b_rev = np.cumsum((y * C / (D * D))[::-1])[::-1]
+    return (y * prec + y * a_rev - b_rev) / P - (ap / P) * y
+
+
+def _pauc_influence(y: np.ndarray, x: float) -> np.ndarray | None:
+    """Per-row influence of the McClish pAUC over FPR in [0, x], labels sorted by decreasing score."""
+    if not (0 < x < 1):
+        return None
+    pos = y.astype(bool)
+    n_pos = int(pos.sum())
+    n_neg = pos.size - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return None
+    neg = ~pos
+    pos_at, neg_at = np.flatnonzero(pos), np.flatnonzero(neg)
+    u = (np.cumsum(neg) - neg)[pos_at] / n_neg
+    v = np.clip(x - u, 0.0, None)
+    raw = float(v.mean())
+    active = u < x
+    if not active.any() or raw <= 0:
+        return None
+    const = float(u[active].sum())
+    below = int(active.sum()) - np.searchsorted(pos_at[active], neg_at, side="right")
+    out = np.zeros(pos.size)
+    out[pos_at] = (v - raw) / n_pos
+    out[neg_at] = -(below - const) / (n_pos * n_neg)
+    return out * (0.5 / (x - 0.5 * x * x))
+
+
+def _influence(r: RankedLabels, which: str, x: float) -> np.ndarray | None:
+    """Influence of each row, in the original row order."""
+    f = _auprc_influence(r.y) if which == "auprc" else _pauc_influence(r.y, x)
+    if f is None:
+        return None
+    out = np.empty_like(f)
+    out[r.order] = f
+    return out
+
+
+def _logit_ci(v: float, se: float) -> tuple[float, float]:
+    if not (0 < v < 1) or not (se > 0):
+        return math.nan, math.nan
+    sl = se / (v * (1 - v))
+    lg = math.log(v / (1 - v))
+    return 1 / (1 + math.exp(-(lg - Z95 * sl))), 1 / (1 + math.exp(-(lg + Z95 * sl)))
+
+
 def curve_metric_ci(y: np.ndarray, s: np.ndarray, which: str, x: float = 0.05,
-                    n_boot: int = DEFAULT_BOOT, seed: int = BOOT_SEED) -> tuple[float, float, float]:
-    """Point value and percentile-bootstrap 95% CI for ``auprc`` or ``pauc``."""
+                    n_boot: int = DEFAULT_BOOT, seed: int = BOOT_SEED,
+                    analytic: bool = True) -> tuple[float, float, float]:
+    """Point value and 95% CI for ``auprc`` or ``pauc``.
+
+    The CI is the logit-normal interval from the influence-function SE when the
+    class counts clear ``analytic_ok`` (and ``analytic``), else a percentile bootstrap.
+    """
     r = RankedLabels(y, s)
     tp, fp, P, N = r.curve()
-    fn = (lambda t, f, p, q: _ap_from_curve(t, f, p)) if which == "auprc" else \
-        (lambda t, f, p, q: _pauc_from_curve(t, f, p, q, x))
-    val = fn(tp, fp, P, N)
-    if n_boot <= 0:
+    fn = _FROM_CURVE[which]
+    val = fn(tp, fp, P, N, x)
+    if n_boot <= 0 or not math.isfinite(val):
         return val, math.nan, math.nan
-    reps = []
-    for w in _boot_weights(len(r.y), n_boot, seed):
-        reps.append(fn(*r.curve(w)))
-    reps = np.asarray(reps)
+    if analytic and analytic_ok(which, int(P), int(N), x):
+        f = _influence(r, which, x)
+        if f is None:
+            return val, math.nan, math.nan
+        return (val, *_logit_ci(val, math.sqrt(float(f @ f))))
+    reps = np.asarray([fn(*r.curve_idx(i), x) for i in _boot_indices(len(r.y), n_boot, seed)])
     reps = reps[np.isfinite(reps)]
     if reps.size < 10:
         return val, math.nan, math.nan
     return val, float(np.quantile(reps, 0.025)), float(np.quantile(reps, 0.975))
+
+
+def paired_curve_test(y: np.ndarray, a: np.ndarray, b: np.ndarray, which: str, x: float = 0.05,
+                      n_boot: int = DEFAULT_BOOT, seed: int = BOOT_SEED,
+                      analytic: bool = True) -> tuple[float, float, float, float]:
+    """(val_a, val_b, p_a_wins, p_b_wins) for ``auprc`` / ``pauc`` / binary ``spearman``.
+
+    AUPRC and pAUC use the paired influence-function z-test,
+    Var(A - B) = sum_i (IF_A,i - IF_B,i)^2, when the class counts clear
+    ``analytic_ok`` (and ``analytic``); otherwise a paired bootstrap with shared
+    resamples, the p-value being the share of replicates the observed winner does not win.
+    """
+    y = np.asarray(y, dtype=bool)
+    ra, rb = RankedLabels(y, a), RankedLabels(y, b)
+    fn = _FROM_CURVE[which]
+    va, vb = fn(*ra.curve(), x), fn(*rb.curve(), x)
+    if not (math.isfinite(va) and math.isfinite(vb)):
+        return va, vb, math.nan, math.nan
+    n_pos = int(y.sum())
+    if analytic and analytic_ok(which, n_pos, y.size - n_pos, x):
+        fa, fb = _influence(ra, which, x), _influence(rb, which, x)
+        if fa is None or fb is None:
+            return va, vb, math.nan, math.nan
+        d = fa - fb
+        se = math.sqrt(float(d @ d))
+        if not se > 0:
+            return va, vb, math.nan, math.nan
+        z = (va - vb) / se
+        return va, vb, float(norm.sf(z)), float(norm.cdf(z))
+    if n_boot <= 0:
+        return va, vb, math.nan, math.nan
+    d = np.asarray([fn(*ra.curve_idx(i), x) - fn(*rb.curve_idx(i), x)
+                    for i in _boot_indices(y.size, n_boot, seed)])
+    d = d[np.isfinite(d)]
+    if d.size == 0:
+        return va, vb, math.nan, math.nan
+    p_a = (np.count_nonzero(d <= 0) + 1) / (d.size + 1)
+    p_b = (np.count_nonzero(d >= 0) + 1) / (d.size + 1)
+    return va, vb, float(p_a), float(p_b)
 
 
 def paired_boot_test(y: np.ndarray, a: np.ndarray, b: np.ndarray, stat, n_boot: int = DEFAULT_BOOT,
@@ -177,21 +339,6 @@ def paired_boot_test(y: np.ndarray, a: np.ndarray, b: np.ndarray, stat, n_boot: 
     p_a = (np.count_nonzero(d <= 0) + 1) / (d.size + 1)
     p_b = (np.count_nonzero(d >= 0) + 1) / (d.size + 1)
     return va, vb, float(p_a), float(p_b)
-
-
-def ranked_stat(which: str, x: float = 0.05):
-    """A ``stat(y, s, w)`` callable for ``paired_boot_test`` on AUPRC / pAUC."""
-    cache: dict[int, RankedLabels] = {}
-
-    def _stat(y, s, w):
-        key = id(s)
-        r = cache.get(key)
-        if r is None:
-            r = cache[key] = RankedLabels(y, s)
-        tp, fp, P, N = r.curve(w)
-        return _ap_from_curve(tp, fp, P) if which == "auprc" else _pauc_from_curve(tp, fp, P, N, x)
-
-    return _stat
 
 
 # -------------------------------------------------------------------- Spearman

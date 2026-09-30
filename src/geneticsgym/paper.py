@@ -1,0 +1,420 @@
+"""Reproduce the GeneticsGym manuscript: every in-scope panel, one run folder per step.
+
+Two data versions:
+  current  ClinVar 2026-09-23 (+ common gnomAD variants as benign), gnomAD new v2 depletion,
+           CHIVES trained on gnomAD old v2 (the revised manuscript)
+  v2.2     the datasets of manuscript v2.2: ClinVar 2024, gnomAD v1 site-level counts,
+           CHIVES trained on the v1 gnomAD v2 + UK Biobank counts
+
+Each step writes a normal run folder (tables, figures, spec.yaml) under
+``OUT/<version>/<panel>/<step>``; finished steps are skipped on a new call, so an
+interrupted reproduction resumes where it stopped. ``OUT/<version>/index.tsv`` lists
+the steps with their status and duration.
+
+On a machine with 16+ threads and 64+ GB, independent steps run side by side, each in its own
+process with the threads it can use (``STEP_NEEDS``) and a matching share of the memory, longest
+steps first; elsewhere they run one after the other. Step logs are in ``OUT/<version>/logs``.
+
+``quick`` keeps every step but shrinks the gnomAD analyses of Fig. 4 and 5 (tracking on
+1,000 genes, Shapley and CHIVES fits on 500,000 variants), to check an installation in
+minutes; it writes to ``OUT/<version>-quick``.
+"""
+
+from __future__ import annotations
+
+import json
+import multiprocessing as mp
+import os
+import sys
+import time
+import traceback
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path
+from queue import Empty
+
+import polars as pl
+import yaml
+
+from geneticsgym.log import info, warn
+
+VERSIONS = {
+    "current": {"clinvar": "clinvar", "clinvar_bal": "clinvar_balanced", "gnomad": "gnomad",
+                "chr20": "gnomad_chr20", "target": "gnomad_old"},
+    "v2.2": {"clinvar": "clinvar_2024", "clinvar_bal": "clinvar_2024_balanced", "gnomad": "gnomad_v1",
+             "chr20": "gnomad_chr20_v1", "target": "gnomad_v2_ukb"},
+}
+CHIVES_MODELS = {"featmodel": {"methods": "none"},
+                 "featmodel10": {"methods": "none", "loeuf": True, "shet": True},
+                 "vsmmodel": {"methods": "all", "features": "none"},
+                 "featmodel_vsm": {"methods": "all"}}
+
+
+@dataclass
+class Panel:
+    name: str
+    title: str
+    heavy: bool
+    steps: Callable[[dict], dict[str, Callable[..., object]]] = field(repr=False)
+    after: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+
+def _core9(v: dict, clinvar: str) -> str:
+    return f"dd,asd,chd,asc,schema,epi25,{v[clinvar]},genebass,fine_mapped"
+
+
+def _fig1(v):
+    import geneticsgym as gg
+
+    return {"multiverse": lambda out, **kw: gg.multiverse("all", datasets=_core9(v, "clinvar"), out=out, **kw),
+            "multiverse_balanced": lambda out, **kw: gg.multiverse("all", datasets=_core9(v, "clinvar_bal"),
+                                                                   out=out, **kw)}
+
+
+def _fig2(v):
+    import geneticsgym as gg
+
+    ds = _core9(v, "clinvar") + f",{v['clinvar_bal']},{v['chr20']}"
+    return {"enrichment": lambda out, **kw: gg.bench("all", datasets=ds, metrics="enrichment@0.95", vs="none",
+                                                     out=out, **kw),
+            "h2h": lambda out, **kw: gg.compare("all", datasets=ds, metrics="enrichment@0.95", out=out, **kw),
+            "rank_outer": lambda out, **kw: gg.compare("all", datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
+                                                       metrics="enrichment@0.95", merge="outer", out=out, **kw),
+            "rank_inner": lambda out, **kw: gg.compare("all", datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
+                                                       metrics="enrichment@0.95", merge="inner", out=out, **kw)}
+
+
+def _fig3(v):
+    import geneticsgym as gg
+
+    return {"ddd": lambda out, **kw: gg.decompose("all", datasets="dd", vs="none", out=out, **kw)}
+
+
+def _ed3(v):
+    import geneticsgym as gg
+
+    return {"ascertainment": lambda out, **kw: gg.ascertainment("all", clinvar=v["clinvar"], balanced=v["clinvar_bal"],
+                                                                out=out, **kw)}
+
+
+def _ed4(v):
+    import geneticsgym as gg
+
+    return {"ddd_rate_ratio_auc": lambda out, **kw: gg.bench("all", datasets="dd", metrics="rate_ratio@0.95,auroc",
+                                                             vs="none", out=out, **kw),
+            "rank_bootstrap": lambda out, **kw: gg.bench("all", datasets=_core9(v, "clinvar_bal"),
+                                                         metrics="enrichment@0.95", vs="none", rank_boot=1000,
+                                                         out=out, **kw)}
+
+
+def _ed6(v):
+    import geneticsgym as gg
+
+    return {"clinvar": lambda out, **kw: gg.decompose("all", datasets=f"{v['clinvar']},{v['clinvar_bal']}",
+                                                      vs="none", out=out, **kw)}
+
+
+def _ed7(v):
+    import geneticsgym as gg
+
+    return {"proteingym": lambda out, **kw: gg.bench("all", datasets="proteingym", vs="none", out=out, **kw),
+            "clinvar": lambda out, **kw: gg.bench("all", datasets=f"{v['clinvar']},{v['clinvar_bal']}",
+                                                  metrics="spearman,spearman_macro", vs="none", out=out, **kw),
+            "ddd": lambda out, **kw: gg.bench("all", datasets="dd", metrics="spearman,spearman_macro", vs="none",
+                                              out=out, **kw)}
+
+
+def _ed9(v):
+    import geneticsgym as gg
+
+    return {"multiverse": lambda out, **kw: gg.multiverse("all", datasets=v["chr20"], out=out, **kw),
+            "ten_datasets": lambda out, **kw: gg.multiverse_combine(
+                [Path(out).parents[1] / "fig1" / "multiverse", Path(out).parents[1] / "ed9" / "multiverse"],
+                out=out, **kw)}
+
+
+QUICK = {"genes": 1000, "shapley_cap": 500_000, "fit_cap": 500_000}
+FULL = {"genes": 0, "shapley_cap": 4_000_000, "fit_cap": 10_000_000}
+
+
+def _fig4(v):
+    import geneticsgym as gg
+
+    g, z = v["gnomad"], v["size"]
+    return {"depletion": lambda out, **kw: gg.bench("all", datasets=g, metrics="depletion@0.95,depletion_wg@0.95",
+                                                    merge="inner", vs="none", out=out, **kw),
+            "partition": lambda out, **kw: gg.decompose("all", datasets=g, merge="inner", vs="none", out=out, **kw),
+            "features": lambda out, **kw: gg.explain("all", features=["fig4"], vs="none", genes=z["genes"],
+                                                     merge="inner", utility_datasets=[v["clinvar_bal"]],
+                                                     depletion_dataset=g, out=out, **kw),
+            "shapley": lambda out, **kw: gg.explain("all", vs="none", shapley_only=True, fit_cap=z["shapley_cap"],
+                                                    eval_cap=z["shapley_cap"], merge="inner", depletion_dataset=g,
+                                                    out=out, **kw)}
+
+
+def _fig5(v):
+    import geneticsgym as gg
+
+    z = v["size"]
+    steps = {name: partial(gg.chives_train, name=name, mode="insample", target=v["target"], register=False,
+                           evaluate=False, merge="inner", fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"], **cfg)
+             for name, cfg in CHIVES_MODELS.items()}
+    steps["evaluation"] = partial(_fig5_evaluation, v)
+    steps["lomo"] = partial(gg.chives_lomo, "all", target=v["target"], merge="inner", seeds=(0, 1, 2),
+                            fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"])
+    return steps
+
+
+def _fig5_evaluation(v, out, **kw):
+    """The four house models and the 17 methods, evaluated once on the inner rows."""
+    import geneticsgym as gg
+
+    root = Path(out).parent
+    models = [f"{name}={root / name / f'{name}_scores.parquet'}:score" for name in CHIVES_MODELS]
+    evals = [v["gnomad"], "dd", "chd", "schema", v["clinvar_bal"]]
+    return gg.bench(models, datasets=evals, vs="all", merge="inner", out=out,
+                    metrics=["enrichment@0.95", "depletion@0.95", "depletion_wg@0.95", "enrichment_wg@0.95"], **kw)
+
+
+PANELS = [
+    Panel("fig1", "Fig. 1, ED1: multiverse ranking (full and balanced ClinVar)", False, _fig1),
+    Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2),
+    Panel("fig3", "Fig. 3, ED8: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
+    Panel("ed3", "ED3: gene-level ascertainment of ClinVar (publications, LOEUF; full bundle)", True, _ed3),
+    Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4),
+    Panel("ed6", "ED6: ClinVar decomposition (full and balanced)", False, _ed6),
+    Panel("ed7", "ED7: ProteinGym vs ClinVar, and the DDD Spearman (ED7a-b)", False, _ed7),
+    Panel("ed9", "ED9: binary gnomAD chr20 multiverse, and the ten datasets together (from Fig. 1)", False, _ed9,
+          after={"ten_datasets": ("multiverse", "fig1/multiverse")}),
+    Panel("fig4", "Fig. 4 (inner): gnomAD depletion, partition, feature tracking, utility, Shapley 4M / 4M",
+          True, _fig4),
+    Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the 17 methods, leave-one-method-out", True, _fig5,
+          after={"evaluation": tuple(CHIVES_MODELS)}),
+]
+# Threads a step can use (an int, or a share of the budget below 1) and its start priority: the longest
+# steps start first, the short ones fill the threads left. Unlisted steps: 8 threads, priority 0.
+STEP_NEEDS = {("fig5", "lomo"): (0.4, 100), ("fig4", "shapley"): (0.35, 90), ("fig4", "features"): (0.15, 80),
+              **{("fig5", m): (8, 70) for m in CHIVES_MODELS}, ("fig5", "evaluation"): (24, 60),
+              ("ed4", "rank_bootstrap"): (8, 50), ("fig1", "multiverse"): (16, 40),
+              ("fig1", "multiverse_balanced"): (16, 40), ("ed7", "clinvar"): (8, 30),
+              ("fig4", "depletion"): (17, 20), ("fig4", "partition"): (17, 20)}
+PARALLEL_MIN_THREADS = 16
+PARALLEL_MIN_MEMORY = 64 * 1024**3
+STEP_MIN_MEMORY = 24 * 1024**3
+
+
+def step_threads(key: tuple[str, str], total: int) -> int:
+    need = STEP_NEEDS.get(key, (8, 0))[0]
+    return max(1, min(total, round(need * total) if need < 1 else int(need)))
+
+
+def parallel_ok() -> bool:
+    """Steps run side by side only on a machine large enough; otherwise one after the other."""
+    from geneticsgym import resources
+
+    b = resources.budget()
+    return b.threads >= PARALLEL_MIN_THREADS and b.max_memory >= PARALLEL_MIN_MEMORY
+
+
+def _profile(version: str, quick: bool) -> dict:
+    return dict(VERSIONS[version], size=QUICK if quick else FULL)
+
+
+def _run_step(version: str, quick: bool, panel: str, step: str, d: Path, figures: bool, data) -> None:
+    known = {p.name: p for p in PANELS}
+    known[panel].steps(_profile(version, quick))[step](out=d, figures=figures, data=data)
+
+
+def _child(version, quick, panel, step, d, figures, data, threads, memory, log_path, queue) -> None:
+    from geneticsgym import resources
+
+    resources.configure(threads=threads, max_memory=memory)
+    fh = open(log_path, "w", buffering=1)
+    sys.stdout = sys.stderr = fh
+    t0 = time.time()
+    try:
+        _run_step(version, quick, panel, step, d, figures, data)
+        status = "done"
+    except Exception as e:  # noqa: BLE001 - reported to the parent, which carries on
+        status = f"failed: {type(e).__name__}: {e}"
+        traceback.print_exc()
+    queue.put((panel, step, status, round(time.time() - t0, 1)))
+
+
+def run(out: str | Path, version: str = "current", panels: list[str] | None = None, heavy: bool = True,
+        figures: bool = True, data=None, force: bool = False, quick: bool = False,
+        jobs: int | None = None) -> pl.DataFrame:
+    if version not in VERSIONS:
+        raise ValueError(f"version must be one of {', '.join(VERSIONS)}")
+    v = _profile(version, quick)
+    root = Path(out) / (f"{version}-quick" if quick else version)
+    root.mkdir(parents=True, exist_ok=True)
+    known = {p.name: p for p in PANELS}
+    wanted = panels or [p.name for p in PANELS if heavy or not p.heavy]
+    unknown = [p for p in wanted if p not in known]
+    if unknown:
+        raise ValueError(f"unknown panel(s) {', '.join(unknown)}; known: {', '.join(known)}")
+    index_path = root / "index.tsv"
+    rows = {(r["panel"], r["step"]): r for r in pl.read_csv(index_path, separator="\t").to_dicts()} \
+        if index_path.exists() else {}
+
+    # heavy panels first: their steps are the longest
+    todo, after = [], {}
+    for name in sorted(wanted, key=lambda n: not known[n].heavy):
+        panel = known[name]
+        for step in panel.steps(v):
+            if (root / name / step / "run.json").exists() and not force:
+                info(f"  {name}/{step}: done, skipped")
+                continue
+            todo.append((name, step))
+            after[(name, step)] = [tuple(s.split("/")) if "/" in s else (name, s) for s in panel.after.get(step, ())]
+
+    def record(panel: str, step: str, status: str, seconds: float) -> None:
+        spec = root / panel / step / "spec.yaml"
+        command = yaml.safe_load(spec.read_text()).get("command", "") if spec.exists() else ""
+        rows[(panel, step)] = {"panel": panel, "step": step, "status": status, "seconds": seconds,
+                               "folder": f"{panel}/{step}", "ggym_command": command,
+                               "rerun": f"ggym rerun {root / panel / step}" if command else ""}
+        pl.DataFrame(list(rows.values())).write_csv(index_path, separator="\t")
+        if status != "done":
+            warn(f"  {panel}/{step} {status}")
+        info(f"  {panel}/{step}: {status} ({seconds:.0f}s)")
+
+    if jobs is None:
+        jobs = len(todo) if parallel_ok() else 1
+    jobs = min(jobs, max(1, len(todo)))
+    t_all = time.time()
+    if jobs <= 1:
+        for panel, step in todo:
+            info(f"=== {panel}/{step}")
+            t0 = time.time()
+            try:
+                _run_step(version, quick, panel, step, root / panel / step, figures, data)
+                status = "done"
+            except Exception as e:  # noqa: BLE001 - one failed step must not stop the others
+                status = f"failed: {type(e).__name__}: {e}"
+                warn(f"  {panel}/{step} failed:\n{traceback.format_exc()}")
+            record(panel, step, status, round(time.time() - t0, 1))
+    else:
+        _run_parallel(todo, after, jobs, version, quick, root, figures, data, record)
+    (root / "paper.json").write_text(json.dumps({"version": version, "quick": quick, "datasets": VERSIONS[version],
+                                                 "panels": wanted}, indent=2))
+    info(f"Manuscript panels written to {root} in {time.time() - t_all:.0f}s")
+    return pl.DataFrame(list(rows.values()))
+
+
+def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record) -> None:
+    """Steps in fresh processes, at most ``jobs`` at once, each with the threads it declares and a matching
+    share of the memory; longest steps first, shorter ones filling the threads left."""
+    from geneticsgym import parallel, resources
+
+    b = resources.budget()
+    info(f"{len(todo)} steps side by side within {b.describe()}; logs in {root / 'logs'}")
+    (root / "logs").mkdir(exist_ok=True)
+    ctx = mp.get_context("spawn")
+    queue = ctx.Queue()
+    pending = sorted(todo, key=lambda k: -STEP_NEEDS.get(k, (8, 0))[1])
+    running: dict = {}
+
+    def fail_dependents(key) -> None:
+        for k in [k for k in pending if key in after[k]]:
+            pending.remove(k)
+            record(*k, "failed: a step it depends on failed", 0.0)
+            fail_dependents(k)
+
+    while pending or running:
+        free = b.threads - sum(t for _, _, t in running.values())
+        for key in list(pending):
+            if len(running) >= jobs:
+                break
+            if any(dep in pending or dep in running for dep in after[key]):
+                continue
+            threads = step_threads(key, b.threads)
+            if running and threads > free:
+                continue
+            memory = min(b.max_memory, max(STEP_MIN_MEMORY, b.max_memory * threads // b.threads))
+            panel, step = key
+            log_path = root / "logs" / f"{panel}_{step}.log"
+            with parallel._main_hidden(), _child_env(threads, memory):
+                proc = ctx.Process(target=_child, args=(version, quick, panel, step, root / panel / step, figures,
+                                                        data, threads, memory, str(log_path), queue))
+                proc.start()
+            running[key] = (proc, time.time(), threads)
+            free -= threads
+            pending.remove(key)
+            info(f"  started {panel}/{step} ({threads} threads, {resources.format_size(memory)})")
+        if not running:
+            for key in list(pending):
+                pending.remove(key)
+                record(*key, "failed: a step it depends on failed", 0.0)
+            return
+        try:
+            panel, step, status, seconds = queue.get(timeout=5)
+        except Empty:
+            for key, (proc, t0, _) in list(running.items()):
+                if not proc.is_alive() and proc.exitcode not in (None, 0):
+                    running.pop(key)
+                    record(*key, f"failed: process exited with code {proc.exitcode}", round(time.time() - t0, 1))
+                    fail_dependents(key)
+            continue
+        proc, _, _ = running.pop((panel, step))
+        proc.join()
+        record(panel, step, status, seconds)
+        if status != "done":
+            fail_dependents((panel, step))
+
+
+@contextmanager
+def _child_env(threads: int, memory: int):
+    """Budget of a step process, in the environment it starts with: libraries read their thread settings
+    at import, before the step can configure anything."""
+    from geneticsgym import resources
+
+    env = {"GGYM_THREADS": str(threads), "GGYM_MAX_MEMORY": str(memory),
+           **{k: str(threads) for k in resources._THREAD_ENV_VARS}}
+    saved = {k: os.environ.get(k) for k in env}
+    os.environ.update(env)
+    try:
+        yield
+    finally:
+        for k, val in saved.items():
+            if val is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = val
+
+
+def targets(tokens: list[str] | None) -> list[tuple[str, str | None]]:
+    """Figure targets of ``ggym paper``: ``fig1`` (whole figure), ``fig1a`` (one panel), ``ed5b``..."""
+    from geneticsgym.figures import paper_figures as PF
+
+    return [PF.parse(t) for t in tokens] if tokens else [(f, None) for f in PF.FIGURES]
+
+
+def steps_for(figs: list[tuple[str, str | None]]) -> list[str]:
+    """The ``ggym paper`` panels whose steps these figures read."""
+    from geneticsgym.figures import paper_figures as PF
+
+    need = {p for f, _ in figs for p, _ in PF.FIGURES[f].steps}
+    return [p.name for p in PANELS if p.name in need]
+
+
+def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quick: bool = False) -> list[Path]:
+    """Draw the manuscript figures (or panels) from the finished steps under ``OUT/<version>``."""
+    from geneticsgym.figures import paper_figures as PF
+
+    root = Path(out) / (f"{version}-quick" if quick else version)
+    written = []
+    for fid, panel in figs:
+        missing = [f"{p}/{s}" for p, s in PF.FIGURES[fid].steps if not (root / p / s / "run.json").exists()]
+        if missing:
+            warn(f"{fid}{panel or ''}: steps not done ({', '.join(missing)}); figure skipped")
+            continue
+        try:
+            written += PF.render(fid, panel, root, root / "figures")
+        except Exception as e:  # noqa: BLE001 - one figure must not stop the others
+            warn(f"{fid}{panel or ''}: {e}")
+    return written
+

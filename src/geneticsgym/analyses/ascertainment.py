@@ -1,0 +1,167 @@
+"""``ascertainment``: gene-level ascertainment of a benchmark (Extended Data Fig. 3 of the manuscript).
+
+* gene_table        per gene: universe missense rows, cases / controls of each dataset, PubMed articles
+                    linked to the gene (all, and ``focused``: articles linking at most ten human genes;
+                    NCBI gene2pubmed snapshot of the manuscript), LOEUF and s_het
+* concentration     cumulative share of cases across genes ranked by their number of cases
+* heatmap           mean cases per gene by LOEUF quintile x publication quintile, relative to the mean
+* gene_baselines    enrichment at the top 5% of variants of scores that only know the gene
+                    (publications, LOEUF), the selection spread over the gene's universe rows
+* method_attention  per method: Spearman and partial Spearman (given LOEUF) across genes between its
+                    gene-mean score and the publication count, and its enrichment on ClinVar divided by
+                    that on balanced ClinVar
+"""
+
+from __future__ import annotations
+
+import gzip
+from importlib import resources as ir
+
+import numpy as np
+import polars as pl
+from scipy.stats import rankdata, spearmanr
+
+from geneticsgym.analyses.common import Result, text_table
+from geneticsgym.data.bundle import Bundle
+from geneticsgym.log import info
+from geneticsgym.methods.aligned import MethodData, load_universes, universe_genes
+
+DATASETS = {"clinvar": "ClinVar", "dd": "DDD", "asd": "ASD", "chd": "CHD", "asc": "ASC", "schema": "SCHEMA",
+            "epi25": "Epi25", "genebass": "Genebass"}
+BALANCED_LABEL = "ClinVar balanced"
+FOCUSED_MAX_GENES = 10
+
+
+def publications() -> pl.DataFrame:
+    """PubMed articles per gene (ensg, pubs_all, pubs_focused), as used in the manuscript."""
+    raw = ir.files("geneticsgym.data").joinpath("resources/gene_publications.tsv.gz").read_bytes()
+    return pl.read_csv(gzip.decompress(raw), separator="\t")
+
+
+def gene_table(bundle: Bundle, datasets: dict[str, str]) -> pl.DataFrame:
+    genes = bundle.genes.select("gene", "ensg", pl.col("loeuf").alias("LOEUF"), pl.col("shet").alias("SHET"))
+    n_var = np.bincount(universe_genes(bundle)[universe_genes(bundle) >= 0], minlength=genes.height)
+    cols = [f"y__{d}" for d in datasets]
+    lab = bundle.scan_benchmarks().select("gene", *cols).filter(pl.col("gene").is_not_null()).collect()
+    counts = lab.group_by("gene").agg(
+        [c for d, y in zip(datasets, cols)
+         for c in (pl.col(y).cast(pl.Int64).sum().alias(f"{d}_case"),
+                   (pl.col(y).is_not_null() & ~pl.col(y).fill_null(True)).cast(pl.Int64).sum().alias(f"{d}_ctrl"))])
+    return (genes.with_columns(pl.Series("n_var", n_var[genes["gene"].to_numpy()]))
+            .join(counts, on="gene", how="left")
+            .join(publications(), on="ensg", how="left")
+            .with_columns(pl.col("pubs_all", "pubs_focused").fill_null(0),
+                          *[pl.col(f"{d}_{k}").fill_null(0) for d in datasets for k in ("case", "ctrl")])
+            .filter(pl.col("n_var") > 0))
+
+
+def concentration(g: pl.DataFrame, labels: dict[str, str]) -> pl.DataFrame:
+    out = []
+    for ds, lab in labels.items():
+        x = np.sort(g[f"{ds}_case"].to_numpy())[::-1]
+        x = x[x > 0]
+        out.append(pl.DataFrame({"dataset": lab, "n_genes": np.arange(1, len(x) + 1),
+                                 "cum_share": np.cumsum(x) / x.sum()}))
+    return pl.concat(out)
+
+
+def heatmap(g: pl.DataFrame, labels: dict[str, str]) -> pl.DataFrame:
+    s = g.drop_nulls("LOEUF").with_columns(
+        loeuf_q=(pl.col("LOEUF").rank("ordinal") * 5 / pl.len()).ceil().cast(pl.Int64),
+        pub_q=(pl.col("pubs_focused").rank("ordinal") * 5 / pl.len()).ceil().cast(pl.Int64))
+    out = []
+    for ds, lab in labels.items():
+        overall = s[f"{ds}_case"].mean()
+        out.append(s.group_by("loeuf_q", "pub_q").agg(rel=pl.col(f"{ds}_case").mean() / overall, n_genes=pl.len())
+                   .with_columns(dataset=pl.lit(lab)))
+    return pl.concat(out)
+
+
+def gene_score_enrichment(g: pl.DataFrame, score: str, ds: str, descending: bool, q: float = 0.05) -> float:
+    """Enrichment of the top q of variants ranked by a gene-level score (the boundary gene taken in part)."""
+    d = g.filter(pl.col(score).is_not_null()).sort(score, descending=descending)
+    nv = d["n_var"].to_numpy().astype(float)
+    cum = np.cumsum(nv)
+    frac = np.clip((q * nv.sum() - (cum - nv)) / nv, 0, 1)
+    case, ctrl = d[f"{ds}_case"].to_numpy(), d[f"{ds}_ctrl"].to_numpy()
+    return float(((frac * case).sum() / case.sum()) / ((frac * ctrl).sum() / ctrl.sum()))
+
+
+def baselines(g: pl.DataFrame, labels: dict[str, str]) -> pl.DataFrame:
+    rows = []
+    for ds, lab in labels.items():
+        for score, desc, slab in (("pubs_focused", True, "Publications"), ("LOEUF", False, "Constraint (LOEUF)")):
+            rows.append({"dataset": lab, "score": slab, "enrichment": gene_score_enrichment(g, score, ds, desc)})
+    return pl.DataFrame(rows)
+
+
+def partial_spearman(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> float:
+    rx, ry, rz = (rankdata(v) for v in (x, y, z))
+    A = np.c_[np.ones_like(rz), rz]
+
+    def res(v):
+        return v - A @ np.linalg.lstsq(A, v, rcond=None)[0]
+
+    return float(np.corrcoef(res(rx), res(ry))[0, 1])
+
+
+def method_attention(mdatas: list[MethodData], bundle: Bundle, g: pl.DataFrame, gain: dict[str, float]) -> pl.DataFrame:
+    gene = universe_genes(bundle)
+    ng = int(bundle.genes["gene"].max()) + 1
+    arrays = load_universes(mdatas)
+    base = g.select("gene", "pubs_focused", "LOEUF")
+    rows = []
+    for md in mdatas:
+        s = arrays[md.name]
+        ok = np.isfinite(s) & (gene >= 0)
+        cnt = np.bincount(gene[ok], minlength=ng)
+        mean = np.divide(np.bincount(gene[ok], s[ok], ng), cnt, out=np.full(ng, np.nan), where=cnt > 0)
+        d = base.with_columns(pl.Series("m", mean[base["gene"].to_numpy()])).drop_nulls(["LOEUF"]).filter(
+            pl.col("m").is_not_nan())
+        x = d["m"].to_numpy()
+        rows.append({"method": md.name, "model": md.method.label,
+                     "rho_pubs": float(spearmanr(x, d["pubs_focused"]).statistic),
+                     "partial_rho_pubs_given_loeuf": partial_spearman(x, d["pubs_focused"].to_numpy().astype(float),
+                                                                      d["LOEUF"].to_numpy().astype(float)),
+                     "rho_loeuf": float(spearmanr(x, d["LOEUF"]).statistic), "gain": gain.get(md.name, np.nan)})
+    return pl.DataFrame(rows).sort("partial_rho_pubs_given_loeuf")
+
+
+def run(mdatas: list[MethodData], bundle: Bundle, clinvar: str = "clinvar", balanced: str = "clinvar_balanced",
+        q: float = 0.95) -> Result:
+    from geneticsgym.analyses import bench
+    from geneticsgym.datasets.registry import resolve
+    from geneticsgym.metrics.spec import parse_metrics
+
+    bundle.require_full("The ascertainment analysis")
+    datasets = {clinvar if k == "clinvar" else k: v for k, v in DATASETS.items()}
+    present = set(bundle.scan_benchmarks().collect_schema().names())
+    datasets = {d: lab for d, lab in datasets.items() if f"y__{d}" in present}
+    info(f"ascertainment: gene table over {len(datasets)} datasets")
+    g = gene_table(bundle, datasets)
+    g = g.with_columns(pl.min_horizontal(f"{clinvar}_case", f"{clinvar}_ctrl").alias("clinvar_balanced_case"),
+                       pl.min_horizontal(f"{clinvar}_case", f"{clinvar}_ctrl").alias("clinvar_balanced_ctrl"))
+    labels = {clinvar: DATASETS["clinvar"], "clinvar_balanced": BALANCED_LABEL,
+              **{d: lab for d, lab in datasets.items() if d != clinvar}}
+    res = Result(kind="ascertainment", params={"methods": [m.name for m in mdatas], "clinvar": clinvar,
+                                               "balanced": balanced, "q": q, "datasets": list(labels)})
+    res.tables["gene_table"] = g
+    res.tables["concentration"] = concentration(g, labels)
+    res.tables["heatmap"] = heatmap(g, {d: labels[d] for d in (clinvar, "dd") if d in labels})
+    res.tables["gene_baselines"] = baselines(g, labels)
+    info("ascertainment: ClinVar / balanced ClinVar enrichment of each method")
+    enr = bench.run(mdatas, resolve(f"{clinvar},{balanced}", bundle), parse_metrics([f"enrichment@{q}"]), bundle,
+                    merge="outer", n_boot=0).tables["results"]
+    by = {(r["dataset"], r["method"]): r["value"] for r in enr.iter_rows(named=True)}
+    gain = {md.name: by[(clinvar, md.name)] / by[(balanced, md.name)] for md in mdatas
+            if (clinvar, md.name) in by and (balanced, md.name) in by}
+    info("ascertainment: gene-mean scores vs publications")
+    res.tables["method_attention"] = method_attention(mdatas, bundle, g, gain)
+    half = res.tables["concentration"].filter(pl.col("cum_share") >= 0.5).group_by("dataset").agg(
+        pl.col("n_genes").min().alias("genes_for_half_of_cases")).sort("genes_for_half_of_cases")
+    res.summary = ("== Genes holding half of the cases\n" + text_table(half)
+                   + "\n\n== Enrichment at the top 5% of gene-level scores\n"
+                   + text_table(res.tables["gene_baselines"].pivot(on="score", index="dataset", values="enrichment"))
+                   + "\n\n== Gene attention of each method\n"
+                   + text_table(res.tables["method_attention"].select("model", "partial_rho_pubs_given_loeuf", "gain")))
+    return res

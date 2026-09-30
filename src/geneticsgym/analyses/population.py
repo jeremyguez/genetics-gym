@@ -16,7 +16,7 @@ from geneticsgym import resources
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
 from geneticsgym.log import info
-from geneticsgym.methods.aligned import MethodData, universe_genes
+from geneticsgym.methods.aligned import MethodData, load_universes, universe_genes
 from geneticsgym.metrics.depletion import (
     depletion_ci,
     depletion_paired,
@@ -25,8 +25,21 @@ from geneticsgym.metrics.depletion import (
 )
 from geneticsgym.metrics.spec import Metric
 
-COUNT_COLUMNS = {"gnomad": ("gnomad_obs", "gnomad_exp")}
+COUNT_COLUMNS = {"gnomad": ("gnomad_obs", "gnomad_exp"), "gnomad_v1": ("gnomad_v1_obs", "gnomad_v1_exp")}
 KERNEL_OVERHEAD = 1 << 30
+MERGES = ("outer", "inner")
+
+
+def inner_mask(mdatas: list[MethodData]) -> np.ndarray:
+    """Universe rows scored by every method (the inner merge)."""
+    return np.logical_and.reduce([np.isfinite(a) for a in load_universes(mdatas).values()])
+
+
+def merge_pool(merge: str, mdatas: list[MethodData]) -> np.ndarray | None:
+    """Row mask of the inner merge, or None (every row) for outer."""
+    if merge not in MERGES:
+        raise ValueError(f"merge must be one of {', '.join(MERGES)}")
+    return inner_mask(mdatas) if merge == "inner" else None
 
 
 class Universe:
@@ -49,15 +62,29 @@ class Universe:
         return float(self.obs[m].sum() / self.exp[m].sum())
 
 
+_CACHE: dict[tuple[str, str], Universe] = {}
+
+
+def load_universe(bundle: Bundle, dataset: str = "gnomad") -> Universe:
+    """The counts of the last dataset used, kept in memory: analyses in one process share them."""
+    key = (bundle.identity, dataset)
+    if key not in _CACHE:
+        _CACHE.clear()
+        _CACHE[key] = Universe(bundle, dataset)
+    return _CACHE[key]
+
+
 def _pool_mask(arrays: dict[str, np.ndarray], name: str, merge: str) -> np.ndarray:
+    if merge not in MERGES:
+        raise ValueError(f"merge must be one of {', '.join(MERGES)}")
     if merge == "inner":
         return np.logical_and.reduce([np.isfinite(a) for a in arrays.values()])
     return np.isfinite(arrays[name])
 
 
 def bench_rows(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: Bundle, merge: str) -> list[dict]:
-    uni = Universe(bundle, ds.name)
-    arrays = {md.name: md.universe() for md in mdatas}
+    uni = load_universe(bundle, ds.name)
+    arrays = load_universes(mdatas)
     tasks = [(md, m) for md in mdatas for m in ms]
     n = uni.gene.size
 
@@ -82,8 +109,8 @@ def bench_rows(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: 
 
 
 def h2h_rows(ds: Dataset, mdatas: list[MethodData], metric: Metric, bundle: Bundle) -> list[dict]:
-    uni = Universe(bundle, ds.name)
-    arrays = {md.name: md.universe() for md in mdatas}
+    uni = load_universe(bundle, ds.name)
+    arrays = load_universes(mdatas)
     q = metric.param or 0.95
     pairs = [(a, b) for i, a in enumerate(mdatas) for b in mdatas[i + 1:]]
 
@@ -113,8 +140,8 @@ def decompose_rows(ds: Dataset, mdatas: list[MethodData], q: float, bundle: Bund
     """
     from geneticsgym.metrics.depletion import depletion, gene_mean
 
-    uni = Universe(bundle, ds.name)
-    arrays = {md.name: md.universe() for md in mdatas}
+    uni = load_universe(bundle, ds.name)
+    arrays = load_universes(mdatas)
     counted = uni.has_exp
 
     def task(md):

@@ -34,6 +34,98 @@ def test_bundle_layout(bundle_root):
     assert cut.filter(pl.col("partner") == "__inner__").height > 0
 
 
+def test_bundle_keeps_both_data_versions(bundle_root, sources):
+    full = json.loads((bundle_root / "full" / "manifest.json").read_text())
+    assert {"gnomad_obs", "train_obs", "gnomad_v1_obs", "train_v1_obs"} <= set(full["counts"])
+    assert full["legacy_scores"] == ["mpc_v4"]
+    src = pl.read_parquet(sources["scores"])
+    v2 = pl.read_parquet(sources["gnomad_v2"])
+    clin = pl.read_parquet(sources["clinvar"])
+    b = gg.data.bundle.Bundle(bundle_root)
+    uni = b.scan_universe().select("chrom", "pos", "ref", "alt", "gene", "mpc", "mpc_v4", "gnomad_exp",
+                                   "gnomad_v1_exp").collect().join(b.genes.select("gene", "ensg"), on="gene")
+    uni = uni.with_columns(pl.col("chrom").str.strip_prefix("chr"), pl.col("pos").cast(pl.Int64))
+    key = ["chrom", "pos", "ref", "alt", "ensg"]
+    j = uni.join(src.select(*key, pl.col("mpc_liftover").alias("_v2"), pl.col("mpc").alias("_v4")), on=key)
+    assert j.height == src.height
+    assert j.filter(pl.col("mpc").ne_missing(pl.col("_v2"))).height == 0
+    assert j.filter(pl.col("mpc_v4").ne_missing(pl.col("_v4"))).height == 0
+    v2g = v2.filter(pl.col("ensg").is_not_null()).with_columns(pl.col("chrom").str.strip_prefix("chr"))
+    j2 = uni.join(v2g.select(*key, "expected_gnomad_new_v2"), on=key)
+    assert np.allclose(j2["gnomad_exp"], j2["expected_gnomad_new_v2"], rtol=1e-6)
+
+    bench = pl.read_parquet(bundle_root / "core" / "benchmarks.parquet")
+    assert bench["y__clinvar"].drop_nulls().len() == clin.height
+    assert bench["y__clinvar_2024"].drop_nulls().len() == src["is_pos_clinvar"].drop_nulls().len()
+    for name in ("clinvar", "clinvar_2024"):
+        bal = bench.filter(pl.col(f"y__{name}_balanced").is_not_null())
+        per_gene = bal.group_by("ensg").agg(pl.col(f"y__{name}_balanced").mean())
+        assert per_gene[f"y__{name}_balanced"].to_list() == [0.5] * per_gene.height
+    assert bench.filter(pl.col("chrom") != "chr20")["y__gnomad_chr20"].drop_nulls().len() == 0
+    ds = {d.name for d in gg.datasets.registry.builtin_datasets(b).values()}
+    assert {"clinvar", "clinvar_2024", "clinvar_2024_balanced", "gnomad", "gnomad_v1", "gnomad_chr20"} <= ds
+
+
+def test_proteingym_mean_spearman_per_assay(bundle_root, sources, outdir):
+    from scipy.stats import spearmanr
+
+    res = gg.bench("AM,popEVE", datasets="proteingym", vs="none", out=outdir, figures=False, data=bundle_root.parent)
+    t = res["results"]
+    assert set(t["metric"]) == {"spearman_macro"}
+    b = gg.data.bundle.Bundle(bundle_root)
+    pg = pl.read_parquet(bundle_root / "core" / "proteingym.parquet")
+    src = pl.read_parquet(sources["proteingym"]).filter(pl.col("chrom").is_not_null())
+    assert pg.height == src.height and pg["group"].n_unique() == src["assay_id"].n_unique()
+    am = b.scan_benchmarks().select("uid", "AM").collect()
+    j = pg.join(am, on="uid").filter(pl.col("AM").is_not_null())
+    rhos = [abs(spearmanr(x["value"], x["AM"]).statistic) for x in j.partition_by("group") if x.height >= 3]
+    row = t.filter(pl.col("method") == "AM")
+    assert abs(row["value"][0] - float(np.mean(rhos))) < 1e-9
+    assert row["n_groups"][0] == len(rhos)
+    assert 0 <= row["ci_low"][0] < row["value"][0] < row["ci_high"][0] <= 1
+
+
+def test_paper_runs_and_resumes(bundle_root, tmp_path):
+    from geneticsgym import paper
+
+    for version in ("current", "v2.2"):
+        idx = paper.run(tmp_path, version=version, panels=["fig3", "ed6", "ed7"], figures=False,
+                        data=bundle_root.parent)
+        assert idx["status"].to_list() == ["done"] * idx.height, idx
+        assert (tmp_path / version / "ed7" / "proteingym" / "results.tsv").exists()
+    ed6 = pl.read_csv(tmp_path / "v2.2" / "ed6" / "clinvar" / "partition.tsv", separator="\t")
+    assert set(ed6["dataset"]) == {"clinvar_2024", "clinvar_2024_balanced"}
+    t0 = (tmp_path / "current" / "fig3" / "ddd" / "run.json").stat().st_mtime
+    paper.run(tmp_path, version="current", panels=["fig3"], figures=False, data=bundle_root.parent)
+    assert (tmp_path / "current" / "fig3" / "ddd" / "run.json").stat().st_mtime == t0
+
+
+def test_paper_parallel_steps_match_sequential(bundle_root, tmp_path):
+    from geneticsgym import paper
+
+    kw = dict(version="current", panels=["fig3", "ed6", "ed7"], figures=False, data=bundle_root.parent)
+    paper.run(tmp_path / "seq", jobs=1, **kw)
+    idx = paper.run(tmp_path / "par", jobs=2, **kw)
+    assert idx["status"].to_list() == ["done"] * idx.height, idx
+    assert (tmp_path / "par" / "current" / "logs" / "ed7_proteingym.log").exists()
+    for t in ("fig3/ddd/partition.tsv", "ed6/clinvar/partition.tsv", "ed7/proteingym/results.tsv"):
+        a = pl.read_csv(tmp_path / "seq" / "current" / t, separator="\t")
+        b = pl.read_csv(tmp_path / "par" / "current" / t, separator="\t")
+        assert a.equals(b), t
+
+
+def test_paper_quick_fig5_evaluates_models_once(bundle_root, tmp_path):
+    pytest.importorskip("sklearn")
+    from geneticsgym import paper
+
+    idx = paper.run(tmp_path, version="current", panels=["fig5"], figures=False, data=bundle_root.parent,
+                    quick=True, jobs=2)
+    assert idx["status"].to_list() == ["done"] * idx.height, idx
+    ev = pl.read_csv(tmp_path / "current-quick" / "fig5" / "evaluation" / "results.tsv", separator="\t")
+    assert set(paper.CHIVES_MODELS) <= set(ev["method"])
+    assert ev["merge"].unique().to_list() == ["inner"]
+
+
 def test_cli_info_commands(bundle_root, capsys):
     assert cli(["data", "info"]) == 0
     assert cli(["methods", "list"]) == 0

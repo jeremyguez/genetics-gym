@@ -32,16 +32,16 @@ from geneticsgym.metrics.spec import Metric
 
 
 def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric], bundle: Bundle,
-        merge: str = "h2h", alpha: float = 0.05, n_boot: int = 200) -> Result:
+        merge: str = "h2h", alpha: float = 0.05, n_boot: int = 200, analytic: bool = True) -> Result:
     if merge in ("outer", "inner"):
-        res = bench_mod.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot)
+        res = bench_mod.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic)
         res.kind = "compare"
-        res.tables["ranking"] = _rank_by_value(res.tables["results"])
+        res.tables["ranking"] = _rank_by_value(res.tables["results"], {m.key for m in metrics if m.lower_is_better})
         res.summary = _summary_ranking(res.tables["ranking"], merge) + "\n" + res.summary
         return res
     res = Result(kind="compare", params={"methods": [m.name for m in mdatas], "datasets": [d.name for d in datasets],
                                          "metrics": [m.key for m in metrics], "merge": merge, "alpha": alpha,
-                                         "n_boot": n_boot})
+                                         "n_boot": n_boot, "analytic": analytic})
     resolver = CutoffResolver(mdatas, bundle)
     pair_rows: list[dict] = []
     for ds in datasets:
@@ -55,7 +55,7 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
                     pair_rows.append(_finish_pair(r, ds, metric, alpha))
             continue
         df = build_frame(ds, mdatas, bundle)
-        pair_rows += _h2h_frame(df, ds, mdatas, ms, resolver, alpha, n_boot)
+        pair_rows += _h2h_frame(df, ds, mdatas, ms, resolver, alpha, n_boot, analytic)
     resolver.release()
     pairs = pl.DataFrame(pair_rows, infer_schema_length=None)
     labels = {md.name: md.method.label for md in mdatas}
@@ -85,8 +85,10 @@ def _decide(va: float, vb: float, pa: float, pb: float, lower_is_better: bool = 
 
 
 def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list[Metric],
-               resolver: CutoffResolver, alpha: float, n_boot: int) -> list[dict]:
+               resolver: CutoffResolver, alpha: float, n_boot: int, analytic: bool = True) -> list[dict]:
     y_all = df["y"].to_numpy() if ds.kind != "counts" else None
+    g_all = df["group"].to_numpy() if "group" in df.columns else df["gene"].to_numpy()
+    totals = (ds.meta.get("n_cases"), ds.meta.get("n_controls"))
     s_all = {md.name: arrays(df, md.name) for md in mdatas}
     pairs = [(i, a, b) for i, (a, b) in enumerate((a, b) for k, a in enumerate(mdatas) for b in mdatas[k + 1:])]
 
@@ -98,12 +100,13 @@ def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list
         y = None if y_all is None else y_all[ok]
         out = []
         for metric in ms:
-            r = _pair_metric(metric, y, sa, sb, a.name, b.name, resolver, n_boot, seed=curves.BOOT_SEED + idx)
+            r = _pair_metric(metric, y, sa, sb, a.name, b.name, resolver, n_boot, seed=curves.BOOT_SEED + idx,
+                             group=g_all[ok], totals=totals, analytic=analytic, binary_labels=ds.kind == "binary")
             r.update(method_a=a.name, method_b=b.name, n=int(ok.sum()))
             out.append(_finish_pair(r, ds, metric, alpha))
         return out
 
-    qs = sorted({m.param or 0.95 for m in ms if m.name == "enrichment" or m.needs_cutoffs})
+    qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff})
     if qs:
         resolver.prepare_pairs([(a.name, b.name) for _, a, b in pairs], qs)
     workers = resources.budget().workers_for(max(df.estimated_size() // 3, 50 << 20), cap=len(pairs))
@@ -112,7 +115,7 @@ def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list
 
 
 def _pair_metric(metric: Metric, y, sa, sb, a: str, b: str, resolver: CutoffResolver, n_boot: int,
-                 seed: int) -> dict:
+                 seed: int, group=None, totals=None, analytic: bool = True, binary_labels: bool = False) -> dict:
     nan = {"value_a": math.nan, "value_b": math.nan, "p_a": math.nan, "p_b": math.nan}
     if metric.is_custom:
         f = metric.func
@@ -130,24 +133,42 @@ def _pair_metric(metric: Metric, y, sa, sb, a: str, b: str, resolver: CutoffReso
         if metric.lower_is_better:
             pa, pb = pb, pa
         return {"value_a": va, "value_b": vb, "p_a": pa, "p_b": pb}
-    if metric.kind == "binary":
+    if metric.name == "spearman_macro":
+        from geneticsgym.engine.evaluate import _spearman_macro
+
+        va = _spearman_macro(np.asarray(y, float), sa, group)["value"]
+        vb = _spearman_macro(np.asarray(y, float), sb, group)["value"]
+        return {"value_a": va, "value_b": vb, "p_a": math.nan, "p_b": math.nan}
+    if metric.kind == "binary" and metric.name != "spearman":
         yb = np.asarray(y, dtype=bool)
         if yb.sum() == 0 or (~yb).sum() == 0:
             return nan
-        if metric.name == "enrichment":
+        if metric.name in ("enrichment", "rate_ratio"):
             ca, cb = resolver.pair(a, b, metric.param)
             conta, contb = binary.contingency(yb, sa >= ca), binary.contingency(yb, sb >= cb)
             pa, pb = binary.h2h_fisher(conta, contb)
-            return {"value_a": binary.enrichment_value(conta), "value_b": binary.enrichment_value(contb),
-                    "p_a": pa, "p_b": pb}
+            if metric.name == "rate_ratio":
+                n1, n0 = totals or (None, None)
+                if not (n1 and n0):
+                    return nan
+                va, vb = binary.rate_ratio(conta, n1, n0)[0], binary.rate_ratio(contb, n1, n0)[0]
+            else:
+                va, vb = binary.enrichment_value(conta), binary.enrichment_value(contb)
+            return {"value_a": va, "value_b": vb, "p_a": pa, "p_b": pb}
         if metric.name == "auroc":
             va, vb, pa, pb = curves.delong_paired(yb, sa, sb)
             return {"value_a": va, "value_b": vb, "p_a": pa, "p_b": pb}
         if metric.name in ("auprc", "pauc"):
-            stat = curves.ranked_stat(metric.name, metric.param or 0.05)
-            va, vb, pa, pb = curves.paired_boot_test(yb, sa, sb, stat, n_boot=n_boot, seed=seed)
+            va, vb, pa, pb = curves.paired_curve_test(yb, sa, sb, metric.name, metric.param or 0.05,
+                                                      n_boot=n_boot, seed=seed, analytic=analytic)
             return {"value_a": va, "value_b": vb, "p_a": pa, "p_b": pb}
-    if metric.kind == "continuous":
+    if metric.name == "spearman" and binary_labels:
+        yb = np.asarray(y, dtype=bool)
+        if yb.sum() == 0 or (~yb).sum() == 0:
+            return nan
+        va, vb, pa, pb = curves.paired_curve_test(yb, sa, sb, "spearman", n_boot=n_boot, seed=seed)
+        return {"value_a": va, "value_b": vb, "p_a": pa, "p_b": pb}
+    if metric.name == "spearman" or metric.kind == "continuous":
         from scipy.stats import spearmanr
 
         def stat(yy, ss, w):
@@ -192,11 +213,12 @@ def copeland(pairs: pl.DataFrame, methods: list[str], alpha: float) -> pl.DataFr
     return pl.DataFrame(out)
 
 
-def _rank_by_value(results: pl.DataFrame) -> pl.DataFrame:
+def _rank_by_value(results: pl.DataFrame, lower: set[str] | None = None) -> pl.DataFrame:
     if results.height == 0:
         return results
-    return (results.with_columns(pl.col("value").rank("min", descending=True).over(["dataset", "metric"])
-                                 .cast(pl.Int32).alias("rank"))
+    key = pl.when(pl.col("metric").is_in(list(lower or []))).then(-pl.col("value")).otherwise(pl.col("value"))
+    return (results.with_columns(key.fill_nan(None).rank("min", descending=True)
+                                 .over(["dataset", "metric"]).cast(pl.Int32).alias("rank"))
             .select("dataset", "metric", "method", "label", "rank", "value", "ci_low", "ci_high")
             .sort(["dataset", "metric", "rank"]))
 
