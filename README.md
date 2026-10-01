@@ -209,6 +209,7 @@ ggym bench --vs all -d core                                # the published metho
 | `-m, --metrics` | by kind | see [§ 5](#5-metrics-merges-and-statistical-tests) |
 | `--vs` | `default` | comparators: `default`, `all`, `none` or names |
 | `--merge` | `outer` | `outer` (each method on its own variants) or `inner` (variants scored by all methods) |
+| `--per-variant` | `none` | `max`: count each variant once ([§ 5](#variants-mapped-to-several-genes---per-variant)) |
 | `--boot` | 200 | bootstrap replicates for AUPRC / pAUC confidence intervals |
 
 Figures: one bar panel per benchmark and metric (95% CI, your methods highlighted), "% of best" heatmaps, and for
@@ -233,6 +234,7 @@ ggym compare my_scores.parquet all --merge inner -m auroc       # rank by value 
 | `--merge` | `h2h` | `h2h` (pairwise), `outer`, `inner` (rank by value, no tests) |
 | `--alpha` | 0.05 | significance level for a win |
 | `--boot` | 200 | replicates of the paired bootstrap |
+| `--per-variant` | `none` | `max`: count each variant once ([§ 5](#variants-mapped-to-several-genes---per-variant)) |
 
 Outputs: `pairs.tsv` (each pair, both values, p-values, winner), `ranking.tsv` (rank, wins, losses, ties) and a win
 matrix figure per benchmark and metric.
@@ -347,6 +349,30 @@ group gets a fractional weight so that every method selects exactly a fraction 1
 - `inner`: only the variants scored by every compared method; cutoffs are recomputed on the universe rows scored by
   all of them.
 - `h2h`: each pair on the variants both score, with pair-specific cutoffs (default of `compare`).
+
+### Variants mapped to several genes (`--per-variant`)
+
+The bundles hold one row per (variant, gene): a missense variant in overlapping genes appears once per gene
+(about 5% of the rows), so by default (`--per-variant none`) it counts once per gene in every variant-level metric
+and in the genome-wide cutoffs. `--per-variant max` (on `bench`, `compare`, `multiverse` and `report`; `per_variant=`
+in the Python API) counts each variant (chrom, pos, ref, alt) once:
+
+- each method's score of a variant is its maximum over the variant's rows (scores are oriented higher = more
+  deleterious, user methods after `--direction`); a variant is scored by a method when any of its rows is, which
+  defines the inner and head-to-head variant sets;
+- labelled benchmarks keep one row per variant (per variant and assay for ProteinGym); a label is its maximum over
+  the rows (positive if any row is), with a warning giving the number of variants whose rows disagree (user
+  benchmarks with an `ensg` column);
+- the gnomAD depletion benchmark and user count benchmarks keep, for each method, the observed / expected counts of
+  the method's max-score row, so the score and the counts come from the same row;
+- genome-wide, inner and pair cutoffs are recomputed on one value per variant and method; this needs the full
+  bundle (without it the stored cutoffs, computed on (variant, gene) rows, are used and a warning says so);
+- gene-level metrics (`enrichment_wg`, `depletion_wg`, `spearman_macro` over genes) and the gene-level commands
+  (`decompose`, `explain`, `chives train`) are defined on (variant, gene) rows: the metrics are computed as with
+  `none` (`per_variant` column of `results.tsv`), and the commands refuse `max`.
+
+The results tables then have a `per_variant` column (`max`, or `none` for the gene-level metrics), and the summary
+and `run.json` notes say so. Set it as a default with `ggym config set per_variant max`.
 
 ## 6. Your own benchmark and your own statistic
 
@@ -464,7 +490,8 @@ chv = gg.chives_train(name="MyCHIVES", methods=["AM", "popEVE"])          # full
 rep = gg.report(["my_scores.parquet"], vs="default")
 ```
 
-Pass `figures=False` to skip figures and `out=...` to choose the folder.
+Pass `figures=False` to skip figures and `out=...` to choose the folder. `bench`, `compare`, `multiverse` and
+`report` take `per_variant="none" | "max"` ([§ 5](#variants-mapped-to-several-genes---per-variant)).
 
 ## 10. Reproducing the manuscript
 
@@ -476,11 +503,15 @@ ggym paper fig4            # Fig. 4 only: its steps, then the whole figure
 ggym paper fig4b ed5c      # single panels, at their size in the figure
 ggym paper --quick         # every figure, gnomAD analyses on fewer variants (installation check, minutes)
 ggym paper --list          # the figures and their panels
+ggym paper --per-variant max   # bench / compare / multiverse steps counting each variant once
 ```
 
 Figures are written to `ggym_paper/<version>/figures/` (`fig1.png`, `fig4b.pdf`, …); each step keeps its own run
 folder beside them, and finished steps are reused. `--version v2.2` reproduces manuscript v2.2 instead of the current
-datasets. Fig. 4, Fig. 5, Extended Data Figs. 3 and 10 need the full bundle.
+datasets. Fig. 4, Fig. 5, Extended Data Figs. 3 and 10 need the full bundle. `--per-variant max` writes to
+`ggym_paper/<version>-per-variant-max/`: the `bench`, `compare` and `multiverse` steps (and the steps reading them)
+count each variant once; the gene-level steps (decompositions, feature tracking, Shapley, CHIVES fits) run unchanged,
+and are linked from the `none` run when it has them.
 
 The pixels depend on the R environment: the manuscript was drawn with the Ubuntu 26.04 R 4.5.2 packages. Build
 `docker/figures.Dockerfile` and point the tool at it:
@@ -530,6 +561,7 @@ ggym report demo_inputs/avg_am_popeve.parquet --full
 | `data_dir` | `/big/disk/ggym` | data folder |
 | `default_vs` | `AM,popEVE,mpc,MisFit_S` | comparators of `--vs default` |
 | `figure_formats` | `png,svg` | default figure formats |
+| `per_variant` | `max` | default `--per-variant` of the CLI (`none` or `max`) |
 
 Environment variables: `GGYM_DATA` (data folder), `GGYM_CACHE` (aligned-file cache), `GGYM_CONFIG_DIR` (config and
 method registry), `GGYM_THREADS`, `GGYM_MAX_MEMORY`, `GGYM_DATA_URL` (download mirror of the open part),

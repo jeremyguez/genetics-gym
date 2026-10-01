@@ -59,6 +59,7 @@ class Panel:
     heavy: bool
     steps: Callable[[dict], dict[str, Callable[..., object]]] = field(repr=False)
     after: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    per_variant: tuple[str, ...] = ()  # steps that take ``per_variant`` (bench, compare, multiverse)
 
 
 def _core9(v: dict, clinvar: str) -> str:
@@ -179,19 +180,23 @@ def _fig5_evaluation(v, out, **kw):
 
 
 PANELS = [
-    Panel("fig1", "Fig. 1, ED1: multiverse ranking (full and balanced ClinVar)", False, _fig1),
-    Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2),
+    Panel("fig1", "Fig. 1, ED1: multiverse ranking (full and balanced ClinVar)", False, _fig1,
+          per_variant=("multiverse", "multiverse_balanced")),
+    Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2,
+          per_variant=("enrichment", "h2h", "rank_outer", "rank_inner")),
     Panel("fig3", "Fig. 3, ED8: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
     Panel("ed3", "ED3: gene-level ascertainment of ClinVar (publications, LOEUF; full bundle)", True, _ed3),
-    Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4),
+    Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4,
+          per_variant=("ddd_rate_ratio_auc", "rank_bootstrap")),
     Panel("ed6", "ED6: ClinVar decomposition (full and balanced)", False, _ed6),
-    Panel("ed7", "ED7: ProteinGym vs ClinVar, and the DDD Spearman (ED7a-b)", False, _ed7),
+    Panel("ed7", "ED7: ProteinGym vs ClinVar, and the DDD Spearman (ED7a-b)", False, _ed7,
+          per_variant=("proteingym", "clinvar", "ddd")),
     Panel("ed9", "ED9: binary gnomAD chr20 multiverse, and the ten datasets together (from Fig. 1)", False, _ed9,
-          after={"ten_datasets": ("multiverse", "fig1/multiverse")}),
+          after={"ten_datasets": ("multiverse", "fig1/multiverse")}, per_variant=("multiverse",)),
     Panel("fig4", "Fig. 4 (inner): gnomAD depletion, partition, feature tracking, utility, Shapley 4M / 4M",
-          True, _fig4),
+          True, _fig4, per_variant=("depletion",)),
     Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the 17 methods, leave-one-method-out", True, _fig5,
-          after={"evaluation": tuple(CHIVES_MODELS)}),
+          after={"evaluation": tuple(CHIVES_MODELS)}, per_variant=("evaluation",)),
 ]
 # Threads a step can use (an int, or a share of the budget below 1) and its start priority: the longest
 # steps start first, the short ones fill the threads left. Unlisted steps: 8 threads, priority 0.
@@ -222,12 +227,19 @@ def _profile(version: str, quick: bool) -> dict:
     return dict(VERSIONS[version], size=QUICK if quick else FULL)
 
 
-def _run_step(version: str, quick: bool, panel: str, step: str, d: Path, figures: bool, data) -> None:
+def root_dir(out: str | Path, version: str, quick: bool = False, per_variant: str = "none") -> Path:
+    return Path(out) / (version + ("-quick" if quick else "") + ("-per-variant-max" if per_variant == "max" else ""))
+
+
+def _run_step(version: str, quick: bool, panel: str, step: str, d: Path, figures: bool, data,
+              per_variant: str = "none") -> None:
     known = {p.name: p for p in PANELS}
-    known[panel].steps(_profile(version, quick))[step](out=d, figures=figures, data=data)
+    kw = {"per_variant": per_variant} if per_variant != "none" and step in known[panel].per_variant else {}
+    known[panel].steps(_profile(version, quick))[step](out=d, figures=figures, data=data, **kw)
 
 
-def _child(version, quick, panel, step, d, figures, data, threads, memory, log_path, queue) -> None:
+def _child(version, quick, panel, step, d, figures, data, threads, memory, log_path, queue,
+           per_variant="none") -> None:
     from geneticsgym import resources
 
     resources.configure(threads=threads, max_memory=memory)
@@ -235,7 +247,7 @@ def _child(version, quick, panel, step, d, figures, data, threads, memory, log_p
     sys.stdout = sys.stderr = fh
     t0 = time.time()
     try:
-        _run_step(version, quick, panel, step, d, figures, data)
+        _run_step(version, quick, panel, step, d, figures, data, per_variant)
         status = "done"
     except Exception as e:  # noqa: BLE001 - reported to the parent, which carries on
         status = f"failed: {type(e).__name__}: {e}"
@@ -245,11 +257,16 @@ def _child(version, quick, panel, step, d, figures, data, threads, memory, log_p
 
 def run(out: str | Path, version: str = "current", panels: list[str] | None = None, heavy: bool = True,
         figures: bool = True, data=None, force: bool = False, quick: bool = False,
-        jobs: int | None = None) -> pl.DataFrame:
+        jobs: int | None = None, per_variant: str = "none") -> pl.DataFrame:
+    """``per_variant="max"``: the steps that take it count each variant once; the others run unchanged, and are
+    reused from the ``none`` run (linked) when it has them done. Written to ``OUT/<version>-per-variant-max``."""
+    from geneticsgym.engine.pervariant import check
+
     if version not in VERSIONS:
         raise ValueError(f"version must be one of {', '.join(VERSIONS)}")
+    per_variant = check(per_variant)
     v = _profile(version, quick)
-    root = Path(out) / (f"{version}-quick" if quick else version)
+    root = root_dir(out, version, quick, per_variant)
     root.mkdir(parents=True, exist_ok=True)
     known = {p.name: p for p in PANELS}
     wanted = panels or [p.name for p in PANELS if heavy or not p.heavy]
@@ -260,17 +277,6 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
     rows = {(r["panel"], r["step"]): r for r in pl.read_csv(index_path, separator="\t").to_dicts()} \
         if index_path.exists() else {}
 
-    # heavy panels first: their steps are the longest
-    todo, after = [], {}
-    for name in sorted(wanted, key=lambda n: not known[n].heavy):
-        panel = known[name]
-        for step in panel.steps(v):
-            if (root / name / step / "run.json").exists() and not force:
-                info(f"  {name}/{step}: done, skipped")
-                continue
-            todo.append((name, step))
-            after[(name, step)] = [tuple(s.split("/")) if "/" in s else (name, s) for s in panel.after.get(step, ())]
-
     def record(panel: str, step: str, status: str, seconds: float) -> None:
         spec = root / panel / step / "spec.yaml"
         command = yaml.safe_load(spec.read_text()).get("command", "") if spec.exists() else ""
@@ -278,9 +284,36 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
                                "folder": f"{panel}/{step}", "ggym_command": command,
                                "rerun": f"ggym rerun {root / panel / step}" if command else ""}
         pl.DataFrame(list(rows.values())).write_csv(index_path, separator="\t")
-        if status != "done":
+        if not status.startswith("done"):
             warn(f"  {panel}/{step} {status}")
         info(f"  {panel}/{step}: {status} ({seconds:.0f}s)")
+
+    def deps(name: str, step: str) -> list[tuple[str, str]]:
+        return [tuple(s.split("/")) if "/" in s else (name, s) for s in known[name].after.get(step, ())]
+
+    def affected(name: str, step: str) -> bool:
+        """The step, or a step it reads, takes ``per_variant``."""
+        return step in known[name].per_variant or any(affected(*d) for d in deps(name, step) if d[0] in known)
+
+    # heavy panels first: their steps are the longest
+    todo, after = [], {}
+    for name in sorted(wanted, key=lambda n: not known[n].heavy):
+        panel = known[name]
+        for step in panel.steps(v):
+            d = root / name / step
+            if (d / "run.json").exists() and not force:
+                info(f"  {name}/{step}: done, skipped")
+                continue
+            if d.is_symlink():
+                d.unlink()
+            base = root_dir(out, version, quick) / name / step
+            if per_variant != "none" and not affected(name, step) and (base / "run.json").exists() and not force:
+                d.parent.mkdir(parents=True, exist_ok=True)
+                d.symlink_to(base.resolve(), target_is_directory=True)
+                record(name, step, "done (per_variant does not apply; reused from the none run)", 0.0)
+                continue
+            todo.append((name, step))
+            after[(name, step)] = deps(name, step)
 
     if jobs is None:
         jobs = len(todo) if parallel_ok() else 1
@@ -291,19 +324,20 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
             info(f"=== {panel}/{step}")
             t0 = time.time()
             try:
-                _run_step(version, quick, panel, step, root / panel / step, figures, data)
+                _run_step(version, quick, panel, step, root / panel / step, figures, data, per_variant)
                 status = "done"
             except Exception as e:  # noqa: BLE001 - one failed step must not stop the others
                 status = f"failed: {type(e).__name__}: {e}"
                 warn(f"  {panel}/{step} failed:\n{traceback.format_exc()}")
             record(panel, step, status, round(time.time() - t0, 1))
     else:
-        _run_parallel(todo, after, jobs, version, quick, root, figures, data, record)
+        _run_parallel(todo, after, jobs, version, quick, root, figures, data, record, per_variant)
     from geneticsgym.data.bundle import get_bundle
     from geneticsgym.data.split import missing
 
     b = get_bundle(data)
-    (root / "paper.json").write_text(json.dumps({"version": version, "quick": quick, "datasets": VERSIONS[version],
+    (root / "paper.json").write_text(json.dumps({"version": version, "quick": quick, "per_variant": per_variant,
+                                                 "datasets": VERSIONS[version],
                                                  "panels": wanted, "missing": missing(b),
                                                  "methods": b.core_manifest["methods"] if b.has_core else []},
                                                 indent=2))
@@ -311,7 +345,7 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
     return pl.DataFrame(list(rows.values()))
 
 
-def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record) -> None:
+def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record, per_variant="none") -> None:
     """Steps in fresh processes, at most ``jobs`` at once, each with the threads it declares and a matching
     share of the memory; longest steps first, shorter ones filling the threads left."""
     from geneticsgym import parallel, resources
@@ -345,7 +379,7 @@ def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record
             log_path = root / "logs" / f"{panel}_{step}.log"
             with parallel._main_hidden(), _child_env(threads, memory):
                 proc = ctx.Process(target=_child, args=(version, quick, panel, step, root / panel / step, figures,
-                                                        data, threads, memory, str(log_path), queue))
+                                                        data, threads, memory, str(log_path), queue, per_variant))
                 proc.start()
             running[key] = (proc, time.time(), threads)
             free -= threads
@@ -407,11 +441,12 @@ def steps_for(figs: list[tuple[str, str | None]]) -> list[str]:
     return [p.name for p in PANELS if p.name in need]
 
 
-def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quick: bool = False) -> list[Path]:
+def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quick: bool = False,
+         per_variant: str = "none") -> list[Path]:
     """Draw the manuscript figures (or panels) from the finished steps under ``OUT/<version>``."""
     from geneticsgym.figures import paper_figures as PF
 
-    root = Path(out) / (f"{version}-quick" if quick else version)
+    root = root_dir(out, version, quick, per_variant)
     meta = json.loads((root / "paper.json").read_text()) if (root / "paper.json").exists() else {}
     written = []
     for fid, panel in figs:

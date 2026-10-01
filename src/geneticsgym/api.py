@@ -21,6 +21,7 @@ from geneticsgym import __version__, config, resources
 from geneticsgym.analyses.common import Result, default_outdir
 from geneticsgym.data.bundle import get_bundle
 from geneticsgym.datasets import registry as dreg
+from geneticsgym.engine import pervariant
 from geneticsgym.figures.render import fig, render, write_run_figures
 from geneticsgym.log import info
 from geneticsgym.methods import registry as mreg
@@ -160,7 +161,7 @@ def _bench_specs(t: pl.DataFrame, datasets, extra: dict) -> list[dict]:
 @_recorded("bench")
 def bench(methods=None, datasets="core", metrics=None, vs="default", merge="outer", out=None, figures=True,
           n_boot=200, direction="higher", training=None, formats=None, data=None, rank_boot=0, seed=0,
-          stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True) -> Result:
+          stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none") -> Result:
     from geneticsgym.analyses import bench as B
 
     bundle = get_bundle(data)
@@ -171,7 +172,7 @@ def bench(methods=None, datasets="core", metrics=None, vs="default", merge="oute
     mets = parse_metrics(metrics, **kw) if metrics else None
     mdatas = [method_data(m, bundle) for m in ms]
     res = B.run(mdatas, dss, mets, bundle, merge=merge, n_boot=n_boot, focus=focus, rank_boot=rank_boot, seed=seed,
-                analytic=analytic)
+                analytic=analytic, per_variant=per_variant)
     specs = _bench_specs(res.tables["results"], dss, res.tables)
     return _finish(res, out, "_".join(focus)[:40], bundle, figures, ms, specs, formats)
 
@@ -179,7 +180,7 @@ def bench(methods=None, datasets="core", metrics=None, vs="default", merge="oute
 @_recorded("compare")
 def compare(methods="all", datasets="dd", metrics="enrichment@0.95", merge="h2h", alpha=0.05, out=None,
             figures=True, n_boot=200, vs=None, direction="higher", training=None, formats=None, data=None,
-            stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True) -> Result:
+            stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none") -> Result:
     from geneticsgym.analyses import compare as C
 
     bundle = get_bundle(data)
@@ -190,7 +191,8 @@ def compare(methods="all", datasets="dd", metrics="enrichment@0.95", merge="h2h"
     dss = dreg.resolve(datasets, bundle)
     mets = parse_metrics(metrics, lower_is_better=stat_lower_is_better, needs_cutoffs=stat_needs_cutoffs)
     mdatas = [method_data(m, bundle) for m in ms]
-    res = C.run(mdatas, dss, mets, bundle, merge=merge, alpha=alpha, n_boot=n_boot, analytic=analytic)
+    res = C.run(mdatas, dss, mets, bundle, merge=merge, alpha=alpha, n_boot=n_boot, analytic=analytic,
+                per_variant=per_variant)
     specs = []
     if merge == "h2h" and res.tables["ranking"].height:
         for (ds, metric), _ in res.tables["ranking"].group_by(["dataset", "metric"], maintain_order=True):
@@ -208,7 +210,7 @@ def compare(methods="all", datasets="dd", metrics="enrichment@0.95", merge="h2h"
 @_recorded("multiverse")
 def multiverse(methods="all", datasets="core", metrics=None, merges=None, vs=None, alpha=0.05, n_boot=200,
                require_sig=True, out=None, figures=True, direction="higher", training=None, formats=None,
-               data=None, analytic=True) -> Result:
+               data=None, analytic=True, per_variant="none") -> Result:
     from geneticsgym.analyses import multiverse as MV
 
     bundle = get_bundle(data)
@@ -218,7 +220,7 @@ def multiverse(methods="all", datasets="core", metrics=None, merges=None, vs=Non
     mets = parse_metrics(metrics or MV.DEFAULT_METRICS)
     mdatas = [method_data(m, bundle) for m in ms]
     res = MV.run(mdatas, dss, mets, bundle, merges=merges, alpha=alpha, n_boot=n_boot, require_sig=require_sig,
-                 analytic=analytic)
+                 analytic=analytic, per_variant=per_variant)
     specs = []
     if "rank_summary" in res.tables:
         specs = [fig("rank_range", "rank_range", {"rank_summary": "rank_summary"}),
@@ -259,9 +261,10 @@ def ascertainment(methods="all", clinvar="clinvar", balanced="clinvar_balanced",
 
 @_recorded("decompose")
 def decompose(methods=None, datasets="dd", q=0.95, merge="outer", vs="all", out=None, figures=True,
-              direction="higher", training=None, formats=None, data=None) -> Result:
+              direction="higher", training=None, formats=None, data=None, per_variant="none") -> Result:
     from geneticsgym.analyses import decompose as D
 
+    pervariant.require_none(per_variant, "decompose")
     bundle = get_bundle(data)
     bundle.require_core()
     ms, focus = _methods(methods, vs, bundle, direction, training)
@@ -283,9 +286,10 @@ def decompose(methods=None, datasets="dd", q=0.95, merge="outer", vs="all", out=
 def explain(methods=None, features=None, vs="all", genes=2000, q=0.95, shapley=False, shapley_features=None,
             fit_cap=4_000_000, eval_cap=4_000_000, out=None, figures=True, direction="higher", training=None,
             formats=None, data=None, utility_datasets=None, seed=0, depletion_dataset="gnomad",
-            merge="outer", shapley_only=False) -> Result:
+            merge="outer", shapley_only=False, per_variant="none") -> Result:
     from geneticsgym.analyses import explain as E
 
+    pervariant.require_none(per_variant, "explain")
     bundle = get_bundle(data)
     bundle.require_full("`explain`")
     ms, focus = _methods(methods, vs, bundle, direction, training)
@@ -327,12 +331,13 @@ def chives_train(name="CHIVES", methods="default", features="chives_v1", loeuf=F
                  evaluate=True, register=True, vs="default", out=None, figures=True, formats=None,
                  data=None, target="gnomad_old", feature_transform="raw",
                  eval_datasets=("gnomad", "dd", "chd", "schema", "clinvar_balanced"),
-                 depletion_dataset="gnomad", merge="outer", inner_methods="all") -> Result:
+                 depletion_dataset="gnomad", merge="outer", inner_methods="all", per_variant="none") -> Result:
     """merge="inner": training rows, feature ranks and the evaluation restricted to the rows scored by every
     method of ``inner_methods`` (the 17 published methods by default), as in the manuscript's Fig. 5."""
     from geneticsgym.analyses.population import merge_pool
     from geneticsgym.chives import train as T
 
+    pervariant.require_none(per_variant, "chives train")
     bundle = get_bundle(data)
     bundle.require_full("CHIVES training")
     ms = mreg.resolve(methods, bundle) if methods not in (None, "none", "") else []
@@ -397,8 +402,8 @@ def render_figures(run_dir, backend: str | None = None, formats=None, only=None)
 
 @_recorded("report")
 def report(methods=None, vs="default", datasets="core", out=None, data=None, with_full=None,
-           formats=None) -> Result:
+           formats=None, per_variant="none") -> Result:
     from geneticsgym.report import html
 
     return html.build(methods=methods, vs=vs, datasets=datasets, out=out, data=data, with_full=with_full,
-                      formats=formats)
+                      formats=formats, per_variant=per_variant)

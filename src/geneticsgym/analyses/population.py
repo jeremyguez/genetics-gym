@@ -4,6 +4,9 @@ The ranking pool of a method is every universe row it scores (outer) or every
 row scored by all compared methods (inner); the observed / expected ratio
 ``rho`` is taken over the same pool, so D = 0 means "no better than the
 method's own background".
+
+With ``per_variant="max"`` the genome-wide metrics keep, for each method, one row per variant (its max-score row,
+whose observed / expected counts are used); a variant is in a method's pool when any of its rows is scored.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import numpy as np
 from geneticsgym import resources
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
+from geneticsgym.engine import pervariant
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData, load_universes, universe_genes
 from geneticsgym.metrics.depletion import (
@@ -82,42 +86,110 @@ def _pool_mask(arrays: dict[str, np.ndarray], name: str, merge: str) -> np.ndarr
     return np.isfinite(arrays[name])
 
 
-def bench_rows(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: Bundle, merge: str) -> list[dict]:
+class Collapsed:
+    """``per_variant="max"``: each method's universe score kept on its max-score row of every variant (the
+    row whose counts it is evaluated on), and the rows of the variants it scores (for inner / pair pools)."""
+
+    def __init__(self, mdatas: list[MethodData], bundle: Bundle):
+        self.groups = pervariant.universe_groups(bundle)
+        self.arrays = pervariant.collapsed_universes(mdatas)
+        self._scored: dict[str, np.ndarray] = {}
+
+    def scored(self, name: str) -> np.ndarray:
+        if name not in self._scored:
+            self._scored[name] = pervariant.scored_rows(self.arrays[name], self.groups)
+        return self._scored[name]
+
+    def pool(self, name: str, within: np.ndarray | None = None) -> np.ndarray:
+        ok = np.isfinite(self.arrays[name])
+        return ok if within is None else ok & within
+
+
+def _collapsed(ms: list[Metric], per_variant: str) -> list[bool]:
+    return [pervariant.check(per_variant) == "max" and m.name not in pervariant.ROW_METRICS for m in ms]
+
+
+def bench_rows(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: Bundle, merge: str,
+               per_variant: str = "none") -> list[dict]:
+    """With ``per_variant="max"``, the genome-wide metrics on the collapsed scores, then the within-gene ones
+    on the (variant, gene) rows (one set of universe arrays in memory at a time)."""
+    if merge not in MERGES:
+        raise ValueError(f"merge must be one of {', '.join(MERGES)}")
     uni = load_universe(bundle, ds.name)
-    arrays = load_universes(mdatas)
+    flags = dict(zip(ms, _collapsed(ms, per_variant)))
     tasks = [(md, m) for md in mdatas for m in ms]
     n = uni.gene.size
+    tagged = pervariant.check(per_variant) != "none"
 
-    def task(args):
-        md, metric = args
-        pool = _pool_mask(arrays, md.name, merge)
-        s = np.where(pool, arrays[md.name], np.nan)
+    def row(md: MethodData, metric: Metric, pool: np.ndarray, score: np.ndarray, n_units: int | None) -> dict:
+        s = np.where(pool, score, np.nan)
         q = metric.param or 0.95
         w = topq_weights(s, q, uni.gene if metric.name == "depletion_wg" else None)
         rho = uni.rho(pool)
         d, lo, hi = depletion_ci(w, uni.obs, uni.exp, rho, uni.gene)
         return {"dataset": ds.name, "dataset_label": ds.label, "method": md.name, "label": md.method.label,
                 "metric": metric.key, "merge": merge, "value": d, "ci_low": lo, "ci_high": hi,
-                "p_value": float("nan"), "n": int(pool.sum()), "coverage": float(pool.mean()), "rho": rho,
-                "expected_share": float(np.dot(w, uni.exp) / uni.exp[pool].sum())}
+                "p_value": float("nan"), "n": int(pool.sum()),
+                "coverage": float(pool.mean()) if n_units is None else float(pool.sum() / n_units), "rho": rho,
+                "expected_share": float(np.dot(w, uni.exp) / uni.exp[pool].sum()),
+                **({"per_variant": "none" if n_units is None else "max"} if tagged else {})}
 
-    per_worker = n * 32 + KERNEL_OVERHEAD
-    workers = resources.budget().workers_for(per_worker, cap=len(tasks))
+    out: dict[int, dict] = {}
+    workers = resources.budget().workers_for(n * 32 + KERNEL_OVERHEAD, cap=len(tasks))
     info(f"  gnomAD depletion: {len(tasks)} evaluations over {n:,} rows, {workers} worker(s)")
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        return list(ex.map(task, tasks))
+    todo = [i for i, (_, m) in enumerate(tasks) if flags[m]]
+    if todo:
+        col = Collapsed(mdatas, bundle)
+        inner = None
+        if merge == "inner":
+            inner = np.logical_and.reduce([pervariant.scored_rows(col.arrays[md.name], col.groups) for md in mdatas])
+
+        def task_max(i):
+            md, metric = tasks[i]
+            return row(md, metric, col.pool(md.name, inner), col.arrays[md.name], col.groups.n_variants)
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            out.update(zip(todo, ex.map(task_max, todo)))
+        del col, inner
+    todo = [i for i, (_, m) in enumerate(tasks) if not flags[m]]
+    if todo:
+        arrays = load_universes(mdatas)
+
+        def task(i):
+            md, metric = tasks[i]
+            return row(md, metric, _pool_mask(arrays, md.name, merge), arrays[md.name], None)
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            out.update(zip(todo, ex.map(task, todo)))
+    return [out[i] for i in range(len(tasks))]
 
 
-def h2h_rows(ds: Dataset, mdatas: list[MethodData], metric: Metric, bundle: Bundle) -> list[dict]:
+def h2h_rows(ds: Dataset, mdatas: list[MethodData], metric: Metric, bundle: Bundle,
+             per_variant: str = "none") -> list[dict]:
+    """With ``per_variant="max"`` (genome-wide depletion): each pair on the variants both score, each method
+    on its own max-score rows, with its own background ``rho``."""
     uni = load_universe(bundle, ds.name)
-    arrays = load_universes(mdatas)
+    collapse = _collapsed([metric], per_variant)[0]
+    col = Collapsed(mdatas, bundle) if collapse else None
+    arrays = col.arrays if collapse else load_universes(mdatas)
+    if collapse:
+        for md in mdatas:
+            col.scored(md.name)
     q = metric.param or 0.95
     pairs = [(a, b) for i, a in enumerate(mdatas) for b in mdatas[i + 1:]]
 
     def task(pair):
         a, b = pair
-        pool = np.isfinite(arrays[a.name]) & np.isfinite(arrays[b.name])
         gene = uni.gene if metric.name == "depletion_wg" else None
+        if collapse:
+            both = col.scored(a.name) & col.scored(b.name)
+            pool_a, pool_b = col.pool(a.name, both), col.pool(b.name, both)
+            wa = topq_weights(np.where(pool_a, arrays[a.name], np.nan), q)
+            wb = topq_weights(np.where(pool_b, arrays[b.name], np.nan), q)
+            da, db, pa, pb = depletion_paired(wa, wb, uni.obs, uni.exp, uni.rho(pool_a), uni.gene,
+                                              rho_b=uni.rho(pool_b))
+            return a.name, b.name, da, db, pa, pb
+        pool = np.isfinite(arrays[a.name]) & np.isfinite(arrays[b.name])
         wa = topq_weights(np.where(pool, arrays[a.name], np.nan), q, gene)
         wb = topq_weights(np.where(pool, arrays[b.name], np.nan), q, gene)
         da, db, pa, pb = depletion_paired(wa, wb, uni.obs, uni.exp, uni.rho(pool), uni.gene)
@@ -127,7 +199,8 @@ def h2h_rows(ds: Dataset, mdatas: list[MethodData], metric: Metric, bundle: Bund
     info(f"  gnomAD head-to-head: {len(pairs)} pairs, {workers} worker(s)")
     with ThreadPoolExecutor(max_workers=workers) as ex:
         out = list(ex.map(task, pairs))
-    return [{"method_a": a, "method_b": b, "value_a": da, "value_b": db, "p_a": pa, "p_b": pb}
+    tag = {} if pervariant.check(per_variant) == "none" else {"per_variant": "max" if collapse else "none"}
+    return [{"method_a": a, "method_b": b, "value_a": da, "value_b": db, "p_a": pa, "p_b": pb, **tag}
             for a, b, da, db, pa, pb in out]
 
 

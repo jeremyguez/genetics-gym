@@ -20,7 +20,10 @@ CHROMS = ["1", "2", "X"]
 NUC = np.array(list("ACGT"))
 
 
-def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path]:
+def make_sources(out: Path, n_genes: int = 120, seed: int = 0, n_shared: int = 60,
+                 shared_labels: bool = False) -> dict[str, Path]:
+    """``n_shared`` variants are mapped to two genes, with gene-specific scores and counts; ``shared_labels``
+    gives both rows of such a variant the same benchmark labels (as in the real bundles)."""
     rng = np.random.default_rng(seed)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -33,12 +36,15 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path
         alt_i = (ref_i + rng.integers(1, 4, n)) % 4
         rows.append(pl.DataFrame({"chrom": chrom, "pos": pos.astype(np.int64), "ref": NUC[ref_i],
                                   "alt": NUC[alt_i], "ensg": f"ENSG{gi:011d}", "_g": gi}))
-    df = pl.concat(rows)
+    df = pl.concat(rows).with_row_index("_src")
     # a few variants shared by two overlapping genes
     nxt = pl.col("_g") + 1
-    shared = df.filter(pl.col("_g") % 10 == 0).head(60).with_columns(
+    shared = df.filter(pl.col("_g") % 10 == 0).head(n_shared).with_columns(
         nxt.alias("_g"), pl.format("ENSG{}", nxt.cast(pl.Utf8).str.zfill(11)).alias("ensg"))
+    n_base = df.height
     df = pl.concat([df, shared])
+    src = df["_src"].to_numpy()[n_base:]
+    df = df.drop("_src")
     n = df.height
     g = df["_g"].to_numpy()
     gene_c = rng.normal(size=n_genes)
@@ -62,6 +68,8 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path
         frac = 0.35 if name.startswith("clinvar") else 0.12
         labelled = rng.random(n) < frac
         y = rng.random(n) < prob
+        if shared_labels:
+            labelled[n_base:], y[n_base:] = labelled[src], y[src]
         lab = pl.Series(col, y, dtype=pl.Boolean)
         df = df.with_columns(pl.when(pl.Series(labelled)).then(lab).otherwise(None).alias(col))
 
@@ -100,8 +108,11 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0) -> dict[str, Path
     v2.write_parquet(v2_path, row_group_size=4000)
 
     lab = rng.random(n) < 0.4
+    y_new = rng.random(n) < prob
+    if shared_labels:
+        lab[n_base:], y_new[n_base:] = lab[src], y_new[src]
     clin = (df.select("chrom", "pos", "ref", "alt", "ensg")
-            .with_columns(pl.Series("y_new", rng.random(n) < prob))
+            .with_columns(pl.Series("y_new", y_new))
             .filter(pl.Series(lab))
             .with_columns(pl.concat_str(pl.lit("chr"), pl.col("chrom")).alias("chrom")))
     clin_path = out / "clinvar_release.parquet"

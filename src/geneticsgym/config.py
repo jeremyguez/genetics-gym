@@ -63,6 +63,11 @@ def figure_backend() -> str:
     return os.environ.get("GGYM_FIGURES") or user_config().get("figures") or "py"
 
 
+def per_variant() -> str:
+    """Default ``--per-variant`` of the CLI: ``none`` (every (variant, gene) row) or ``max``."""
+    return str(user_config().get("per_variant") or "none")
+
+
 def save_user_config(updates: dict) -> Path:
     cfg = dict(user_config())
     cfg.update(updates)

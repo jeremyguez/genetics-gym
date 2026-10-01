@@ -31,6 +31,7 @@ from geneticsgym.analyses import compare as C
 from geneticsgym.analyses.common import Result, text_table
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
+from geneticsgym.engine import pervariant
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics.spec import Metric
@@ -44,7 +45,8 @@ MIN_VECTOR_COMBOS = 10
 
 def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric], bundle: Bundle,
         merges: list[str] | None = None, alpha: float = 0.05, n_boot: int = 200, require_sig: bool = True,
-        n_axes: int = 6, analytic: bool = True) -> Result:
+        n_axes: int = 6, analytic: bool = True, per_variant: str = "none") -> Result:
+    pv = pervariant.check(per_variant)
     merges = list(merges or MERGES)
     bad = [m for m in merges if m not in MERGES]
     if bad:
@@ -55,21 +57,27 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
                                             "datasets": [d.name for d in datasets],
                                             "metrics": [m.key for m in metrics], "merges": merges, "alpha": alpha,
                                             "n_boot": n_boot, "require_sig": require_sig,
-                                            "analytic": analytic})
+                                            "analytic": analytic, "per_variant": pv})
     lower = {m.key: m.lower_is_better for m in metrics}
     labels = {d.name: d.label for d in datasets}
     parts = []
     for merge in merges:
         info(f"multiverse: merge {merge}")
         if merge == "h2h":
-            r = C.run(mdatas, datasets, metrics, bundle, merge="h2h", alpha=alpha, n_boot=n_boot, analytic=analytic)
+            r = C.run(mdatas, datasets, metrics, bundle, merge="h2h", alpha=alpha, n_boot=n_boot, analytic=analytic,
+                      per_variant=pv)
             parts.append(_h2h_ranks(r.tables["pairs"], r.tables["ranking"]))
         else:
-            r = B.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic)
+            r = B.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic,
+                      per_variant=pv)
             parts.append(_value_ranks(r.tables["results"], merge, lower))
-        res.notes += r.notes
+        res.notes += [n for n in r.notes if n != pervariant.NOTE]
     ranks = pl.concat([p for p in parts if p.height], how="diagonal_relaxed")
-    return _summarise_ranks(res, ranks, labels, require_sig, n_axes)
+    res = _summarise_ranks(res, ranks, labels, require_sig, n_axes)
+    if pv == "max":
+        res.notes.append(pervariant.NOTE)
+        res.summary = "Each variant counted once (per_variant=max).\n" + res.summary
+    return res
 
 
 def combine(folders: list[Path], require_sig: bool = True, n_axes: int = 6) -> Result:

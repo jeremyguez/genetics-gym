@@ -13,6 +13,7 @@ import polars as pl
 
 from geneticsgym.data.bundle import KEYS, Bundle
 from geneticsgym.datasets.registry import Dataset, load_user_labels
+from geneticsgym.engine.pervariant import vkey
 from geneticsgym.log import info, warn
 from geneticsgym.methods.aligned import BuiltinData, MethodData, UserData, gene_codes, lookup, universe_genes
 from geneticsgym.methods.userfile import gene_key, load_scores, variant_key
@@ -35,17 +36,22 @@ def label_columns(kind: str) -> list[str]:
     return ["obs", "exp"] if kind == "counts" else ["y"]
 
 
-def build_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool = False) -> pl.DataFrame:
+def build_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool = False,
+                keys: bool = False) -> pl.DataFrame:
+    """``keys`` adds the variant id ``v`` (see ``engine.pervariant``)."""
     if ds.is_builtin:
         if ds.bundle != "core":
             raise ValueError(f"{ds.label} is evaluated on the whole universe; use the population analyses.")
-        return _builtin_frame(ds, mdatas, bundle, need_gene)
-    return _user_frame(ds, mdatas, bundle, need_gene)
+        return _builtin_frame(ds, mdatas, bundle, need_gene, keys)
+    return _user_frame(ds, mdatas, bundle, need_gene, keys)
 
 
-def _builtin_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool) -> pl.DataFrame:
+def _builtin_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool,
+                   keys: bool = False) -> pl.DataFrame:
     table = ds.meta.get("table")
     cols = [] if table else [pl.col("uid"), pl.col("gene").fill_null(-1), pl.col(f"y__{ds.name}").alias("y")]
+    if keys and not table:
+        cols.append(vkey())
     for md in mdatas:
         if isinstance(md, BuiltinData):
             cols.append(pl.col(md.name).alias(s_col(md.name)))
@@ -54,10 +60,13 @@ def _builtin_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_g
                          pl.col(f"{md.name}__wpct").alias(w_col(md.name))]
     if table:
         # one row per measurement (a variant can be measured by several assays); scores come by uid
-        t = (pl.read_parquet(bundle.core_dir / table, columns=["uid", "gene", "value", "group"])
+        cols_t = ["uid", "gene", "value", "group"] + (KEYS if keys else [])
+        t = (pl.read_parquet(bundle.core_dir / table, columns=cols_t)
              .with_columns(pl.col("gene").fill_null(-1),
                            pl.col("group").cast(pl.Categorical).to_physical().cast(pl.Int64))
              .rename({"value": "y"}))
+        if keys:
+            t = t.with_columns(vkey()).drop(KEYS)
         s = bundle.scan_benchmarks().select([pl.col("uid")] + cols).collect()
         df = t.join(s, on="uid", how="left")
     else:
@@ -116,10 +125,13 @@ def _take(arr: np.ndarray, uid: np.ndarray) -> np.ndarray:
     return out
 
 
-def _user_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool) -> pl.DataFrame:
+def _user_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool,
+                keys: bool = False) -> pl.DataFrame:
     labels, kind, has_ensg = load_user_labels(ds.path, ds.meta.get("genes"))
     info(f"{ds.name}: {labels.height:,} labelled variants ({kind})")
     df = _locate_rows(labels, has_ensg, bundle)
+    if keys:
+        df = df.with_columns(vkey())
     uid = df["uid"].cast(pl.Int64).fill_null(-1).to_numpy()
     new_cols = []
     bench = None
@@ -143,7 +155,7 @@ def _user_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene
         new_cols.append(pl.Series(s_col(md.name), s))
         if need_gene:
             new_cols += [pl.Series(g_col(md.name), g), pl.Series(w_col(md.name), w)]
-    keep = ["uid", "gene"] + label_columns(kind)
+    keep = ["uid", "gene"] + label_columns(kind) + (["v"] if keys else [])
     if "group" in df.columns:
         df = df.with_columns(pl.col("group").cast(pl.Categorical).to_physical().cast(pl.Int64).fill_null(-1))
         keep.append("group")

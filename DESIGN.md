@@ -181,7 +181,7 @@ All scores and labels are redistributed; each bundle ships `DATA_LICENSES.md` wi
 
 ### 5.3 Conventions
 
-GRCh38; `chrom` without `chr`; one row per (variant, `ensg`); nulls for missing values; all scores oriented so that higher = more deleterious once loaded.
+GRCh38; `chrom` without `chr`; one row per (variant, `ensg`); nulls for missing values; all scores oriented so that higher = more deleterious once loaded. Variant-level analyses count a multi-gene variant once per gene by default; `per_variant: max` collapses it to one row (each method's maximum score, the counts of its max-score row), see README § 5.
 
 ## 6. Bringing your own method
 

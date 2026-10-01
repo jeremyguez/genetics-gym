@@ -54,6 +54,15 @@ def _method_opts(p: argparse.ArgumentParser) -> None:
                    help="comma-separated training sources of your method (e.g. clinvar,gnomad) for leakage notes")
 
 
+PER_VARIANT_HELP = ("none: every (variant, gene) row counts, so a variant mapped to k genes counts k times; max: "
+                    "variant-level metrics count each variant once, with each method's maximum over its genes "
+                    "(default: config key `per_variant`, else none)")
+
+
+def _per_variant_opt(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--per-variant", choices=["none", "max"], default=None, help=PER_VARIANT_HELP)
+
+
 def _stat_opts(p: argparse.ArgumentParser) -> None:
     p.add_argument("--stat-lower-is-better", action="store_true",
                    help="custom statistics (file.py:func, plugin:name): lower values are better")
@@ -90,6 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="also rank methods on every binary dataset by enrichment and give the median rank with a "
                    "95%% interval over this many paired variant-level bootstraps (e.g. 1000)")
     p.add_argument("--seed", type=int, default=0)
+    _per_variant_opt(p)
     _method_opts(p)
     _stat_opts(p)
     _common(p)
@@ -105,6 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vs", default=None, help="extra comparators added to the method list")
     p.add_argument("--boot", type=int, default=200)
     p.add_argument("--bootstrap-only", action="store_true", help=BOOTSTRAP_ONLY_HELP)
+    _per_variant_opt(p)
     _method_opts(p)
     _stat_opts(p)
     _common(p)
@@ -126,6 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--combine", nargs="+", metavar="RUN",
                    help="one multiverse over the combos of finished multiverse runs (their folders); nothing is "
                    "re-evaluated")
+    _per_variant_opt(p)
     _method_opts(p)
     _common(p)
 
@@ -173,6 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-d", "--datasets", default="core")
     p.add_argument("--full", dest="with_full", action="store_true", default=None,
                    help="include gnomAD analyses (needs the full bundle)")
+    _per_variant_opt(p)
     _method_opts(p)
     _common(p)
 
@@ -253,6 +266,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "machine with 16+ threads and 64+ GB; otherwise one at a time)")
     p.add_argument("--no-draw", action="store_true", help="run the steps only, do not draw the figures")
     p.add_argument("--list", action="store_true", help="list the figures and exit")
+    p.add_argument("--per-variant", choices=["none", "max"], default="none",
+                   help="max: the steps of bench, compare and multiverse count each variant once (the others run "
+                   "unchanged, reused from the none run when done); writes to OUT/<version>-per-variant-max")
     p.add_argument("--data")
     p.add_argument("-t", "--threads", type=int)
     p.add_argument("--max-memory")
@@ -337,7 +353,8 @@ def build_parser() -> argparse.ArgumentParser:
     csub2 = p.add_subparsers(dest="config_cmd", metavar="action")
     csub2.add_parser("show")
     st = csub2.add_parser("set")
-    st.add_argument("key", choices=["threads", "max_memory", "data_dir", "default_vs", "figure_formats", "figures"])
+    st.add_argument("key", choices=["threads", "max_memory", "data_dir", "default_vs", "figure_formats", "figures",
+                                    "per_variant"])
     st.add_argument("value")
     return ap
 
@@ -380,6 +397,10 @@ def _method_kw(args) -> dict:
     return {"direction": args.direction, "training": _list(args.trained_on)}
 
 
+def _pv(args) -> str:
+    return args.per_variant or config.per_variant()
+
+
 def _stat_kw(args) -> dict:
     return {"stat_lower_is_better": args.stat_lower_is_better, "stat_needs_cutoffs": args.stat_needs_cutoffs}
 
@@ -387,16 +408,16 @@ def _stat_kw(args) -> dict:
 BUILDERS = {
     "bench": lambda a: dict(methods=a.methods or None, datasets=a.datasets, metrics=a.metrics, vs=a.vs,
                             merge=a.merge, n_boot=a.boot, rank_boot=a.rank_boot, seed=a.seed,
-                            analytic=not a.bootstrap_only, **_method_kw(a),
+                            analytic=not a.bootstrap_only, per_variant=_pv(a), **_method_kw(a),
                             **_stat_kw(a), **_common_kw(a)),
     "compare": lambda a: dict(methods=a.methods, datasets=a.datasets, metrics=a.metrics, merge=a.merge,
                               alpha=a.alpha, n_boot=a.boot, vs=a.vs, analytic=not a.bootstrap_only,
-                              **_method_kw(a), **_stat_kw(a),
+                              per_variant=_pv(a), **_method_kw(a), **_stat_kw(a),
                               **_common_kw(a)),
     "multiverse": lambda a: dict(methods=a.methods, datasets=a.datasets, metrics=a.metrics,
                                  merges=_list(a.merges), vs=a.vs, alpha=a.alpha, n_boot=a.boot,
                                  require_sig=not a.keep_all, analytic=not a.bootstrap_only,
-                                 **_method_kw(a), **_common_kw(a)),
+                                 per_variant=_pv(a), **_method_kw(a), **_common_kw(a)),
     "ascertainment": lambda a: dict(methods=a.methods, clinvar=a.clinvar, balanced=a.balanced, q=a.q,
                                     **_common_kw(a)),
     "decompose": lambda a: dict(methods=a.methods or None, datasets=a.datasets, q=a.q, merge=a.merge, vs=a.vs,
@@ -407,7 +428,7 @@ BUILDERS = {
                               utility_datasets=_list(a.utility_datasets), seed=a.seed, **_method_kw(a),
                               **_common_kw(a)),
     "report": lambda a: dict(methods=a.methods or None, vs=a.vs, datasets=a.datasets, with_full=a.with_full,
-                             out=a.out, data=a.data, formats=_list(a.formats)),
+                             out=a.out, data=a.data, formats=_list(a.formats), per_variant=_pv(a)),
     "chives_train": lambda a: dict(name=a.name, methods=a.methods, features=a.features,
                                    feature_transform=a.feature_transform, loeuf=a.loeuf, shet=a.shet,
                                    mode=a.mode, fit_cap=a.fit_cap, max_iter=a.max_iter,
@@ -484,8 +505,6 @@ def _dispatch(args, budget, ap) -> int:
 
         _print_result(api.rerun(args.spec, out=args.out))
     elif cmd == "paper":
-        from pathlib import Path
-
         import polars as pl
 
         from geneticsgym import paper
@@ -500,12 +519,12 @@ def _dispatch(args, budget, ap) -> int:
             figs = [(f, x) for f, x in figs if not FIGURES[f].heavy]
         idx = paper.run(args.out, version=args.version, panels=paper.steps_for(figs), heavy=not args.no_heavy,
                         figures=not args.no_figures, data=args.data, force=args.force, quick=args.quick,
-                        jobs=args.jobs)
+                        jobs=args.jobs, per_variant=args.per_variant)
         failed = idx.filter(~pl.col("status").str.starts_with("done")) if idx.height else idx
-        folder = Path(args.out) / (f"{args.version}-quick" if args.quick else args.version)
+        folder = paper.root_dir(args.out, args.version, args.quick, args.per_variant)
         print(f"\n{idx.height} steps, {failed.height} failed; index: {folder / 'index.tsv'}")
         if not args.no_draw:
-            drawn = paper.draw(args.out, args.version, figs, quick=args.quick)
+            drawn = paper.draw(args.out, args.version, figs, quick=args.quick, per_variant=args.per_variant)
             print(f"{len([d for d in drawn if d.suffix == '.png'])} figure(s) drawn in {folder / 'figures'}")
         return 1 if failed.height else 0
     elif cmd == "figures":
@@ -525,6 +544,8 @@ def _dispatch(args, budget, ap) -> int:
                 val = [x.strip() for x in val.split(",")]
             elif args.key == "figures" and val not in ("py", "r", "both", "none"):
                 ap.error("figures must be py, r, both or none")
+            elif args.key == "per_variant" and val not in ("none", "max"):
+                ap.error("per_variant must be none or max")
             path = config.save_user_config({args.key: val})
             print(f"Saved {args.key} = {val} in {path}")
         else:
@@ -533,6 +554,7 @@ def _dispatch(args, budget, ap) -> int:
             print(f"data folder: {config.data_root()}")
             print(f"cache:       {config.cache_root()}")
             print(f"figures:     {config.figure_backend()} ({', '.join(config.figure_formats())})")
+            print(f"per variant: {config.per_variant()}")
             print(f"machine:     {resources.available_cpus()} CPUs, "
                   f"{resources.format_size(resources.total_memory())} RAM "
                   f"({resources.format_size(resources.available_memory())} available)")

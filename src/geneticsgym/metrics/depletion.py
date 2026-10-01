@@ -184,19 +184,21 @@ def depletion(w: np.ndarray, obs: np.ndarray, exp: np.ndarray, rho: float) -> fl
 
 
 def depletion_paired(wa: np.ndarray, wb: np.ndarray, obs: np.ndarray, exp: np.ndarray, rho: float,
-                     gene: np.ndarray) -> tuple[float, float, float, float]:
-    """(D_a, D_b, p_a_wins, p_b_wins): one-sided test on D_a - D_b, delta method clustered on genes."""
+                     gene: np.ndarray, rho_b: float | None = None) -> tuple[float, float, float, float]:
+    """(D_a, D_b, p_a_wins, p_b_wins): one-sided test on D_a - D_b, delta method clustered on genes.
+    ``rho_b``: background of method b when it differs from a's (each method on its own rows)."""
     from scipy.stats import norm
 
     oa, ea = float(np.dot(wa, obs)), float(np.dot(wa, exp))
     ob, eb = float(np.dot(wb, obs)), float(np.dot(wb, exp))
     if min(ea, eb, oa, ob) <= 0:
         return math.nan, math.nan, math.nan, math.nan
+    rho_b = rho if rho_b is None else rho_b
     da = 1.0 - (oa / ea) / rho
-    db = 1.0 - (ob / eb) / rho
+    db = 1.0 - (ob / eb) / rho_b
     g = np.asarray(gene).astype(np.int64)
     ok = ((wa > 0) | (wb > 0)) & (g >= 0)
-    infl = (wa * (obs - exp * oa / ea) / ea - wb * (obs - exp * ob / eb) / eb)[ok] / rho
+    infl = (wa * (obs - exp * oa / ea) / ea - wb * (obs - exp * ob / eb) / eb * (rho / rho_b))[ok] / rho
     r = np.bincount(g[ok], weights=infl)
     se = math.sqrt(float((r * r).sum()))
     if se <= 0:

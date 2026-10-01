@@ -23,8 +23,9 @@ from geneticsgym.analyses import population
 from geneticsgym.analyses.common import Result, leakage_table, text_table
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
+from geneticsgym.engine import pervariant
 from geneticsgym.engine.cutoffs import CutoffResolver
-from geneticsgym.engine.frame import arrays, build_frame
+from geneticsgym.engine.frame import arrays
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics import binary, curves
@@ -32,17 +33,21 @@ from geneticsgym.metrics.spec import Metric
 
 
 def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric], bundle: Bundle,
-        merge: str = "h2h", alpha: float = 0.05, n_boot: int = 200, analytic: bool = True) -> Result:
+        merge: str = "h2h", alpha: float = 0.05, n_boot: int = 200, analytic: bool = True,
+        per_variant: str = "none") -> Result:
+    pv = pervariant.check(per_variant)
     if merge in ("outer", "inner"):
-        res = bench_mod.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic)
+        res = bench_mod.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic,
+                            per_variant=pv)
         res.kind = "compare"
         res.tables["ranking"] = _rank_by_value(res.tables["results"], {m.key for m in metrics if m.lower_is_better})
         res.summary = _summary_ranking(res.tables["ranking"], merge) + "\n" + res.summary
         return res
     res = Result(kind="compare", params={"methods": [m.name for m in mdatas], "datasets": [d.name for d in datasets],
                                          "metrics": [m.key for m in metrics], "merge": merge, "alpha": alpha,
-                                         "n_boot": n_boot, "analytic": analytic})
-    resolver = CutoffResolver(mdatas, bundle)
+                                         "n_boot": n_boot, "analytic": analytic, "per_variant": pv})
+    resolver = CutoffResolver(mdatas, bundle, pv)
+    names = [md.name for md in mdatas]
     pair_rows: list[dict] = []
     for ds in datasets:
         ms = bench_mod.metrics_for(ds, metrics)
@@ -51,11 +56,13 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
         info(f"compare: {ds.label} head-to-head over {len(mdatas) * (len(mdatas) - 1) // 2} pairs")
         if ds.is_builtin and ds.bundle == "full":
             for metric in ms:
-                for r in population.h2h_rows(ds, mdatas, metric, bundle):
-                    pair_rows.append(_finish_pair(r, ds, metric, alpha))
+                for r in population.h2h_rows(ds, mdatas, metric, bundle, pv):
+                    tag = {"per_variant": r["per_variant"]} if "per_variant" in r else {}
+                    pair_rows.append(_finish_pair(r, ds, metric, alpha) | tag)
             continue
-        df = build_frame(ds, mdatas, bundle)
-        pair_rows += _h2h_frame(df, ds, mdatas, ms, resolver, alpha, n_boot, analytic)
+        for df, sub, tag in bench_mod.frames(ds, mdatas, ms, bundle, merge, names, pv, gene_cols=False):
+            out = _h2h_frame(df, ds, mdatas, sub, resolver, alpha, n_boot, analytic)
+            pair_rows += [dict(r, per_variant=tag) for r in out] if tag else out
     resolver.release()
     pairs = pl.DataFrame(pair_rows, infer_schema_length=None)
     labels = {md.name: md.method.label for md in mdatas}
@@ -66,6 +73,9 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
     res.tables["ranking"] = ranking
     res.tables["leakage"] = leakage_table([md.method for md in mdatas], datasets)
     res.summary = _summary_ranking(ranking, merge)
+    if pv == "max":
+        res.notes.append(pervariant.NOTE)
+        res.summary = "Each variant counted once (per_variant=max).\n" + res.summary
     return res
 
 

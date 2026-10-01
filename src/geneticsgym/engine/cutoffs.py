@@ -8,6 +8,11 @@ Exact inner / head-to-head cutoffs for arbitrary method sets need the full
 bundle. The core bundle stores them for the published predictors (all 17 for
 inner, every pair for h2h at q = 0.90, 0.95, 0.99); otherwise the method's own
 genome-wide cutoff is used and a warning says so.
+
+With ``per_variant="max"`` every cutoff is computed on the collapsed universe
+(one value per variant and method; inner / pair sets are the variants scored on
+any of their rows), which needs the full bundle; without it the stored cutoffs,
+computed on (variant, gene) rows, are used with a warning.
 """
 
 from __future__ import annotations
@@ -18,25 +23,52 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from geneticsgym import resources
+from geneticsgym.engine import pervariant
 from geneticsgym.log import info, warn
 from geneticsgym.methods.aligned import BuiltinData, MethodData
 from geneticsgym.metrics.cutoffs import cutoffs_from_values
 
 
 class CutoffResolver:
-    def __init__(self, mdatas: list[MethodData], bundle):
+    def __init__(self, mdatas: list[MethodData], bundle, per_variant: str = "none"):
         self.mdatas = {md.name: md for md in mdatas}
         self.bundle = bundle
+        self.collapse = pervariant.check(per_variant) == "max"
         self._arrays: dict[str, np.ndarray] = {}
+        self._scored: dict[str, np.ndarray] = {}
+        self._outer: dict[tuple, float] = {}
         self._inner: dict[tuple, float] = {}
         self._pair: dict[tuple, float] = {}
         self._lock = threading.Lock()
 
+    @property
+    def _stored_ok(self) -> bool:
+        """Stored cutoffs are on (variant, gene) rows: exact unless they must be recomputed per variant."""
+        if self.collapse and not self.bundle.has_full:
+            warn("per_variant=max: cutoffs on one value per variant need the full bundle; using the stored "
+                 "cutoffs, computed on (variant, gene) rows.")
+        return not (self.collapse and self.bundle.has_full)
+
     def _universe(self, name: str) -> np.ndarray:
         with self._lock:
             if name not in self._arrays:
-                self._arrays[name] = self.mdatas[name].universe()
+                md = self.mdatas[name]
+                self._arrays[name] = pervariant.collapsed_universe(md) if self.collapse else md.universe()
             return self._arrays[name]
+
+    def _mask(self, name: str) -> np.ndarray:
+        """Universe rows a method scores (with ``per_variant="max"``: every row of the variants it scores)."""
+        u = self._universe(name)
+        if not self.collapse:
+            return np.isfinite(u)
+        with self._lock:
+            if name not in self._scored:
+                self._scored[name] = pervariant.scored_rows(u, pervariant.universe_groups(self.bundle))
+            return self._scored[name]
+
+    def _values(self, name: str, mask: np.ndarray) -> np.ndarray:
+        u = self._universe(name)
+        return u[mask & np.isfinite(u)] if self.collapse else u[mask]
 
     def prepare_pairs(self, pairs: list[tuple[str, str]], qs: list[float]) -> None:
         """Compute, before any threaded evaluation, the pair cutoffs the bundle does not store."""
@@ -46,7 +78,7 @@ class CutoffResolver:
             for q in qs:
                 if (a, b, q) in self._pair:
                     continue
-                if isinstance(ma, BuiltinData) and isinstance(mb, BuiltinData):
+                if isinstance(ma, BuiltinData) and isinstance(mb, BuiltinData) and self._stored_ok:
                     ca, cb = ma.stored_pair_cutoff(b, q), mb.stored_pair_cutoff(a, q)
                     if ca is not None and cb is not None:
                         self._pair[(a, b, q)], self._pair[(b, a, q)] = ca, cb
@@ -63,14 +95,17 @@ class CutoffResolver:
                     self._pair[(a, b, q)], self._pair[(b, a, q)] = self.mdatas[a].cutoff(q), self.mdatas[b].cutoff(q)
             return
         for n in dict.fromkeys(x for ab in todo for x in ab):
-            self._universe(n)
+            if self.collapse:
+                self._mask(n)
+            else:
+                self._universe(n)
         n_rows = self.bundle.universe_rows
 
         def task(ab):
             a, b = ab
-            ua, ub = self._arrays[a], self._arrays[b]
-            mask = np.isfinite(ua) & np.isfinite(ub)
-            return a, b, cutoffs_from_values(ua[mask], qs), cutoffs_from_values(ub[mask], qs)
+            mask = self._mask(a) & self._mask(b)
+            va, vb = self._values(a, mask), self._values(b, mask)
+            return a, b, cutoffs_from_values(va, qs), cutoffs_from_values(vb, qs)
 
         workers = resources.budget().workers_for(n_rows * 20, cap=len(todo))
         info(f"  pair cutoffs on the universe: {len(todo)} pairs, {workers} worker(s)")
@@ -84,10 +119,23 @@ class CutoffResolver:
             for q in qs:
                 self.inner(n, q, names)
 
+    def prepare_outer(self, names: list[str], qs: list[float]) -> None:
+        if not (self.collapse and not self._stored_ok):
+            return
+        for n in names:
+            for q, v in pervariant.variant_cutoffs(self.mdatas[n], qs).items():
+                self._outer[(n, q)] = v
+
     def release(self) -> None:
         self._arrays.clear()
+        self._scored.clear()
 
     def outer(self, name: str, q: float, kind: str = "s") -> float:
+        if kind == "s" and self.collapse and not self._stored_ok:
+            key = (name, q)
+            if key not in self._outer:
+                self._outer[key] = pervariant.variant_cutoffs(self.mdatas[name], [q])[q]
+            return self._outer[key]
         return self.mdatas[name].cutoff(q, kind)
 
     def inner(self, name: str, q: float, names: list[str]) -> float:
@@ -97,12 +145,12 @@ class CutoffResolver:
         md = self.mdatas[name]
         builtin_names = set(self.bundle.core_manifest.get("methods", []))
         val = None
-        if isinstance(md, BuiltinData) and set(names) == builtin_names:
+        if isinstance(md, BuiltinData) and set(names) == builtin_names and self._stored_ok:
             val = md.stored_inner_cutoff(q)
         if val is None and self.bundle.has_full:
-            mask = np.logical_and.reduce([np.isfinite(self._universe(n)) for n in names])
+            mask = np.logical_and.reduce([self._mask(n) for n in names])
             for n in names:
-                self._inner[(n, q, tuple(sorted(names)))] = cutoffs_from_values(self._universe(n)[mask], [q])[q]
+                self._inner[(n, q, tuple(sorted(names)))] = cutoffs_from_values(self._values(n, mask), [q])[q]
             val = self._inner[key]
         if val is None:
             warn("Inner-merge cutoffs for this method set need the full bundle; using each method's own "
@@ -117,13 +165,12 @@ class CutoffResolver:
             return self._pair[key], self._pair[(b, a, q)]
         ma, mb = self.mdatas[a], self.mdatas[b]
         ca = cb = None
-        if isinstance(ma, BuiltinData) and isinstance(mb, BuiltinData):
+        if isinstance(ma, BuiltinData) and isinstance(mb, BuiltinData) and self._stored_ok:
             ca, cb = ma.stored_pair_cutoff(b, q), mb.stored_pair_cutoff(a, q)
         if (ca is None or cb is None) and self.bundle.has_full:
-            ua, ub = self._universe(a), self._universe(b)
-            mask = np.isfinite(ua) & np.isfinite(ub)
-            ca = cutoffs_from_values(ua[mask], [q])[q]
-            cb = cutoffs_from_values(ub[mask], [q])[q]
+            mask = self._mask(a) & self._mask(b)
+            ca = cutoffs_from_values(self._values(a, mask), [q])[q]
+            cb = cutoffs_from_values(self._values(b, mask), [q])[q]
         if ca is None or cb is None:
             warn("Head-to-head cutoffs involving user methods need the full bundle for the exact pair "
                  "intersection; using each method's own genome-wide cutoff instead.")

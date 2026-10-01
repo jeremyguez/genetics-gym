@@ -26,7 +26,7 @@ table{border-collapse:collapse;font-size:.85em} td,th{border:1px solid #ddd;padd
 
 
 def build(methods=None, vs="default", datasets="core", out=None, data=None, with_full=None,
-          formats=None) -> Result:
+          formats=None, per_variant="none") -> Result:
     from geneticsgym import api
 
     bundle = get_bundle(data)
@@ -44,10 +44,11 @@ def build(methods=None, vs="default", datasets="core", out=None, data=None, with
 
     sections = []
     info("report: bench")
-    b = api.bench(methods, ds_bench, vs=vs, out=outdir / "bench", formats=fmts, data=data)
+    b = api.bench(methods, ds_bench, vs=vs, out=outdir / "bench", formats=fmts, data=data, per_variant=per_variant)
     sections.append(("Benchmarks", "Each method on every variant it scores (outer merge), 95% CIs.", b))
     info("report: compare")
-    c = api.compare(cmp_methods, "dd,clinvar_balanced", vs=cmp_vs, out=outdir / "compare", formats=fmts, data=data)
+    c = api.compare(cmp_methods, "dd,clinvar_balanced", vs=cmp_vs, out=outdir / "compare", formats=fmts, data=data,
+                    per_variant=per_variant)
     sections.append(("Head-to-head", "Each pair on the variants both score, one-sided paired tests, Copeland "
                      "ranking (enrichment at the top 5%).", c))
     info("report: decompose")
@@ -58,9 +59,13 @@ def build(methods=None, vs="default", datasets="core", out=None, data=None, with
     page = _render(methods, sections, bundle)
     path = outdir / "report.html"
     path.write_text(page)
-    res = Result(kind="report", params={"methods": methods, "vs": vs, "datasets": ds_bench, "full": with_full})
+    res = Result(kind="report", params={"methods": methods, "vs": vs, "datasets": ds_bench, "full": with_full,
+                                        "per_variant": per_variant})
     res.tables = {f"bench_{k}": v for k, v in b.tables.items()}
     res.notes = b.notes + c.notes + d.notes
+    if per_variant != "none":
+        res.notes.append("The between / within-gene decomposition is defined on (variant, gene) rows: "
+                         "per_variant does not apply to it.")
     res.summary = f"Report written to {path}"
     res.outdir = outdir
     return res

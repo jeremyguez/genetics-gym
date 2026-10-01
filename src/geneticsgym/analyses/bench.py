@@ -12,6 +12,7 @@ from geneticsgym.analyses import population
 from geneticsgym.analyses.common import Result, leakage_note, leakage_table, text_table
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
+from geneticsgym.engine import pervariant
 from geneticsgym.engine.cutoffs import CutoffResolver
 from geneticsgym.engine.evaluate import evaluate
 from geneticsgym.engine.frame import arrays, build_frame, inner_frame
@@ -38,15 +39,16 @@ def metrics_for(ds: Dataset, metrics: list[Metric] | None) -> list[Metric]:
 
 def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
         merge: str = "outer", n_boot: int = 200, focus: list[str] | None = None, rank_boot: int = 0,
-        seed: int = 0, analytic: bool = True) -> Result:
+        seed: int = 0, analytic: bool = True, per_variant: str = "none") -> Result:
     if merge not in ("outer", "inner"):
         raise ValueError("bench supports --merge outer or inner (use `ggym compare` for head-to-head).")
+    pv = pervariant.check(per_variant)
     res = Result(kind="bench", params={"methods": [m.name for m in mdatas], "datasets": [d.name for d in datasets],
                                        "metrics": [m.key for m in metrics] if metrics is not None else "default",
                                        "merge": merge, "n_boot": n_boot,
                                        "rank_boot": rank_boot, "seed": seed,
-                                       "analytic": analytic})
-    resolver = CutoffResolver(mdatas, bundle)
+                                       "analytic": analytic, "per_variant": pv})
+    resolver = CutoffResolver(mdatas, bundle, pv)
     names = [md.name for md in mdatas]
     rows: list[dict] = []
     for ds in datasets:
@@ -56,27 +58,47 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
             continue
         info(f"bench: {ds.label} ({ds.kind}, merge={merge})")
         if ds.is_builtin and ds.bundle == "full":
-            rows += population.bench_rows(ds, mdatas, ms, bundle, merge)
+            rows += population.bench_rows(ds, mdatas, ms, bundle, merge, pv)
             continue
-        need_gene = any(m.name in ("depletion_wg", "enrichment_wg") for m in ms)
-        df = inner_frame(ds, mdatas, bundle, names, need_gene) if merge == "inner" else \
-            build_frame(ds, mdatas, bundle, need_gene=need_gene)
         if any(m.name == "rate_ratio" for m in ms) and not (ds.meta.get("n_cases") and ds.meta.get("n_controls")):
             res.notes.append(f"{ds.label}: rate_ratio needs the numbers of case and control individuals "
                              "(n_cases / n_controls in the dataset metadata); reported as NA.")
-        rows += _evaluate_frame(df, ds, mdatas, ms, resolver, merge, names, n_boot, analytic)
+        for df, sub, tag in frames(ds, mdatas, ms, bundle, merge, names, pv):
+            out = _evaluate_frame(df, ds, mdatas, sub, resolver, merge, names, n_boot, analytic)
+            rows += [dict(r, per_variant=tag) for r in out] if tag else out
     table = pl.DataFrame(rows, infer_schema_length=None)
     if table.height:
         table = _add_leakage(table, mdatas, datasets)
     res.tables["results"] = table
     if rank_boot:
-        rb = rank_bootstrap(mdatas, datasets, metrics, bundle, resolver, merge, rank_boot, seed)
+        rb = rank_bootstrap(mdatas, datasets, metrics, bundle, resolver, merge, rank_boot, seed, pv)
         if rb is not None:
             res.tables["rank_bootstrap"] = rb
     resolver.release()
     res.tables["leakage"] = leakage_table([md.method for md in mdatas], datasets)
     res.summary = summarize(table, focus)
+    if pv == "max":
+        res.notes.append(pervariant.NOTE)
+        res.summary = "Each variant counted once (per_variant=max).\n" + res.summary
     return res
+
+
+def frames(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: Bundle, merge: str, names: list[str],
+           per_variant: str = "none", gene_cols: bool = True) -> list[tuple[pl.DataFrame, list[Metric], str | None]]:
+    """``(frame, metrics, per_variant tag)`` to evaluate. With ``per_variant="max"``, the variant-level metrics
+    on one row per variant and the gene-level ones on the (variant, gene) rows; tag None with ``none``."""
+
+    def row_frame(sub: list[Metric]) -> pl.DataFrame:
+        need_gene = gene_cols and any(m.name in ("depletion_wg", "enrichment_wg") for m in sub)
+        return inner_frame(ds, mdatas, bundle, names, need_gene) if merge == "inner" else \
+            build_frame(ds, mdatas, bundle, need_gene=need_gene)
+
+    if per_variant == "none":
+        return [(row_frame(ms), ms, None)]
+    vdf = pervariant.variant_frame(ds, mdatas, bundle, names, merge)
+    gene = [m for m in ms if pervariant.row_level(m, "group" in vdf.columns)]
+    var = [m for m in ms if m not in gene]
+    return ([(vdf, var, "max")] if var else []) + ([(row_frame(gene), gene, "none")] if gene else [])
 
 
 def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list[Metric],
@@ -102,8 +124,11 @@ def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms:
         if metric.uses_cutoff:
             q = metric.param or 0.95
             cutoff = resolver.inner(md.name, q, names) if merge == "inner" else resolver.outer(md.name, q)
-        r = evaluate(metric, None if y_all is None else y_all[ok], s[ok], cutoff=cutoff, gene=gene_all[ok],
-                     obs=None if obs_all is None else obs_all[ok], exp=None if exp_all is None else exp_all[ok],
+        obs, exp, gene = obs_all, exp_all, gene_all
+        if f"obs:{md.name}" in df.columns:  # counts of each method's max-score row (per_variant=max)
+            obs, exp, gene = (df[f"{c}:{md.name}"].to_numpy() for c in ("obs", "exp", "gene"))
+        r = evaluate(metric, None if y_all is None else y_all[ok], s[ok], cutoff=cutoff, gene=gene[ok],
+                     obs=None if obs is None else obs[ok], exp=None if exp is None else exp[ok],
                      n_boot=n_boot, group=group_all[ok], totals=totals, wpct=wp, analytic=analytic)
         r.update(dataset=ds.name, dataset_label=ds.label, method=md.name, label=md.method.label,
                  metric=metric.key, merge=merge, coverage=float(ok.mean()) if ok.size else float("nan"))
@@ -112,6 +137,8 @@ def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms:
     qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff})
     if merge == "inner" and qs:
         resolver.prepare_inner(names, qs)
+    elif qs and resolver.collapse:
+        resolver.prepare_outer(names, qs)
     tasks = [(md, m) for md in mdatas for m in ms]
     workers = resources.budget().workers_for(bytes_per_worker=max(df.estimated_size() // 4, 50 << 20),
                                              cap=len(tasks))
@@ -120,7 +147,8 @@ def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms:
 
 
 def rank_bootstrap(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
-                   resolver: CutoffResolver, merge: str, n_rep: int, seed: int = 0) -> pl.DataFrame | None:
+                   resolver: CutoffResolver, merge: str, n_rep: int, seed: int = 0,
+                   per_variant: str = "none") -> pl.DataFrame | None:
     """Median and mean rank over the binary datasets, with 95% intervals from paired variant-level bootstraps.
 
     Each replicate gives every variant of a dataset a Poisson(1) weight shared by all methods and re-ranks
@@ -142,7 +170,10 @@ def rank_bootstrap(mdatas: list[MethodData], datasets: list[Dataset], metrics: l
     info(f"bench: rank bootstrap, {n_rep} paired replicates over {len(binary)} dataset(s)")
 
     def one(ds: Dataset, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-        df = inner_frame(ds, mdatas, bundle, names) if merge == "inner" else build_frame(ds, mdatas, bundle)
+        if per_variant == "max":
+            df = pervariant.variant_frame(ds, mdatas, bundle, names, merge)
+        else:
+            df = inner_frame(ds, mdatas, bundle, names) if merge == "inner" else build_frame(ds, mdatas, bundle)
         y = df["y"].to_numpy().astype(bool)
         sel = np.zeros((df.height, k), dtype=np.float32)
         cov = np.zeros_like(sel)
