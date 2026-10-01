@@ -1,0 +1,56 @@
+# Inputs of the analysis-table rebuild (see README.md for the provenance of each one).
+# `stage_b`: the files Greg's merge_v2 reads; `raw`: the highest inputs reached by the provided code.
+
+work_dir: ~/dp                     # local working folder (inputs are staged under work_dir/inputs)
+duckdb:
+  memory_limit: 400GB
+  threads: 96
+
+target: gs://grohlicek/genetics_gym_vsm_all_content/full_analysis_tables/2026_09_11_updated_tables/variant_scores_all_outer_ensg_stats_eval.parquet
+
+linker: gs://grohlicek/genetics_gym_vsm_all_content/linker/linker_all.parquet
+
+# score column -> source file and source column; Spark parquet folders are read with **/*.parquet,
+# Hail .tsv.bgz exports as text (all_varchar, no quoting)
+scores:
+  AM:       {path: gs://genetics-gym-not-public/Trisha/Julia_tables/AM_AM_score.parquet/, column: AM_score}
+  popEVE:   {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_popeve_popEVE.parquet/, column: popEVE}
+  mpc:      {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_mpc.tsv.bgz, column: mpc_score}
+  MisFit_S: {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_misfit.tsv.bgz, column: MisFit_S_score}
+  MisFit_D: {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_misfit.tsv.bgz, column: MisFit_D_score}
+  gmvp:     {path: gs://genetics-gym-not-public/Trisha/Julia_tables/gmvp.parquet/, column: gmvp_score}
+  mcap:     {path: gs://genetics-gym-not-public/Trisha/Julia_tables/dbnsfp4_variant.parquet/, column: mcap_score}
+  PAI3D:    {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_PAI3D.tsv.bgz, column: score_PAI3D}
+  cpt:      {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_cpt_cpt_score.parquet/, column: cpt_score}
+  esm1b:    {path: gs://genetics-gym-not-public/Trisha/Julia_tables/esm1b_esm1b.parquet/, column: esm1b}
+  ESM_1v:   {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_popeve_ESM_1v.parquet/, column: ESM_1v}
+  EVE:      {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_popeve_EVE.parquet/, column: EVE}
+  gpn_msa:  {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_gpn_msa.parquet/, column: gpn_msa_score}
+  cadd:     {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_cadd.parquet/, column: cadd_score}
+  polyphen: {path: gs://genetics-gym/vsm-tables/coalesced/coalesced_snp_polyphen.tsv.bgz, column: polyphen_score}
+  sift:     {path: gs://genetics-gym-not-public/Trisha/Julia_tables/sift.parquet/, column: sift_score}
+  phylop:   {path: gs://genetics-gym-not-public/Trisha/Julia_tables/phylop.parquet/, column: phylop}
+  # MPC v2: rebuilt from Ruchit's Hail table (steps/export_hail.py), one row per variant
+  mpc_liftover: {path: hail:mpc_liftover, column: mpc}
+
+# label column -> source file and source column (TRUE / FALSE / NULL; one value per variant with bool_or)
+labels:
+  is_pos_gnomad:      {path: gs://genetics-gym/eval-tables-final/missense_variant/gnomad_independent_mis.tsv.bgz, column: is_pos}
+  is_pos_clinvar:     {path: gs://grohlicek/genetics_gym_vsm_all_content/clinvar.tsv.bgz, column: is_pos}
+  is_pos_dd:          {path: gs://genetics-gym/eval-tables-final/dd-with-combined-controls-distinct.tsv.bgz, column: is_pos}
+  is_pos_asd:         {path: gs://genetics-gym/eval-tables-final/asd-with-combined-controls-distinct.tsv.bgz, column: is_pos}
+  is_pos_chd:         {path: gs://genetics-gym/eval-tables-final/chd-with-combined-controls-distinct.tsv.bgz, column: is_pos}
+  is_pos_schema:      {path: gs://genetics-gym/hail_evaluation_tables/schema_no_dup.tsv, column: is_pos}
+  is_pos_epi25:       {path: gs://genetics-gym/hail_evaluation_tables/epi25_evaluation_filtered.tsv, column: is_pos}
+  is_pos_asc:         {path: gs://genetics-gym/hail_evaluation_tables/asc_evaluation_table_no_dup.tsv, column: is_pos}
+  is_pos_fine_mapped: {path: gs://genetics-gym/eval-tables-final/missense_variant/fine_mapped_mis_distinct.tsv.bgz, column: is_pos_fine_mapped}
+  is_pos_genebass:    {path: gs://genetics-gym/eval-tables-final/missense_variant/genebass_mis_distinct.tsv.bgz, column: is_pos}
+
+# gnomAD observed / expected per variant (Ruchit's Spark exports, one row per variant x transcript x annotation)
+counts:
+  gnomad_new:    gs://grohlicek/genetics_gym_vsm_all_content/parquet_files/scores/gnomad.new.genetics_gym.per_variant.expected.parquet/
+  gnomad_v2_ukb: gs://grohlicek/genetics_gym_vsm_all_content/parquet_files/scores/gnomad.v2.ukb.genetics_gym.per_variant.expected.parquet/
+
+# Hail tables exported to parquet by steps/export_hail.py
+hail:
+  mpc_liftover: gs://grohlicek/genetics_gym_vsm_all_content/from_ruchit/gnomad_v2.1.1_mpc_liftover_GRCh38.ht/gnomad_v2.1.1_mpc_liftover_GRCh38.ht
