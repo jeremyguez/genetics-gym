@@ -120,11 +120,12 @@ def missing_note(fid: str, missing: dict[str, list[str]]) -> str | None:
 
 
 def render(fid: str, panel: str | None, root: Path, out: Path,
-           fill: Callable[[Figure, Path, Path], None] | None = None, note: str | None = None) -> list[Path]:
+           fill: Callable[[Figure, Path, Path], None] | None = None, note: str | None = None,
+           n_methods: int | None = None) -> list[Path]:
     """Draw figure ``fid`` (or one panel) from the ``ggym paper`` tables under ``root`` into ``out``.
 
     ``fill(figure, root, data_dir)`` writes the script's input tables (default: the tool's builders);
-    ``note`` is added as a caption.
+    ``note`` is added as a caption; ``n_methods`` (default 17) is the number of methods the tables hold.
     """
     from geneticsgym.figures import paper_inputs
 
@@ -141,6 +142,8 @@ def render(fid: str, panel: str | None, root: Path, out: Path,
     (fill or paper_inputs.build)(fig, root, work / "data")
     if note:
         (work / "ggym_note.txt").write_text(note + "\n")
+    if n_methods:
+        (work / "data" / "n_methods.txt").write_text(f"{n_methods}\n")
     name = fid + (panel or "")
     if panel:
         expr, w, h = fig.panels[panel]

@@ -32,6 +32,9 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+N_METHODS <- if (file.exists(file.path(DATA, "n_methods.txt"))) {
+  as.integer(readLines(file.path(DATA, "n_methods.txt")))
+} else 17L
 mech_tsv  <- file.path(DATA, "mech_vsm_gene_corr.tsv")
 cv_tsv    <- file.path(DATA, "clinvar_wg_metrics.tsv")
 shap_csv  <- file.path(DATA, "shapley.csv")
@@ -155,7 +158,7 @@ if (nzchar(crude_tsv)) {
 dtA[, label := pretty_vsm_key[vsm]]
 dtA[, pop := factor(ifelse(label %in% POPFREQ_YES, "Yes", "No"),
                     levels = c("Yes", "No"))]
-stopifnot(nrow(dtA) == 17)
+stopifnot(nrow(dtA) == N_METHODS)
 rhoA <- cor(dtA$wg, dtA$gw, method = "spearman")
 gapA <- dtA[, .(m = mean(gw - wg)), by = pop]
 pA <- ggplot(dtA, aes(wg, gw, colour = pop)) +
@@ -277,7 +280,9 @@ spec_col <- c(specific = "grey35")
 
 sh <- fread(shap_csv)[estimand == "predicted" & mode == "insample" &
                       selection == "wg" & vsm %in% names(pretty_vsm_key)]
-stopifnot(nrow(sh) == 17)
+stopifnot(nrow(sh) == N_METHODS)
+FEATS <- FEATS[paste0("share_", FEATS) %in% names(sh)]
+struct_feats <- intersect(struct_feats, FEATS)
 sh[, label := pretty_vsm_key[vsm]]
 setorder(sh, crude)
 lvF <- sh$label

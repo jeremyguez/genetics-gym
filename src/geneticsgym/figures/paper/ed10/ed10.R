@@ -12,6 +12,9 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+N_METHODS <- if (file.exists(file.path(DATA, "n_methods.txt"))) {
+  as.integer(readLines(file.path(DATA, "n_methods.txt")))
+} else 17L
 pretty <- c(AM = "AlphaMissense", mcap = "M-CAP", esm1b = "ESM-1b", gmvp = "gMVP", phylop = "phyloP",
   sift = "SIFT", cadd = "CADD", cpt = "CPT-1", gpn_msa = "GPN-MSA", ESM_1v = "ESM-1v", EVE = "EVE",
   popEVE = "popEVE", PAI3D = "PrimateAI-3D", MisFit_D = "MisFit-D", MisFit_S = "MisFit-S", mpc = "MPC",
@@ -27,7 +30,7 @@ fa <- fread(file.path(DATA, "feature_alone_utility.tsv"))
 perf <- merge(g, fa[is_method == TRUE, .(method = score, clinvar)], by = "method")
 perf[, `:=`(year = year[method], label = pretty[method],
             pop = factor(ifelse(method %in% POPFREQ_YES, "Yes", "No"), c("Yes", "No")))]
-stopifnot(nrow(perf) == 17, !anyNA(perf$year))
+stopifnot(nrow(perf) == N_METHODS, !anyNA(perf$year))
 pop_cols <- c(Yes = "#D55E00", No = "#0072B2")
 
 BS <- 15
@@ -71,10 +74,11 @@ sh <- fread(file.path(DATA, "shapley.csv"))[
   estimand == "predicted" & mode == "insample" & selection == "wg" & vsm != "phylop"]
 AA <- c("delta_hydropathy", "blosum62", "delta_molar_mass", "hydropathy", "molar_mass")
 ALL9 <- c("rsasa", "foldx_ddg", "plddt", AA, "phylop")
+ALL9 <- ALL9[paste0("share_", ALL9) %in% names(sh)]
 sh[, aa_frac := rowSums(.SD[, paste0("share_", AA), with = FALSE]) /
                 rowSums(.SD[, paste0("share_", ALL9), with = FALSE])]
 sh[, label := pretty[vsm]]
-stopifnot(nrow(sh) == 16)
+stopifnot(nrow(sh) == N_METHODS - 1)
 pd <- ggplot(sh, aes(aa_frac, crude)) + geom_point(size = 3, colour = "#B2182B") +
   geom_text_repel(aes(label = label), size = 3.7, max.overlaps = Inf, seed = 1) +
   ann(corlab(sh$aa_frac, sh$crude)) +

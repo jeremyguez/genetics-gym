@@ -302,8 +302,11 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
     from geneticsgym.data.bundle import get_bundle
     from geneticsgym.data.split import missing
 
+    b = get_bundle(data)
     (root / "paper.json").write_text(json.dumps({"version": version, "quick": quick, "datasets": VERSIONS[version],
-                                                 "panels": wanted, "missing": missing(get_bundle(data))}, indent=2))
+                                                 "panels": wanted, "missing": missing(b),
+                                                 "methods": b.core_manifest["methods"] if b.has_core else []},
+                                                indent=2))
     info(f"Manuscript panels written to {root} in {time.time() - t_all:.0f}s")
     return pl.DataFrame(list(rows.values()))
 
@@ -418,7 +421,8 @@ def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quic
             continue
         try:
             written += PF.render(fid, panel, root, root / "figures",
-                                 note=PF.missing_note(fid, meta.get("missing") or {}))
+                                 note=PF.missing_note(fid, meta.get("missing") or {}),
+                                 n_methods=len(meta.get("methods") or []) or None)
         except Exception as e:  # noqa: BLE001 - one figure must not stop the others
             warn(f"{fid}{panel or ''}: {e}")
     return written

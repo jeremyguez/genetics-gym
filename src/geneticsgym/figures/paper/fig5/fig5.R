@@ -26,6 +26,9 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+N_METHODS <- if (file.exists(file.path(DATA, "n_methods.txt"))) {
+  as.integer(readLines(file.path(DATA, "n_methods.txt")))
+} else 17L
 dep_tsv <- file.path(DATA, "house_depletion.tsv")
 enr_tsv <- file.path(DATA, "bench_enrich_gw.tsv")
 cv_tsv  <- file.path(DATA, "bench_clinvar_wg.tsv")
@@ -74,7 +77,7 @@ pretty_house <- c(
   vsmmodel_oof = "Methods",
   featmodel_vsm_oof = if (variant == "dms") dms_label else "Both")
 if (variant == "both") pretty_house <- c(pretty_house, featmodel_vsm_dms_oof = dms_label)
-N_PTS <- 17 + length(pretty_house)
+N_PTS <- N_METHODS + length(pretty_house)
 POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC",
                  "gMVP", "PAI3D", "popEVE")
 pop_cols <- c("Yes" = "#D55E00", "No" = "#0072B2", "House model" = "black")
