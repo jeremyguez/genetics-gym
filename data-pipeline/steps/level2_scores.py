@@ -226,19 +226,23 @@ def family_enst(cfg: dict, con, names: list[str]) -> None:
 
 # ---------------------------------------------------------------------------------------------- cpt
 
-def family_cpt(cfg: dict, con, names: list[str]) -> None:
+def cpt_rows(cfg: dict) -> str:
+    """import_cpt.py: aa from `mutant`, entry from the file name, hl.float(CPT1_score), left join entry -> accession."""
     raw = cfg["level2"]["raw"]
     folder = stage(cfg, raw["cpt"])
     mapping = stage(cfg, raw["cpt_entry_to_accession"])
-    # import_cpt.py: aa from `mutant`, entry from the file name, hl.float(CPT1_score), left join entry -> accession
-    con.execute(f"""CREATE OR REPLACE TEMP TABLE vsm AS
+    return f"""
         SELECT CAST(substr(mutant, 2, length(mutant) - 2) AS INTEGER) AS aa_pos, substr(mutant, 1, 1) AS aa_ref,
                right(mutant, 1) AS aa_alt, CAST(CPT1_score AS DOUBLE) AS cpt_score, m.accession AS uniprot_id
         FROM (SELECT *, split_part(regexp_extract(filename, '[^/]*$'), '.', 1) AS entry
               FROM read_csv({s(str(folder) + '/*.csv.gz')}, delim=',', header=true, quote='', nullstr='NA',
                             all_varchar=true, filename=true)) c
         LEFT JOIN read_csv({s(str(mapping))}, delim='\\t', header=true, quote='', nullstr='NA', all_varchar=true) m
-            ON c.entry = m.entry_name""")
+            ON c.entry = m.entry_name"""
+
+
+def family_cpt(cfg: dict, con, names: list[str]) -> None:
+    con.execute(f"CREATE OR REPLACE TEMP TABLE vsm AS {cpt_rows(cfg)}")
     # join_cpt.py (as run: the ENST + UniProt linker): right join on (uniprot_id, aa_pos, aa_ref, aa_alt)
     con.execute(f"""CREATE OR REPLACE TEMP TABLE joined AS
         SELECT l.chrom, l.pos, l.ref, l.alt, l.mane_select, l.canonical, v.cpt_score FROM vsm v
@@ -252,16 +256,20 @@ def family_cpt(cfg: dict, con, names: list[str]) -> None:
 
 # ---------------------------------------------------------------------------------------------- popeve
 
-def family_popeve(cfg: dict, con, names: list[str]) -> None:
+def popeve_rows(cfg: dict) -> str:
+    """import_popeve.py: float columns (missing = ''), aa from `mutant`, NP = file name without '.csv'."""
     folder = stage(cfg, cfg["level2"]["raw"]["popeve"])
-    # import_popeve.py: float columns (missing = ''), aa from `mutant`, NP = file name without '.csv'
-    con.execute(f"""CREATE OR REPLACE TEMP TABLE vsm AS
+    return f"""
         SELECT CAST(substr(mutant, 2, length(mutant) - 2) AS INTEGER) AS aa_pos, substr(mutant, 1, 1) AS aa_ref,
                right(mutant, 1) AS aa_alt, CAST(popEVE AS DOUBLE) AS popEVE, CAST(EVE AS DOUBLE) AS EVE,
                CAST("ESM-1v" AS DOUBLE) AS ESM_1v,
                regexp_extract(filename, '([^/]*)\\.csv$', 1) AS NP
         FROM read_csv({s(str(folder) + '/*.csv')}, delim=',', header=true, quote='', nullstr='', all_varchar=true,
-                      filename=true)""")
+                      filename=true)"""
+
+
+def family_popeve(cfg: dict, con, names: list[str]) -> None:
+    con.execute(f"CREATE OR REPLACE TEMP TABLE vsm AS {popeve_rows(cfg)}")
     # join_popeve.py: RefSeq linker right join on (NP, aa_pos, aa_ref, aa_alt); flags are RefSeq MANE / canonical
     con.execute(f"""CREATE OR REPLACE TEMP TABLE joined AS
         SELECT l.chrom, l.pos, l.ref, l.alt, l.mane_select, l.canonical, v.popEVE, v.EVE, v.ESM_1v FROM vsm v

@@ -3,6 +3,10 @@
 # reaches (section `level2`, built by export_hail.py, level2_linkers.py, level2_scores.py).
 
 level: 1
+# transcript mode (README 'Transcript modes'; assemble.py --transcripts): original = stage-A collapse per variant
+# broadcast to every gene (reproduces Greg's table); mane = (variant, gene) pairs on the gene's MANE Select
+# transcript; all = every (variant, gene), MANE > canonical > other among the gene's own missense transcripts
+transcripts: original
 work_dir: ~/dp                     # local working folder (inputs are staged under work_dir/inputs)
 duckdb:
   memory_limit: 400GB
