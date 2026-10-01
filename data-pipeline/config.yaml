@@ -1,10 +1,14 @@
 # Inputs of the analysis-table rebuild (see README.md for the provenance of each one).
-# `stage_b`: the files Greg's merge_v2 reads; `raw`: the highest inputs reached by the provided code.
+# level 1: the files Greg's merge_v2 reads (stage B); level 2: rebuilt from the highest inputs the provided code
+# reaches (section `level2`, built by export_hail.py, level2_linkers.py, level2_scores.py).
 
+level: 1
 work_dir: ~/dp                     # local working folder (inputs are staged under work_dir/inputs)
 duckdb:
   memory_limit: 400GB
   threads: 96
+hail_threads: 200
+hail_driver_memory: 300g
 
 target: gs://grohlicek/genetics_gym_vsm_all_content/full_analysis_tables/2026_09_11_updated_tables/variant_scores_all_outer_ensg_stats_eval.parquet
 
@@ -54,3 +58,69 @@ counts:
 # Hail tables exported to parquet by steps/export_hail.py
 hail:
   mpc_liftover: gs://grohlicek/genetics_gym_vsm_all_content/from_ruchit/gnomad_v2.1.1_mpc_liftover_GRCh38.ht/gnomad_v2.1.1_mpc_liftover_GRCh38.ht
+
+# Level 2. `hail:X` = parquet exported by export_hail.py (work_dir/inputs/hail/X); `level2:X` = file built by
+# level2_linkers.py / level2_scores.py (work_dir/level2/X). With `level: 2`, `linker`, `scores` and `labels`
+# entries above are replaced by the ones of the same name below; the others stay at level 1.
+level2:
+  everything_raw: gs://missense-scoring/mutation/everything_raw.ht      # -> hail:transcripts
+  context: gs://gcp-public-data--gnomad/resources/context/grch38_context_vep_annotated.v105.ht/   # -> hail:polyphen, hail:context_coding
+  linker_source: context             # linkers from the context HT (step1 rebuilt) or from everything_raw.ht
+  mpc_v4: gs://gcp-public-data--gnomad/papers/2026-rmc/gnomad_v4.1.1_mpc.ht
+  julia:                             # documented inputs (no code produces them)
+    AM:     {ht: gs://genetics-gym-not-public/Julia/combined_vsm/alphamissense_only.ht, fields: [AM_score]}
+    mcap:   {ht: gs://genetics-gym-not-public/Julia/combined_vsm/dbnsfp4_variant_only.ht, fields: [mcap_score]}
+    esm1b:  {ht: gs://genetics-gym-not-public/Julia/combined_vsm/esm1b_only.ht, fields: [esm1b]}
+    gmvp:   {ht: gs://genetics-gym-not-public/Julia/combined_vsm/gmvp_only.ht, fields: [gmvp_score]}
+    phylop: {ht: gs://genetics-gym-not-public/Julia/combined_vsm/phylop_only.ht, fields: [phylop]}
+    sift:   {ht: gs://genetics-gym-not-public/Julia/combined_vsm/sift_only.ht, fields: [sift_score]}
+  raw:
+    cadd:      gs://genetics-gym-not-public/Trisha/whole_genome_SNVs.tsv.gz
+    gpn_msa:   gs://missense-scoring/GPN-MSA/scores.tsv.bgz
+    pai3d:     gs://missense-scoring/primate_ai3d/PrimateAI-3D_scores.csv.bgz
+    misfit:    gs://missense-scoring/misfit_2025/MisFit_V1.5_SNV.txt.gz
+    cpt:       gs://missense-scoring/cpt_all/
+    cpt_entry_to_accession: gs://genetics-gym/linkers/CPT_uniprot_entry_to_accession.tsv
+    popeve:    gs://missense-scoring/popEVE_ukbb_20250312/
+    enst_to_uniprot: gs://genetics-gym/linkers/ensembl_tid_to_uniprot_11_2025/
+  denovo:
+    chain:        gs://hail-common/references/grch37_to_grch38.over.chain.gz
+    dd:           gs://genetics-gym/raw_data/kaplanis_variants_annotated_2024-05-15.txt
+    asd:          gs://genetics-gym/raw_data/Nat_Gen_published_autosomal_and_updated_XY_de_novo_calls_2024-05-13_no_cohort.txt
+    chd_cases:    gs://genetics-gym/temp/NIHMS906719-chd-dnm-cases-processed.csv
+    chd_controls: gs://genetics-gym/raw_data/NIHMS906719-chd-dnm-controls.csv
+
+  # what assemble.py reads at level 2
+  linker: level2:linker_all.parquet
+  scores:
+    AM:       {path: level2:scores/AM.parquet, column: AM_score}
+    popEVE:   {path: level2:scores/popEVE.parquet, column: popEVE}
+    mpc:      {path: level2:scores/mpc.parquet, column: mpc_score}
+    MisFit_S: {path: level2:scores/MisFit_S.parquet, column: MisFit_S_score}
+    MisFit_D: {path: level2:scores/MisFit_D.parquet, column: MisFit_D_score}
+    gmvp:     {path: level2:scores/gmvp.parquet, column: gmvp_score}
+    mcap:     {path: level2:scores/mcap.parquet, column: mcap_score}
+    PAI3D:    {path: level2:scores/PAI3D.parquet, column: score_PAI3D}
+    cpt:      {path: level2:scores/cpt.parquet, column: cpt_score}
+    esm1b:    {path: level2:scores/esm1b.parquet, column: esm1b}
+    ESM_1v:   {path: level2:scores/ESM_1v.parquet, column: ESM_1v}
+    EVE:      {path: level2:scores/EVE.parquet, column: EVE}
+    gpn_msa:  {path: level2:scores/gpn_msa.parquet, column: gpn_msa_score}
+    cadd:     {path: level2:scores/cadd.parquet, column: cadd_score}
+    polyphen: {path: level2:scores/polyphen.parquet, column: polyphen_score}
+    sift:     {path: level2:scores/sift.parquet, column: sift_score}
+    phylop:   {path: level2:scores/phylop.parquet, column: phylop}
+  labels:
+    is_pos_dd:  {path: hail:denovo_dd, column: is_pos}
+    is_pos_asd: {path: hail:denovo_asd, column: is_pos}
+    is_pos_chd: {path: hail:denovo_chd, column: is_pos}
+
+  # stage-A artifacts, used only to validate the level-2 rebuild
+  validation:
+    hail:
+      linker_enst_aa:     gs://genetics-gym/linkers/linker_missense_enst_transcript_aa.ht
+      linker_enst_aa_uniprot: gs://genetics-gym/linkers/linker_missense_enst_transcript_aa_uniprot.ht
+      linker_refseq_aa:   gs://genetics-gym/linkers/linker_missense_refseq_transcript_aa.ht
+      linker_only_snp:    gs://genetics-gym/linkers/linker_missense_only_snp.ht
+      enst_to_uniprot:    gs://genetics-gym/linkers/enst_to_uniprot_mapping.ht
+    linker_slim: gs://genetics-gym/linkers/linker_SNP_ensg_only_parquet/

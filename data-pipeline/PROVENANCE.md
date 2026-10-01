@@ -20,6 +20,7 @@ Verification method: parquet footers (remote, HTTP range) + DuckDB on the local 
 3. **Per-gene means reproduce bit-exactly** as `CAST(avg(score) FILTER (score IS NOT NULL AND NOT isnan(score)) OVER gene AS FLOAT)` (11 scores × 496 chr22 genes, max |diff| = 0).
 4. **Five scores were truncated to 5 significant digits** (mpc, MisFit_D, MisFit_S, PAI3D, polyphen) because they went through Hail `.tsv.bgz` export (`8.8102e-01`). Exact reproduction requires the same rounding.
 5. **Stage-A (Trisha) code is not runnable as committed** (KeyErrors, missing `resources/files.py`, undefined names); the stage-A artifacts on GCS were produced by other (older) versions. The real exact-reproduction starting points are the stage-A coalesced outputs, listed in §3.
+6. **Level 2 (README.md) re-runs the stage-A logic from the highest inputs the code reaches** and reproduces every stage-A artifact exactly: the 17 score tables (DOUBLE or TSV text), the 5 transcript linkers, `linker_all.parquet` and the DD / ASD / CHD label tables. It confirms that `join_cpt.py` was run with the ENST + UniProt linker, that `import_polyphen.py` read the whole context HT (chrY and chrM included), and that the older coalesce that wrote the PAI3D / MisFit / mpc / polyphen TSVs gives the values of the committed `coalesce_VSM`.
 
 ---
 

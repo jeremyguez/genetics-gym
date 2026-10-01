@@ -56,10 +56,13 @@ def count_table(con, cfg: dict, cohort: str, uri: str) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--config")
-    ap.add_argument("--out", help="output parquet (default: work_dir/output/analysis_table.parquet)")
+    ap.add_argument("--level", type=int, choices=[1, 2], help="input level (default: `level` of config.yaml)")
+    ap.add_argument("--out", help="output parquet (default: work_dir/output/analysis_table[_level2].parquet)")
     args = ap.parse_args()
-    cfg = config(args.config)
-    out = args.out or str(cfg["work_dir"] / "output" / "analysis_table.parquet")
+    cfg = config(args.config, level=args.level)
+    suffix = "_level2" if cfg["level"] == 2 else ""
+    out = args.out or str(cfg["work_dir"] / "output" / f"analysis_table{suffix}.parquet")
+    log(f"level {cfg['level']} inputs")
     (cfg["work_dir"] / "output").mkdir(parents=True, exist_ok=True)
     con = connect(cfg)
 

@@ -17,28 +17,63 @@ BOOL_TRUE = ["true", "t", "1", "yes", "y"]
 BOOL_FALSE = ["false", "f", "0", "no", "n"]
 T0 = time.time()
 
+# gnomad_methods 0.8.2 gnomad/utils/vep.py (used by 1_extract_base_from_context.py through process_consequences)
+CSQ_CODING = [
+    "transcript_ablation", "splice_acceptor_variant", "splice_donor_variant", "stop_gained", "frameshift_variant",
+    "stop_lost",
+    "start_lost", "initiator_codon_variant", "transcript_amplification", "inframe_insertion", "inframe_deletion",
+    "missense_variant", "protein_altering_variant",
+    "splice_donor_5th_base_variant", "splice_region_variant", "splice_donor_region_variant",
+    "splice_polypyrimidine_tract_variant", "incomplete_terminal_codon_variant", "start_retained_variant",
+    "stop_retained_variant", "synonymous_variant", "coding_sequence_variant", "coding_transcript_variant",
+]
+CSQ_NON_CODING = [
+    "mature_miRNA_variant", "5_prime_UTR_variant", "3_prime_UTR_variant", "non_coding_transcript_exon_variant",
+    "non_coding_exon_variant", "intron_variant", "NMD_transcript_variant", "non_coding_transcript_variant",
+    "nc_transcript_variant", "upstream_gene_variant", "downstream_gene_variant", "TFBS_ablation",
+    "TFBS_amplification", "TF_binding_site_variant", "regulatory_region_ablation",
+    "regulatory_region_amplification", "feature_elongation", "regulatory_region_variant", "feature_truncation",
+    "intergenic_variant", "sequence_variant",
+]
+CSQ_ORDER = CSQ_CODING + CSQ_NON_CODING
+
 
 def log(msg: str) -> None:
     print(f"[{time.time() - T0:7.1f}s] {msg}", flush=True)
 
 
-def config(path: str | None = None) -> dict:
+def config(path: str | None = None, level: int | None = None) -> dict:
+    """Load config.yaml; at level 2 the `linker`, `scores` and `labels` entries of section `level2` replace the
+    level-1 ones of the same name (the level-1 entries stay available under `level1`)."""
     cfg = yaml.safe_load(Path(path or HERE / "config.yaml").read_text())
     cfg["work_dir"] = Path(os.path.expanduser(cfg["work_dir"]))
+    if level is not None:
+        cfg["level"] = level
+    cfg["level1"] = {k: cfg[k] for k in ("linker", "scores", "labels")}
+    if cfg["level"] == 2:
+        l2 = cfg["level2"]
+        cfg["linker"] = l2["linker"]
+        cfg["scores"] = {k: l2["scores"].get(k, v) for k, v in cfg["scores"].items()}
+        cfg["labels"] = {k: l2["labels"].get(k, v) for k, v in cfg["labels"].items()}
     return cfg
 
 
 def local(cfg: dict, uri: str) -> Path:
-    """Where a gs:// input is staged under work_dir/inputs (same relative layout)."""
+    """Where an input lives: gs:// inputs are staged under work_dir/inputs (same relative layout), `hail:X` are
+    export_hail.py outputs (work_dir/inputs/hail/X), `level2:X` are level-2 builds (work_dir/level2/X)."""
     if uri.startswith("hail:"):
         return cfg["work_dir"] / "inputs" / "hail" / uri[5:]
+    if uri.startswith("level2:"):
+        return cfg["work_dir"] / "level2" / uri[7:]
     return cfg["work_dir"] / "inputs" / uri.removeprefix("gs://").rstrip("/")
 
 
 def stage(cfg: dict, uri: str) -> Path:
     """Copy a gs:// file or folder to work_dir/inputs once (in-region copy, fast on a GCP VM)."""
     dst = local(cfg, uri)
-    if uri.startswith("hail:") or dst.exists():
+    if uri.startswith(("hail:", "level2:")) or dst.exists():
+        if not dst.exists():
+            raise FileNotFoundError(f"{dst} ({uri}) has not been built yet")
         return dst
     plain = dst.with_suffix("") if dst.suffix == ".bgz" else None
     if plain is not None and plain.exists():
