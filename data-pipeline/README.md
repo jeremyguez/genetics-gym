@@ -83,7 +83,7 @@ linkers for that. `level2_diagnostics.py` computes the counts quoted in ISSUES.m
 | is_pos_dd, is_pos_asd, is_pos_chd | raw de novo files (`pull_denovos.py`) | `pull_denovos.py` in Hail (liftover, union, `distinct()`) | identical rows, incl. the arbitrary row `distinct()` keeps |
 | mpc_liftover, the 7 other labels, counts | documented inputs (no code), as in level 1 | as in level 1 | — |
 
-Where the committed stage-A code and the artifacts disagree (ISSUES.md #9), the artifacts are matched: CPT is
+Where the committed stage-A code and the artifacts disagree (ISSUES.md #10), the artifacts are matched: CPT is
 joined with the ENST + UniProt linker, and the TSV text is Java `String.format("%.4e")` (half-up on the shortest
 decimal form). The per-gene means, the labels and the counts are computed by `assemble.py` as in level 1.
 
