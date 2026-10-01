@@ -10,7 +10,7 @@ tests on a synthetic bundle.
 
 **Not implemented yet:** `multiverse`, the R figure backend and `figures render`, `--config` specs and `rerun`,
 sidecar YAML metadata for methods and benchmarks, `methods info`, `datasets add`, `--stat-needs-cutoffs`, Docker
-image, published bundles (Zenodo / bucket). Differences with this document: the benchmark and cutoff files of the
+image, public release of the Zenodo record (deposited as an embargoed draft). Differences with this document: the benchmark and cutoff files of the
 bundles are `core/benchmarks.parquet` and `core/cutoffs.tsv`; run folders hold the tables at the top level with a
 `run.json`.
 
@@ -136,8 +136,9 @@ Documented in the manual; used less often.
 ```bash
 pip install ggym                    # quick tier on core data
 pip install "ggym[all]"             # + CHIVES, Shapley, HTML report, numba
-ggym data download                  # core bundle, ~0.5 GB
-ggym data download --bundle full    # ~15 GB: gnomAD benchmark, features, CHIVES
+ggym data download                  # core bundle, 0.6 GB (open part)
+ggym data download --bundle full    # 3.6 GB: gnomAD benchmark, features, CHIVES
+ggym data download --internal       # + CADD, M-CAP, PrimateAI-3D, FoldX (Broad accounts)
 ```
 
 - Pure Python, `requires-python >= 3.10`; no R, Hail or Spark required.
@@ -156,7 +157,12 @@ Hardware:
 
 ### 5.2 Data bundles
 
-Versioned independently of the code, published on Zenodo (one DOI per data version) and mirrored on a public bucket. Each bundle has a `manifest.json` with SHA-256 checksums and compatible code versions.
+Versioned independently of the code. Each bundle has an open part, published on Zenodo (one DOI per data version,
+CC BY 4.0), and an internal part holding the sources whose licenses forbid open redistribution (CADD, M-CAP,
+PrimateAI-3D, FoldX), in a bucket readable by Broad Institute accounts; `--internal` merges it into the installed
+bundle (`data/split.py`). The complete archives and the source tables of each version are kept in a private
+reference bucket. Each bundle has a `manifest.json` with checksums, its part (`open`, `partial`, `complete`) and
+what it lacks.
 
 **`core`** — the established benchmarks:
 
