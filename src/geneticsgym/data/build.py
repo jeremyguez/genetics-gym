@@ -446,8 +446,9 @@ def downsampled_clinvar_keys(scores: Path, seed: int = 0, min_cases: int = 1, mi
     """Rows kept in balanced ClinVar: per gene, the majority class is randomly reduced to the minority size.
 
     Genes need at least ``min_cases`` P/LP and ``min_controls`` B/LB rows. Within each (gene, label)
-    group rows are ordered by a seeded hash of (chrom, pos, ref, alt, ensg) computed on the source
-    table's own dtypes, so the selection matches the manuscript's (polars 1.40, seed 0).
+    group rows are ordered by a seeded hash of (chrom, pos, ref, alt, ensg) cast to the manuscript
+    source table's dtypes (String, Int64), so the selection matches the manuscript's (polars 1.40,
+    seed 0) whatever dtypes the given table stores.
     ``labels`` (normalised keys + ``CLINVAR_NEW``) replaces the table's own ``label`` column, as the
     manuscript did for a new ClinVar release.
     Returns the kept row keys (normalised chrom, Int32 pos) with ``_keep = True``.
@@ -465,7 +466,8 @@ def downsampled_clinvar_keys(scores: Path, seed: int = 0, min_cases: int = 1, mi
     allowed = (lab.group_by(g).agg(cases=pl.col(label).cast(pl.Int64).sum(), n=pl.col(label).count())
                .filter((pl.col("cases") >= min_cases) & (pl.col("n") - pl.col("cases") >= min_controls))[g])
     keep = (lab.filter(pl.col(g).is_in(allowed.implode()))
-            .with_columns(_rand=pl.struct([*KEYS, g]).hash(seed=seed + 1))
+            .with_columns(_rand=pl.struct([pl.col(c).cast(pl.Int64 if c == "pos" else pl.String)
+                                           for c in [*KEYS, g]]).hash(seed=seed + 1))
             .with_columns(_rank=pl.col("_rand").rank("ordinal").over(g, label),
                           _n_min=pl.min_horizontal(pl.col(label).cast(pl.Int64).sum().over(g),
                                                    (~pl.col(label)).cast(pl.Int64).sum().over(g)))

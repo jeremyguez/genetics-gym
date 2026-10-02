@@ -127,7 +127,8 @@ def main() -> None:
     labels = list(cfg["labels"])
     counts = [c for cohort in cfg["counts"] for c in (f"observed_{cohort}", f"expected_{cohort}")]
     order = ["chrom", "pos", "ref", "alt", "ensg", *scores, *[c + "_mean" for c in scores], *labels, *counts, *tiers]
-    select = ", ".join(f"g.{q(c)}" if c.endswith("_mean") else f"w.{q(c)}" for c in order)
+    select = ", ".join("CAST(w.pos AS BIGINT) AS pos" if c == "pos"
+                       else f"g.{q(c)}" if c.endswith("_mean") else f"w.{q(c)}" for c in order)
     con.execute(f"""COPY (SELECT {select} FROM wide w LEFT JOIN gene_means g USING (ensg)
                           ORDER BY w.chrom, w.pos, w.ref, w.alt, w.ensg)
                     TO {s(out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 512000)""")

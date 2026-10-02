@@ -66,6 +66,16 @@ def test_bundle_keeps_both_data_versions(bundle_root, sources):
     assert {"clinvar", "clinvar_2024", "clinvar_2024_balanced", "gnomad", "gnomad_v1", "gnomad_chr20"} <= ds
 
 
+def test_balanced_clinvar_ignores_pos_dtype(sources, tmp_path):
+    from geneticsgym.data.build import downsampled_clinvar_keys
+
+    narrow = tmp_path / "scores_int32.parquet"
+    pl.read_parquet(sources["scores"]).with_columns(pl.col("pos").cast(pl.Int32)).write_parquet(narrow)
+    wide = downsampled_clinvar_keys(sources["scores"]).sort("chrom", "pos", "ref", "alt", "ensg")
+    assert wide.height > 0
+    assert downsampled_clinvar_keys(narrow).sort("chrom", "pos", "ref", "alt", "ensg").equals(wide)
+
+
 def test_proteingym_mean_spearman_per_assay(bundle_root, sources, outdir):
     from scipy.stats import spearmanr
 
