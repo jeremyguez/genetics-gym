@@ -147,6 +147,11 @@ Transformations:
 
 Facts: raw `observed` is **1 or NULL (never 0)** — confirmed in raw part and target (`min = max = 1`). `expected` is variant-level (same on every transcript row). In the target, `observed` is never non-NULL where `expected` is NULL. `expected_gnomad_new` NULL in 22.1 % of rows (no canonical+MANE Ensembl missense annotation for that variant, or variant absent).
 
+These four columns are the site-level (v1) counts of Greg's table. The manuscript's depletion benchmark and the
+CHIVES training target use the sample-level cohorts instead (`observed_` / `expected_` `gnomad_new_v2` and
+`gnomad_old_v2`, read by `ggym data build --gnomad-v2`): they are not in Greg's table and are built from the gnomAD
+release by [`gnomad_oe/`](gnomad_oe/README.md).
+
 ---
 
 ## 6. Documented inputs (not produced by the provided code)

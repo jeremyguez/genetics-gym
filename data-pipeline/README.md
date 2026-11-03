@@ -46,6 +46,9 @@ python compare.py ~/dp/output/analysis_table.parquet <target.parquet> --report c
 The provenance of every column (inputs, transformations, file:line references to the original code) is in
 [PROVENANCE.md](PROVENANCE.md).
 
+The sample-level gnomAD counts of the manuscript's depletion benchmark (`gnomad_new_v2`, `gnomad_old_v2`) are not
+in this table: [`gnomad_oe/`](gnomad_oe/README.md) builds them from the gnomAD release.
+
 ## Level 2
 
 Goes back as far as the provided code goes, and no further, then rebuilds every stage-A table from there. Hail is

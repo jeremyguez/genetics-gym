@@ -1,0 +1,22 @@
+{
+  "source": "globals of gs://gcp-public-data--gnomad/release/4.1.1/constraint/gnomad.v4.1.1.constraint_metrics.ht (apply_models_params, first entry of each plateau model = full dataset)",
+  "max_af": 0.001,
+  "low_cov_cutoff": 19,
+  "high_cov_cutoff": 90,
+  "an_sample_counts": {"total": 730947, "XX": 367323, "XY": 363624},
+  "cov_model": [-0.14479061495071816, 0.014710539963350573],
+  "plateau": {
+    "autosome_or_par": {
+      "non_cpg": [0.03361872248072675, 43411368.188159175],
+      "cpg": [0.5968003930051815, 3280145.5444374406]
+    },
+    "chrx_nonpar": {
+      "non_cpg": [0.008065067457753513, 30056135.450917702],
+      "cpg": [0.4368352760015369, 4264961.775340429]
+    },
+    "chry_nonpar": {
+      "non_cpg": [0.00822008707329999, 6762673.399296504],
+      "cpg": [0.030263006919120566, 1870961.1833332817]
+    }
+  }
+}
