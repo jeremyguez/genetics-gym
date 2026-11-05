@@ -34,18 +34,39 @@ from geneticsgym.datasets.registry import Dataset
 from geneticsgym.engine import pervariant
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
-from geneticsgym.metrics.spec import Metric
+from geneticsgym.metrics.spec import Metric, parse_metrics
 
 DEFAULT_METRICS = ["enrichment@0.9", "enrichment@0.95", "enrichment@0.99", "auroc", "auprc", "pauc@0.05"]
+COUNT_QUANTILES = (0.9, 0.95, 0.99)
 MERGES = ("h2h", "outer", "inner")
 AXES = {"dataset": "Dataset", "metric": "Metric", "merge": "Merging scheme"}
 MIN_COMMON = 4
 MIN_VECTOR_COMBOS = 10
 
 
-def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric], bundle: Bundle,
+def default_metrics(ds: Dataset) -> list[str]:
+    """``DEFAULT_METRICS``, or for a count benchmark its own genome-wide metric (depletion for gnomAD,
+    observed / expected for the de novo cohorts) at each of ``COUNT_QUANTILES``."""
+    if ds.kind != "counts":
+        return DEFAULT_METRICS
+    names = dict.fromkeys(m.name for m in parse_metrics(B.default_metrics(ds)) if not m.name.endswith("_wg"))
+    return [f"{n}@{q}" for n in names for q in COUNT_QUANTILES]
+
+
+def _plan(datasets: list[Dataset], metrics: list[Metric] | None) -> list[tuple[list[Dataset], list[Metric]]]:
+    if metrics is not None:
+        return [(datasets, metrics)]
+    groups: dict[tuple[str, ...], list[Dataset]] = {}
+    for d in datasets:
+        groups.setdefault(tuple(default_metrics(d)), []).append(d)
+    return [(dss, parse_metrics(list(keys))) for keys, dss in groups.items()]
+
+
+def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
         merges: list[str] | None = None, alpha: float = 0.05, n_boot: int = 200, require_sig: bool = True,
-        n_axes: int = 6, analytic: bool = True, per_variant: str = "none") -> Result:
+        n_axes: int = 6, analytic: bool = True, per_variant: str = "none",
+        cutoff_scope: str | None = None) -> Result:
+    """``metrics=None``: each dataset's ``default_metrics``."""
     pv = pervariant.check(per_variant)
     merges = list(merges or MERGES)
     bad = [m for m in merges if m not in MERGES]
@@ -53,25 +74,29 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
         raise ValueError(f"unknown merge(s) {bad}; choose among {', '.join(MERGES)}")
     if len(mdatas) < MIN_COMMON:
         raise ValueError(f"multiverse needs at least {MIN_COMMON} methods.")
+    plan = _plan(datasets, metrics)
+    all_metrics = list({m.key: m for _, ms in plan for m in ms}.values())
     res = Result(kind="multiverse", params={"methods": [m.name for m in mdatas],
                                             "datasets": [d.name for d in datasets],
-                                            "metrics": [m.key for m in metrics], "merges": merges, "alpha": alpha,
-                                            "n_boot": n_boot, "require_sig": require_sig,
-                                            "analytic": analytic, "per_variant": pv})
-    lower = {m.key: m.lower_is_better for m in metrics}
+                                            "metrics": [m.key for m in all_metrics], "merges": merges,
+                                            "alpha": alpha, "n_boot": n_boot, "require_sig": require_sig,
+                                            "analytic": analytic, "per_variant": pv,
+                                            "cutoff_scope": cutoff_scope or "per dataset"})
+    lower = {m.key: m.lower_is_better for m in all_metrics}
     labels = {d.name: d.label for d in datasets}
     parts = []
     for merge in merges:
         info(f"multiverse: merge {merge}")
-        if merge == "h2h":
-            r = C.run(mdatas, datasets, metrics, bundle, merge="h2h", alpha=alpha, n_boot=n_boot, analytic=analytic,
-                      per_variant=pv)
-            parts.append(_h2h_ranks(r.tables["pairs"], r.tables["ranking"]))
-        else:
-            r = B.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic,
-                      per_variant=pv)
-            parts.append(_value_ranks(r.tables["results"], merge, lower))
-        res.notes += [n for n in r.notes if n != pervariant.NOTE]
+        for dss, mets in plan:
+            if merge == "h2h":
+                r = C.run(mdatas, dss, mets, bundle, merge="h2h", alpha=alpha, n_boot=n_boot, analytic=analytic,
+                          per_variant=pv, cutoff_scope=cutoff_scope)
+                parts.append(_h2h_ranks(r.tables["pairs"], r.tables["ranking"]))
+            else:
+                r = B.run(mdatas, dss, mets, bundle, merge=merge, n_boot=n_boot, analytic=analytic,
+                          per_variant=pv, cutoff_scope=cutoff_scope)
+                parts.append(_value_ranks(r.tables["results"], merge, lower))
+            res.notes += [n for n in r.notes if n != pervariant.NOTE]
     ranks = pl.concat([p for p in parts if p.height], how="diagonal_relaxed")
     res = _summarise_ranks(res, ranks, labels, require_sig, n_axes)
     if pv == "max":

@@ -1,6 +1,8 @@
 # Benchmark datasets shipped in the data bundles.
 #   kind: binary (is_pos) | continuous (value) | counts (observed / expected)
 #   bundle: core (labelled variants) | full (whole missense universe)
+#   cutoff_scope: genome (default; top-q cutoffs over every variant the method scores) | dataset (over the
+#     benchmark's own variants, for benchmarks whose variants are far more common than the missense background)
 datasets:
   dd:
     label: DDD
@@ -90,6 +92,7 @@ datasets:
     type: association
     description: Missense variants associated with UK Biobank phenotypes (Genebass) vs tested non-associated variants
     citation: See the GeneticsGym manuscript (Methods)
+    cutoff_scope: dataset
   fine_mapped:
     label: Fine-mapped GWAS
     kind: binary
@@ -97,6 +100,7 @@ datasets:
     type: association
     description: Fine-mapped causal missense variants from GWAS vs non-causal
     citation: See the GeneticsGym manuscript (Methods)
+    cutoff_scope: dataset
   gnomad_chr20:
     label: gnomAD (chr20)
     kind: binary
@@ -140,4 +144,32 @@ datasets:
     type: population
     description: Rare missense variants newly observed in gnomAD v4 (absent from gnomAD v2 and UK Biobank), observed
       vs expected (the v1 site-level definition of manuscript v2.2)
+    citation: See the GeneticsGym manuscript (Methods)
+  dd_oe:
+    label: DDD O/E
+    kind: counts
+    bundle: full
+    type: de novo
+    metrics: [oe@0.95, oe_wg@0.95]
+    description: De novo missense variants in the DDD cases, observed vs expected from the gnomAD mutation-rate
+      model (per-variant constraint table of the cohort); no control needed
+    citation: See the GeneticsGym manuscript (Methods)
+  asd_oe:
+    label: ASD O/E
+    kind: counts
+    bundle: full
+    type: de novo
+    metrics: [oe@0.95, oe_wg@0.95]
+    description: De novo missense variants in the autism cases, observed vs expected from the gnomAD mutation-rate
+      model (per-variant constraint table of the cohort); no control needed
+    citation: See the GeneticsGym manuscript (Methods)
+  chd_oe:
+    label: CHD O/E
+    kind: counts
+    bundle: full
+    type: de novo
+    metrics: [oe@0.95, oe_wg@0.95]
+    description: De novo missense variants in the congenital heart disease cases, observed vs expected from the
+      gnomAD mutation-rate model (per-variant constraint table of the cohort); the expected counts cover about
+      4,300 genes only
     citation: See the GeneticsGym manuscript (Methods)

@@ -74,11 +74,19 @@ def _fig1(v):
                                                                    out=out, **kw)}
 
 
+OLD_STYLE_METHODS = ["popEVE", "MisFit_S", "mpc", "AM", "ESM_1v", "PAI3D"]
+
+
 def _fig2(v):
     import geneticsgym as gg
 
     ds = _core9(v, "clinvar") + f",{v['clinvar_bal']},{v['chr20']}"
-    return {"enrichment": lambda out, **kw: gg.bench("all", datasets=ds, metrics="enrichment@0.95", vs="none",
+    old_style = {f"benchmarks_{merge}": partial(gg.bench, OLD_STYLE_METHODS, datasets=ds + ",dd_oe,asd_oe,chd_oe",
+                                                metrics="enrichment@0.95,rate_ratio@0.95,oe@0.95", vs="none",
+                                                merge=merge)
+                 for merge in ("outer", "inner")}
+    return {**old_style,
+            "enrichment": lambda out, **kw: gg.bench("all", datasets=ds, metrics="enrichment@0.95", vs="none",
                                                      out=out, **kw),
             "h2h": lambda out, **kw: gg.compare("all", datasets=ds, metrics="enrichment@0.95", out=out, **kw),
             "rank_outer": lambda out, **kw: gg.compare("all", datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
@@ -183,7 +191,7 @@ PANELS = [
     Panel("fig1", "Fig. 1, ED1: multiverse ranking (full and balanced ClinVar)", False, _fig1,
           per_variant=("multiverse", "multiverse_balanced")),
     Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2,
-          per_variant=("enrichment", "h2h", "rank_outer", "rank_inner")),
+          per_variant=("enrichment", "h2h", "rank_outer", "rank_inner", "benchmarks_outer", "benchmarks_inner")),
     Panel("fig3", "Fig. 3, ED8: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
     Panel("ed3", "ED3: gene-level ascertainment of ClinVar (publications, LOEUF; full bundle)", True, _ed3),
     Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4,

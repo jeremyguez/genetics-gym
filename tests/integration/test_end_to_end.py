@@ -64,6 +64,36 @@ def test_bundle_keeps_both_data_versions(bundle_root, sources):
     assert bench.filter(pl.col("chrom") != "chr20")["y__gnomad_chr20"].drop_nulls().len() == 0
     ds = {d.name for d in gg.datasets.registry.builtin_datasets(b).values()}
     assert {"clinvar", "clinvar_2024", "clinvar_2024_balanced", "gnomad", "gnomad_v1", "gnomad_chr20"} <= ds
+    assert {"dd_oe", "asd_oe", "chd_oe"} <= ds
+    assert {"dd_oe_obs", "dd_oe_exp", "chd_oe_exp"} <= set(full["counts"])
+
+
+def test_add_counts_matches_a_full_build(bundle_root, sources, tmp_path):
+    import shutil
+
+    import yaml
+
+    from geneticsgym.data.build import DENOVO_OE, add_counts
+
+    other = tmp_path / bundle_root.name
+    shutil.copytree(bundle_root, other)
+    for f in sorted((other / "full" / "universe").glob("*.parquet")):
+        pl.read_parquet(f).drop(list(DENOVO_OE)).write_parquet(f)
+    man_path = other / "full" / "manifest.json"
+    man = json.loads(man_path.read_text())
+    man["counts"] = [c for c in man["counts"] if c not in DENOVO_OE]
+    man_path.write_text(json.dumps(man))
+    ds_path = other / "core" / "datasets.yaml"
+    ds = yaml.safe_load(ds_path.read_text())["datasets"]
+    ds_path.write_text(yaml.safe_dump({"datasets": {k: v for k, v in ds.items() if not k.endswith("_oe")}}))
+
+    add_counts(other, sources["scores"])
+    cols = ["chrom", "pos", "ref", "alt", "gene", *DENOVO_OE]
+    a = gg.data.bundle.Bundle(bundle_root).scan_universe().select(cols).collect()
+    b = gg.data.bundle.Bundle(other).scan_universe().select(cols).collect()
+    assert a.equals(b)
+    assert set(DENOVO_OE) <= set(json.loads(man_path.read_text())["counts"])
+    assert {"dd_oe", "asd_oe", "chd_oe"} <= set(yaml.safe_load(ds_path.read_text())["datasets"])
 
 
 def test_balanced_clinvar_ignores_pos_dtype(sources, tmp_path):
@@ -157,6 +187,88 @@ def test_bench_builtin_all_kinds(bundle_root, outdir):
     assert _value(res, "gnomad", "AM", "depletion@0.95") > _value(res, "gnomad", "sift", "depletion@0.95")
     assert (outdir / "results.tsv").exists() and (outdir / "run.json").exists()
     assert list((outdir / "figures").glob("*.png"))
+
+
+@pytest.mark.parametrize("merge", ["outer", "inner"])
+def test_bench_de_novo_oe_is_one_minus_depletion(bundle_root, merge, tmp_path):
+    res = gg.bench(["AM", "sift"], datasets=["dd_oe"], vs="none", merge=merge, out=tmp_path / "default",
+                   figures=False)
+    assert set(res["results"]["metric"]) == {"oe@0.95", "oe_wg@0.95"}
+    res = gg.bench(["AM", "sift"], datasets=["dd_oe"], metrics=["oe@0.95", "depletion@0.95"], vs="none",
+                   merge=merge, out=tmp_path / "both", figures=False)
+    t = res["results"]
+    for m in ("AM", "sift"):
+        oe = t.filter((pl.col("method") == m) & (pl.col("metric") == "oe@0.95")).row(0, named=True)
+        dep = t.filter((pl.col("method") == m) & (pl.col("metric") == "depletion@0.95")).row(0, named=True)
+        assert oe["value"] == pytest.approx(1 - dep["value"])
+        assert (oe["ci_low"], oe["ci_high"]) == pytest.approx((1 - dep["ci_high"], 1 - dep["ci_low"]))
+    # the synthetic cases are in excess where the latent effect is high, and the less noisy method finds more
+    assert _value(res, "dd_oe", "AM", "oe@0.95") > 1.2
+    assert _value(res, "dd_oe", "AM", "oe@0.95") > _value(res, "dd_oe", "sift", "oe@0.95")
+
+
+def test_compare_de_novo_oe_winner_has_the_higher_oe(bundle_root, tmp_path):
+    res = gg.compare(["AM", "popEVE", "sift"], datasets=["dd_oe"], metrics=["oe@0.95"], out=tmp_path,
+                     figures=False)
+    pairs = res["pairs"]
+    assert pairs.height == 3
+    for r in pairs.iter_rows(named=True):
+        if r["winner"] in ("a", "b"):
+            assert (r["value_a"] > r["value_b"]) == (r["winner"] == "a")
+    am_sift = pairs.filter(pl.col("method_a").is_in(["AM", "sift"]) & pl.col("method_b").is_in(["AM", "sift"]))
+    assert am_sift.row(0, named=True)["significant"]
+
+
+@pytest.mark.parametrize("merge", ["outer", "inner"])
+def test_bench_cutoff_scope_dataset_selects_the_top_of_the_benchmark(bundle_root, merge, tmp_path):
+    kw = dict(datasets=["genebass", "dd"], metrics=["enrichment@0.95"], vs="none", merge=merge, figures=False)
+    res = gg.bench(["AM", "sift"], out=tmp_path / "default", **kw)
+    t = res["results"]
+    assert dict(zip(t["dataset"], t["cutoff_scope"])) == {"genebass": "dataset", "dd": "genome"}
+    for r in t.filter(pl.col("dataset") == "genebass").iter_rows(named=True):
+        n = r["n_pos"] + r["n_neg"]
+        assert np.ceil(0.05 * n) <= r["tp"] + r["fp"] <= np.ceil(0.05 * n) + 5  # ties at the cutoff
+    genome = gg.bench(["AM", "sift"], out=tmp_path / "genome", cutoff_scope="genome", **kw)["results"]
+    assert set(genome["cutoff_scope"]) == {"genome"}
+    assert genome.filter(pl.col("dataset") == "dd")["cutoff"].to_list() == \
+        t.filter(pl.col("dataset") == "dd")["cutoff"].to_list()
+    assert genome.filter(pl.col("dataset") == "genebass")["cutoff"].to_list() != \
+        t.filter(pl.col("dataset") == "genebass")["cutoff"].to_list()
+    within = gg.bench(["AM", "sift"], out=tmp_path / "dataset", cutoff_scope="dataset", **kw)["results"]
+    assert set(within["cutoff_scope"]) == {"dataset"}
+
+
+def test_compare_h2h_cutoff_scope_dataset_on_the_pair_intersection(bundle_root, tmp_path):
+    kw = dict(datasets=["genebass"], metrics=["enrichment@0.95"], figures=False)
+    within = gg.compare(["AM", "popEVE", "sift"], out=tmp_path / "default", **kw)
+    genome = gg.compare(["AM", "popEVE", "sift"], out=tmp_path / "genome", cutoff_scope="genome", **kw)
+    assert within["pairs"].height == genome["pairs"].height == 3
+    assert within["pairs"]["value_a"].to_list() != genome["pairs"]["value_a"].to_list()
+    assert within.params["cutoff_scope"] == {"genebass": "dataset"}
+    assert genome.params["cutoff_scope"] == {"genebass": "genome"}
+
+
+@pytest.mark.parametrize("scope", ["dataset", "genome"])
+def test_rank_bootstrap_ranks_by_the_cutoffs_of_the_scope(bundle_root, scope, tmp_path):
+    res = gg.bench(["AM", "popEVE", "sift", "cadd"], datasets=["genebass"], metrics=["enrichment@0.95"],
+                   vs="none", rank_boot=20, cutoff_scope=scope, out=tmp_path, figures=False)
+    value = dict(zip(res["results"]["method"], res["results"]["value"]))
+    rb = res["rank_bootstrap"].filter(pl.col("dataset") == "median")
+    rank = dict(zip(rb["method"], rb["rank"]))
+    for a in value:
+        for b in value:
+            if value[a] > value[b]:
+                assert rank[a] < rank[b]
+
+
+def test_multiverse_default_metrics_follow_the_dataset_kind(bundle_root, tmp_path):
+    res = gg.multiverse("all", datasets=["dd", "gnomad", "dd_oe"], merges=["outer"], out=tmp_path,
+                        figures=False, require_sig=False)
+    combos = res["combos"]
+    by_ds = {d: set(combos.filter(pl.col("dataset") == d)["metric"]) for d in ("dd", "gnomad", "dd_oe")}
+    assert by_ds["dd_oe"] == {"oe@0.9", "oe@0.95", "oe@0.99"}
+    assert by_ds["gnomad"] == {"depletion@0.9", "depletion@0.95", "depletion@0.99"}
+    assert "enrichment@0.95" in by_ds["dd"] and "auroc" in by_ds["dd"]
 
 
 def test_bench_user_file_matches_itself_across_formats(bundle_root, user_file, tmp_path):

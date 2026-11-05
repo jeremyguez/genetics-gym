@@ -5,8 +5,10 @@ Maintainer tool (``ggym data build``); users download the bundles instead.
 Sources:
   --scores     VSM2 outer table: chrom, pos, ref, alt, ensg, the 17 scores, their per-gene
                ``{score}_mean`` columns, the ``is_pos_*`` labels and, when present, the gnomAD v1
-               observed_/expected_ counts. Columns ``mpc_liftover*`` (MPC v2) are read as ``mpc*``
-               and the table's ``mpc*`` (MPC v4) as ``mpc_v4*``; ``mpc_v4`` is kept for validation.
+               observed_/expected_ counts, and the de novo observed_/expected_ {dd,asd,chd} counts
+               (the ``dd_oe`` / ``asd_oe`` / ``chd_oe`` benchmarks). Columns ``mpc_liftover*`` (MPC v2) are
+               read as ``mpc*`` and the table's ``mpc*`` (MPC v4) as ``mpc_v4*``; ``mpc_v4`` is kept for
+               validation.
   --oe         separate table with the v1 counts (optional; default: read from --scores).
   --gnomad-v2  sample-level gnomAD cohorts: observed_/expected_ gnomad_new_v2 (the depletion
                benchmark) and gnomad_old_v2 (the CHIVES training target). The v1 counts stay
@@ -20,6 +22,8 @@ Sources:
 
 Each source is first split by chromosome in one streaming pass (bounded memory),
 then each chromosome is joined and written as one universe partition.
+
+``add_counts`` adds count columns (by default the de novo ones) to an already built bundle.
 """
 
 from __future__ import annotations
@@ -58,6 +62,9 @@ OE_V2 = {"gnomad_obs": "observed_gnomad_new_v2", "gnomad_exp": "expected_gnomad_
          "train_obs": "observed_gnomad_old_v2", "train_exp": "expected_gnomad_old_v2"}
 V1_NAMES = {"gnomad_obs": "gnomad_v1_obs", "gnomad_exp": "gnomad_v1_exp",
             "train_obs": "train_v1_obs", "train_exp": "train_v1_exp"}
+# de novo variants in the cases of each cohort vs their mutation-rate expectation (count benchmark ``{cohort}_oe``)
+DENOVO_OE = {f"{c}_oe_{k}": f"{v}_{c}" for c in ("dd", "asd", "chd") for k, v in (("obs", "observed"),
+                                                                                   ("exp", "expected"))}
 LEGACY_SCORES = ["mpc_v4"]
 
 
@@ -180,6 +187,86 @@ def _file_md5(path: Path) -> str:
     return h.hexdigest()
 
 
+def _write_checksums(d: Path) -> None:
+    man_path = d / "manifest.json"
+    man = json.loads(man_path.read_text())
+    man["files"] = {str(f.relative_to(d)): {"bytes": f.stat().st_size, "md5": _file_md5(f)}
+                    for f in sorted(d.rglob("*")) if f.is_file() and f.name != "manifest.json"}
+    man_path.write_text(json.dumps(man, indent=2))
+
+
+def add_counts(data: Path, scores: Path, counts: dict[str, str] | None = None, workdir: Path | None = None) -> Path:
+    """Add count columns (bundle column -> source column; default the de novo counts) to a built bundle.
+
+    ``scores`` is a table over the bundle's universe rows (e.g. the ``--scores`` table it was built from), matched
+    on (chrom, pos, ref, alt, ensg). Universe partitions are rewritten in place in the same row order; the count
+    benchmarks whose columns are now present are added to the core ``datasets.yaml``, and the manifests list the
+    new counts and checksums. ``built_at`` is kept, so the caches derived from the bundle stay valid.
+    """
+    counts = dict(counts or DENOVO_OE)
+    root = Path(data)
+    if not (root / "full").exists() and (root / config.DATA_VERSION).exists():
+        root = root / config.DATA_VERSION
+    core_dir, full_dir = root / "core", root / "full"
+    if not (full_dir / "manifest.json").exists():
+        raise FileNotFoundError(f"No full bundle under {root}")
+    missing = [s for s in counts.values() if s not in pq.read_schema(scores).names]
+    if missing:
+        raise ValueError(f"{scores} has no column {', '.join(missing)}")
+    work = Path(workdir) if workdir else root / "_add_counts"
+    t0 = time.time()
+    info(f"Splitting {Path(scores).name} by chromosome")
+    split_by_chrom(Path(scores), ROWKEY + list(counts.values()), work / "src")
+    genes = pl.read_parquet(core_dir / "genes.parquet", columns=["ensg", "gene"])
+    full_man = json.loads((full_dir / "manifest.json").read_text())
+    key = KEYS + ["gene"]
+    totals = dict.fromkeys(counts, 0.0)
+    for p in full_man["partitions"]:
+        path = full_dir / p["file"]
+        tbl = pq.read_table(path)
+        tbl = tbl.drop_columns([c for c in counts if c in tbl.column_names])
+        uni = pl.from_arrow(tbl.select(key))
+        src = work / "src" / f"{p['chrom']}.parquet"
+        if src.exists():
+            s = (pl.read_parquet(src).with_columns(pl.col("pos").cast(pl.Int32))
+                 .join(genes, on="ensg", how="left").drop("ensg")
+                 .unique(subset=key, keep="first")
+                 .select(key + [pl.col(v).cast(pl.Float32).alias(k) for k, v in counts.items()]))
+            new = uni.join(s, on=key, how="left", nulls_equal=True, maintain_order="left").drop(key)
+        else:
+            new = pl.DataFrame({k: pl.Series(k, [None] * uni.height, dtype=pl.Float32) for k in counts})
+        if new.height != tbl.num_rows:
+            raise RuntimeError(f"{p['file']}: {new.height:,} matched rows for {tbl.num_rows:,} universe rows")
+        for k in counts:
+            tbl = tbl.append_column(k, new[k].to_arrow())
+            totals[k] += float(new[k].sum() or 0)
+        tmp = path.with_name(path.name + ".tmp")
+        pq.write_table(tbl, tmp, compression="zstd", row_group_size=500_000)
+        tmp.replace(path)
+        info(f"  {p['chrom']}: {tbl.num_rows:,} rows ({time.time() - t0:.0f}s)")
+        del tbl, uni, new
+        gc.collect()
+    info("Column sums: " + ", ".join(f"{k} {v:,.1f}" for k, v in totals.items()))
+
+    full_man["counts"] = list(dict.fromkeys(full_man.get("counts", []) + list(counts)))
+    full_man.setdefault("sources", {})["added_counts"] = str(scores)
+    full_man["counts_added_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    (full_dir / "manifest.json").write_text(json.dumps(full_man, indent=2))
+    pkg = Path(__file__).resolve().parent.parent
+    builtin = yaml.safe_load((pkg / "datasets" / "builtin.yaml").read_text())["datasets"]
+    ds_path = core_dir / "datasets.yaml"
+    present = yaml.safe_load(ds_path.read_text())["datasets"]
+    for k, v in builtin.items():
+        if v["kind"] == "counts" and f"{k}_obs" in full_man["counts"]:
+            present[k] = v
+    ds_path.write_text(yaml.safe_dump({"datasets": present}, sort_keys=False, allow_unicode=True))
+    for d in (core_dir, full_dir):
+        _write_checksums(d)
+    shutil.rmtree(work, ignore_errors=True)
+    info(f"Counts {', '.join(counts)} added to {root} in {time.time() - t0:.0f}s")
+    return root
+
+
 def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path | None = None,
           genes: Path | None = None, workdir: Path | None = None, keep_workdir: bool = False,
           gnomad_v2: Path | None = None, clinvar: Path | None = None, proteingym: Path | None = None) -> Path:
@@ -195,7 +282,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     if rename:
         info("MPC: reading mpc_liftover* as mpc (MPC v2), mpc* as mpc_v4 (validation only)")
     score_cols = (ROWKEY + BUILTIN + LEGACY_SCORES + [f"{m}_mean" for m in BUILTIN] + list(LABELS.values())
-                  + ([] if oe else list(OE.values())))
+                  + ([] if oe else list(OE.values())) + list(DENOVO_OE.values()))
     info("Splitting the score table by chromosome")
     chroms = _chrom_order(split_by_chrom(Path(scores), score_cols, work / "scores", rename=rename))
     if oe:
@@ -204,7 +291,8 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     if gnomad_v2:
         info("Splitting the gnomAD v2 cohort table by chromosome")
         split_by_chrom(Path(gnomad_v2), ROWKEY + list(OE_V2.values()), work / "v2")
-    count_map = ({**OE_V2, **{V1_NAMES[k]: v for k, v in OE.items()}} if gnomad_v2 else dict(OE))
+    count_map = ({**OE_V2, **{V1_NAMES[k]: v for k, v in OE.items()}} if gnomad_v2 else dict(OE)) | DENOVO_OE
+    written_counts: set[str] = set()
     clin = None
     if clinvar:
         clin = (pl.read_parquet(clinvar, columns=ROWKEY + ["y_new"])
@@ -275,6 +363,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
             + [pl.col(m).cast(pl.Float32) for m in BUILTIN + LEGACY_SCORES if m in df.columns]
             + [pl.col(src).cast(pl.Float32).alias(dst) for dst, src in count_map.items() if src in df.columns]
             + [pl.col(f2).cast(pl.Float32) for f2 in feat_cols if f2 in df.columns])
+        written_counts.update(dst for dst, src in count_map.items() if src in df.columns)
         fname = f"{i:02d}_{c}.parquet"
         uni.write_parquet(full_dir / "universe" / fname, compression="zstd", row_group_size=500_000)
         parts.append({"file": f"universe/{fname}", "chrom": c, "offset": offset, "n_rows": n})
@@ -388,7 +477,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     shutil.copy(pkg / "methods" / "builtin.yaml", core_dir / "methods.yaml")
     all_ds = yaml.safe_load((pkg / "datasets" / "builtin.yaml").read_text())
     present = {k: v for k, v in all_ds["datasets"].items()
-               if (k in tables if v.get("table") else f"{k}_obs" in count_map if v["kind"] == "counts"
+               if (k in tables if v.get("table") else f"{k}_obs" in written_counts if v["kind"] == "counts"
                    else f"y__{k}" in bench.columns)}
     (core_dir / "datasets.yaml").write_text(yaml.safe_dump({"datasets": present}, sort_keys=False,
                                                            allow_unicode=True))
@@ -412,15 +501,11 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     full_manifest = {"bundle": "full", "data_version": config.DATA_VERSION, "built_with": __version__,
                      "built_at": core_manifest["built_at"], "n_rows": n_rows, "partitions": parts,
                      "methods": BUILTIN, "features": feat_cols,
-                     "counts": list(count_map), "legacy_scores": LEGACY_SCORES if rename else [],
-                     "sources": sources}
+                     "counts": [k for k in count_map if k in written_counts],
+                     "legacy_scores": LEGACY_SCORES if rename else [], "sources": sources}
     (full_dir / "manifest.json").write_text(json.dumps(full_manifest, indent=2))
     for d in (core_dir, full_dir):
-        man_path = d / "manifest.json"
-        man = json.loads(man_path.read_text())
-        man["files"] = {str(f.relative_to(d)): {"bytes": f.stat().st_size, "md5": _file_md5(f)}
-                        for f in sorted(d.rglob("*")) if f.is_file() and f.name != "manifest.json"}
-        man_path.write_text(json.dumps(man, indent=2))
+        _write_checksums(d)
     if not keep_workdir:
         shutil.rmtree(work, ignore_errors=True)
     info(f"Bundles written to {out} in {time.time() - t0:.0f}s")

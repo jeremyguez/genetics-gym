@@ -2,7 +2,9 @@
 
 Depletion of a selected set T: ``D = 1 - (O_T / E_T) / rho`` where ``rho`` is the
 observed / expected ratio of the whole evaluated universe. D = 0 matches the
-missense background, D = 1 is complete depletion.
+missense background, D = 1 is complete depletion. The relative observed / expected
+``(O_T / E_T) / rho = 1 - D`` reads the same counts as an excess (``oe`` metrics,
+e.g. de novo variants in cases against their mutation-rate expectation).
 
 The top-q set uses fractional inclusion of the tie group that straddles the
 budget, so every method selects exactly a fraction q (of the genome, or of
@@ -27,6 +29,18 @@ def _tie_groups(key_sorted: np.ndarray, s_sorted: np.ndarray) -> np.ndarray:
 
 
 CHUNK_ROWS = 4_000_000
+WITHIN_GENE = ("depletion_wg", "oe_wg")
+RELATIVE_OE = ("oe", "oe_wg")
+
+
+def as_metric(name: str, d: float, lo: float, hi: float) -> tuple[float, float, float]:
+    """A depletion and its CI expressed as metric ``name``: unchanged, or as relative O/E (1 - D)."""
+    return (1.0 - d, 1.0 - hi, 1.0 - lo) if name in RELATIVE_OE else (d, lo, hi)
+
+
+def paired_as_metric(name: str, da: float, db: float, pa: float, pb: float) -> tuple[float, float, float, float]:
+    """``depletion_paired`` output for metric ``name``: a relative O/E wins where its depletion is lower."""
+    return (1.0 - da, 1.0 - db, pb, pa) if name in RELATIVE_OE else (da, db, pa, pb)
 
 
 def topq_weights(score: np.ndarray, q: float, gene: np.ndarray | None = None) -> np.ndarray:

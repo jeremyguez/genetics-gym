@@ -11,6 +11,9 @@
 ``spearman_macro``    mean over groups (the ``group`` column, else genes) of |Spearman rho|
 ``depletion@0.95``    depletion of the genome-wide top 5% (count benchmarks)
 ``depletion_wg@0.95`` depletion of the top 5% within each gene
+``oe@0.95``           relative observed / expected of the genome-wide top 5% (count benchmarks;
+                      1 - depletion, for excess benchmarks such as de novo variants in cases)
+``oe_wg@0.95``        relative observed / expected of the top 5% within each gene
 ``file.py:func``      a user statistic ``func(score, label) -> float``
 ``plugin:name``       a statistic registered by an installed package (entry point
                       group ``geneticsgym.stats``)
@@ -36,8 +39,10 @@ _NATIVE = {
     "spearman_macro": ({"continuous", "binary"}, None),
     "depletion": ({"counts"}, 0.95),
     "depletion_wg": ({"counts"}, 0.95),
+    "oe": ({"counts"}, 0.95),
+    "oe_wg": ({"counts"}, 0.95),
 }
-THRESHOLD_METRICS = ("enrichment", "enrichment_wg", "rate_ratio", "depletion", "depletion_wg")
+THRESHOLD_METRICS = ("enrichment", "enrichment_wg", "rate_ratio", "depletion", "depletion_wg", "oe", "oe_wg")
 PLUGIN_GROUP = "geneticsgym.stats"
 
 
@@ -74,6 +79,10 @@ class Metric:
             return f"Depletion, top {100 * (1 - self.param):g}% genome-wide"
         if self.name == "depletion_wg":
             return f"Depletion, top {100 * (1 - self.param):g}% within gene"
+        if self.name == "oe":
+            return f"Relative O/E, top {100 * (1 - self.param):g}% genome-wide"
+        if self.name == "oe_wg":
+            return f"Relative O/E, top {100 * (1 - self.param):g}% within gene"
         if self.name == "pauc":
             return f"Partial AUROC (FPR ≤ {self.param:g})"
         return {"auroc": "AUROC", "auprc": "AUPRC", "spearman": "Spearman ρ",

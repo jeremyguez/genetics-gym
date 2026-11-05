@@ -161,7 +161,8 @@ def _bench_specs(t: pl.DataFrame, datasets, extra: dict) -> list[dict]:
 @_recorded("bench")
 def bench(methods=None, datasets="core", metrics=None, vs="default", merge="outer", out=None, figures=True,
           n_boot=200, direction="higher", training=None, formats=None, data=None, rank_boot=0, seed=0,
-          stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none") -> Result:
+          stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none",
+          cutoff_scope=None) -> Result:
     from geneticsgym.analyses import bench as B
 
     bundle = get_bundle(data)
@@ -172,7 +173,7 @@ def bench(methods=None, datasets="core", metrics=None, vs="default", merge="oute
     mets = parse_metrics(metrics, **kw) if metrics else None
     mdatas = [method_data(m, bundle) for m in ms]
     res = B.run(mdatas, dss, mets, bundle, merge=merge, n_boot=n_boot, focus=focus, rank_boot=rank_boot, seed=seed,
-                analytic=analytic, per_variant=per_variant)
+                analytic=analytic, per_variant=per_variant, cutoff_scope=cutoff_scope)
     specs = _bench_specs(res.tables["results"], dss, res.tables)
     return _finish(res, out, "_".join(focus)[:40], bundle, figures, ms, specs, formats)
 
@@ -180,7 +181,8 @@ def bench(methods=None, datasets="core", metrics=None, vs="default", merge="oute
 @_recorded("compare")
 def compare(methods="all", datasets="dd", metrics="enrichment@0.95", merge="h2h", alpha=0.05, out=None,
             figures=True, n_boot=200, vs=None, direction="higher", training=None, formats=None, data=None,
-            stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none") -> Result:
+            stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none",
+            cutoff_scope=None) -> Result:
     from geneticsgym.analyses import compare as C
 
     bundle = get_bundle(data)
@@ -192,7 +194,7 @@ def compare(methods="all", datasets="dd", metrics="enrichment@0.95", merge="h2h"
     mets = parse_metrics(metrics, lower_is_better=stat_lower_is_better, needs_cutoffs=stat_needs_cutoffs)
     mdatas = [method_data(m, bundle) for m in ms]
     res = C.run(mdatas, dss, mets, bundle, merge=merge, alpha=alpha, n_boot=n_boot, analytic=analytic,
-                per_variant=per_variant)
+                per_variant=per_variant, cutoff_scope=cutoff_scope)
     specs = []
     if merge == "h2h" and res.tables["ranking"].height:
         for (ds, metric), _ in res.tables["ranking"].group_by(["dataset", "metric"], maintain_order=True):
@@ -210,17 +212,17 @@ def compare(methods="all", datasets="dd", metrics="enrichment@0.95", merge="h2h"
 @_recorded("multiverse")
 def multiverse(methods="all", datasets="core", metrics=None, merges=None, vs=None, alpha=0.05, n_boot=200,
                require_sig=True, out=None, figures=True, direction="higher", training=None, formats=None,
-               data=None, analytic=True, per_variant="none") -> Result:
+               data=None, analytic=True, per_variant="none", cutoff_scope=None) -> Result:
     from geneticsgym.analyses import multiverse as MV
 
     bundle = get_bundle(data)
     bundle.require_core()
     ms, focus = _methods(methods, vs, bundle, direction, training)
     dss = dreg.resolve(datasets, bundle)
-    mets = parse_metrics(metrics or MV.DEFAULT_METRICS)
+    mets = parse_metrics(metrics) if metrics else None
     mdatas = [method_data(m, bundle) for m in ms]
     res = MV.run(mdatas, dss, mets, bundle, merges=merges, alpha=alpha, n_boot=n_boot, require_sig=require_sig,
-                 analytic=analytic, per_variant=per_variant)
+                 analytic=analytic, per_variant=per_variant, cutoff_scope=cutoff_scope)
     specs = []
     if "rank_summary" in res.tables:
         specs = [fig("rank_range", "rank_range", {"rank_summary": "rank_summary"}),

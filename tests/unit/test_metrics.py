@@ -36,6 +36,20 @@ def test_cutoff_ignores_nan_and_handles_empty():
     assert cutoffs_from_values(np.array([np.nan]), [0.5])[0.5] == math.inf
 
 
+def test_cutoff_scope_override_then_dataset_then_genome():
+    from geneticsgym.datasets.registry import Dataset, _package_datasets
+    from geneticsgym.engine.cutoffs import cutoff_scope
+
+    own = Dataset(name="g", label="g", kind="binary", meta={"cutoff_scope": "dataset"})
+    plain = Dataset(name="d", label="d", kind="binary", meta={})
+    assert (cutoff_scope(own), cutoff_scope(plain)) == ("dataset", "genome")
+    assert (cutoff_scope(own, "genome"), cutoff_scope(plain, "dataset")) == ("genome", "dataset")
+    with pytest.raises(ValueError):
+        cutoff_scope(plain, "gene")
+    pkg = _package_datasets()
+    assert {k for k, v in pkg.items() if v.get("cutoff_scope") == "dataset"} == {"genebass", "fine_mapped"}
+
+
 # ------------------------------------------------------------------ top-q weights
 def test_topq_genome_exact_budget_with_ties():
     rng = np.random.default_rng(0)
@@ -114,6 +128,47 @@ def test_depletion_formula_and_partition_is_additive():
     assert cells == pytest.approx(part["total"], abs=1e-12)
     shares = sum(part[f"share_{c}"] for c in ("both", "gene_only", "within_only", "neither"))
     assert shares == pytest.approx(1.0)
+
+
+def test_rank_bootstrap_groups_match_one_weight_per_row():
+    from geneticsgym.analyses.bench import row_groups
+
+    rng = np.random.default_rng(5)
+    bits = rng.random((20_000, 9)) < np.array([0.1, 0.5, 0.05, 0.9, 0.3, 0.5, 0.95, 0.2, 0.7])
+    first, size = row_groups(bits)
+    assert size.sum() == bits.shape[0] and size.size < 600
+    M = bits.astype(float)
+    U = M[first]
+    np.testing.assert_array_equal(size @ U, M.sum(0))
+    packed = np.ascontiguousarray(np.packbits(bits, axis=1))
+    _, inverse = np.unique(packed.view(np.dtype((np.void, packed.shape[1]))).ravel(), return_inverse=True)
+    np.testing.assert_array_equal(U[inverse], M)
+    per_row = rng.poisson(1.0, size=(4000, M.shape[0])) @ M
+    grouped = rng.poisson(size, size=(4000, size.size)) @ U
+    np.testing.assert_allclose(grouped.mean(0), per_row.mean(0), rtol=0.02)
+    np.testing.assert_allclose(grouped.std(0), per_row.std(0), rtol=0.06)
+
+
+def test_relative_oe_is_one_minus_depletion_with_flipped_ci_and_winner():
+    from geneticsgym.engine.evaluate import evaluate
+    from geneticsgym.metrics.depletion import paired_as_metric
+    from geneticsgym.metrics.spec import parse_metric
+
+    rng = np.random.default_rng(4)
+    n = 4000
+    exp = rng.uniform(0.1, 1.0, n)
+    s = rng.normal(size=n)
+    obs = rng.poisson(exp * np.exp(0.5 * s)).astype(float)
+    gene = np.repeat(np.arange(n // 20), 20)
+    d = evaluate(parse_metric("depletion@0.95"), None, s, gene=gene, obs=obs, exp=exp)
+    oe = evaluate(parse_metric("oe@0.95"), None, s, gene=gene, obs=obs, exp=exp)
+    w = topq_weights(s, 0.95)
+    assert oe["value"] == pytest.approx((w @ obs / (w @ exp)) / (obs.sum() / exp.sum()))
+    assert oe["value"] == pytest.approx(1 - d["value"]) and oe["value"] > 1
+    assert (oe["ci_low"], oe["ci_high"]) == pytest.approx((1 - d["ci_high"], 1 - d["ci_low"]))
+    assert evaluate(parse_metric("oe_wg@0.95"), None, s, gene=gene, obs=obs, exp=exp)["value"] > 1
+    assert paired_as_metric("oe", 0.2, 0.5, 0.01, 0.99) == pytest.approx((0.8, 0.5, 0.99, 0.01))
+    assert paired_as_metric("depletion", 0.2, 0.5, 0.01, 0.99) == (0.2, 0.5, 0.01, 0.99)
 
 
 # ------------------------------------------------------------------ binary metrics

@@ -9,8 +9,9 @@ and optionally ``group`` (e.g. the assay of a deep mutational scan) for ``spearm
 
 A sidecar YAML next to the file (``cohort.yaml`` or ``cohort.tsv.yaml``) may give
 ``name``, ``label``, ``description``, ``citation``, ``n_cases`` / ``n_controls``
-(numbers of individuals, for ``rate_ratio``) and ``genes`` (a list of ENSG ids or a
-file with one per line) to restrict the benchmark to those genes.
+(numbers of individuals, for ``rate_ratio``), ``genes`` (a list of ENSG ids or a
+file with one per line) to restrict the benchmark to those genes, and ``cutoff_scope``
+(``genome`` or ``dataset``: where the top-q cutoffs are taken, see ``engine.cutoffs``).
 Files can be registered under a name with ``ggym datasets add``.
 """
 
@@ -45,10 +46,22 @@ class Dataset:
         return self.source == "builtin"
 
 
+def _package_datasets() -> dict:
+    import yaml
+
+    return yaml.safe_load((Path(__file__).resolve().parent / "builtin.yaml").read_text())["datasets"]
+
+
 def builtin_datasets(bundle: Bundle | None = None) -> dict[str, Dataset]:
+    """The bundle's datasets; keys its ``datasets.yaml`` lacks (e.g. ``cutoff_scope``) come from the package."""
     b = bundle or get_bundle()
-    return {k: Dataset(name=k, label=v.get("label", k), kind=v["kind"], bundle=v.get("bundle", "core"), meta=v)
-            for k, v in b.builtin_datasets.items()}
+    pkg = _package_datasets()
+    out = {}
+    for k, v in b.builtin_datasets.items():
+        meta = {**pkg.get(k, {}), **v}
+        out[k] = Dataset(name=k, label=meta.get("label", k), kind=meta["kind"], bundle=meta.get("bundle", "core"),
+                         meta=meta)
+    return out
 
 
 def load_user_labels(path: str | Path, genes: list[str] | None = None) -> tuple[pl.DataFrame, str, bool]:
@@ -97,7 +110,7 @@ def load_user_labels(path: str | Path, genes: list[str] | None = None) -> tuple[
     return out, kind, has_gene
 
 
-META_KEYS = ("description", "citation", "n_cases", "n_controls", "genes")
+META_KEYS = ("description", "citation", "n_cases", "n_controls", "genes", "cutoff_scope")
 
 
 def read_sidecar(path: str | Path) -> dict:

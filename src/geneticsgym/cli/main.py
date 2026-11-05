@@ -63,6 +63,13 @@ def _per_variant_opt(p: argparse.ArgumentParser) -> None:
     p.add_argument("--per-variant", choices=["none", "max"], default=None, help=PER_VARIANT_HELP)
 
 
+def _cutoff_scope_opt(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--cutoff-scope", choices=["genome", "dataset"], default=None,
+                   help="where top-q cutoffs are taken, for every dataset: genome (over all the variants a method "
+                   "scores) or dataset (over the benchmark's own variants). Default: each dataset's own "
+                   "(dataset for genebass and fine_mapped, genome otherwise)")
+
+
 def _stat_opts(p: argparse.ArgumentParser) -> None:
     p.add_argument("--stat-lower-is-better", action="store_true",
                    help="custom statistics (file.py:func, plugin:name): lower values are better")
@@ -100,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "95%% interval over this many paired variant-level bootstraps (e.g. 1000)")
     p.add_argument("--seed", type=int, default=0)
     _per_variant_opt(p)
+    _cutoff_scope_opt(p)
     _method_opts(p)
     _stat_opts(p)
     _common(p)
@@ -116,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--boot", type=int, default=200)
     p.add_argument("--bootstrap-only", action="store_true", help=BOOTSTRAP_ONLY_HELP)
     _per_variant_opt(p)
+    _cutoff_scope_opt(p)
     _method_opts(p)
     _stat_opts(p)
     _common(p)
@@ -127,7 +136,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("methods", nargs="*", default=["all"], help="methods (default: all published)")
     p.add_argument("-d", "--datasets", default="core")
     p.add_argument("-m", "--metrics", default=None,
-                   help="default: enrichment@0.9,enrichment@0.95,enrichment@0.99,auroc,auprc,pauc@0.05")
+                   help="default: enrichment@0.9,enrichment@0.95,enrichment@0.99,auroc,auprc,pauc@0.05; count "
+                   "benchmarks: their own metric at 0.9, 0.95, 0.99 (depletion for gnomad, oe for dd_oe, asd_oe, "
+                   "chd_oe)")
     p.add_argument("--merges", default="h2h,outer,inner")
     p.add_argument("--vs", default=None)
     p.add_argument("--alpha", type=float, default=0.05)
@@ -138,6 +149,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="one multiverse over the combos of finished multiverse runs (their folders); nothing is "
                    "re-evaluated")
     _per_variant_opt(p)
+    _cutoff_scope_opt(p)
     _method_opts(p)
     _common(p)
 
@@ -345,6 +357,10 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--keep-workdir", action="store_true")
     b.add_argument("-t", "--threads", type=int)
     b.add_argument("--max-memory")
+    ac = dsub.add_parser("add-counts", help="add the de novo observed / expected counts to a built bundle "
+                                            "(maintainers)")
+    ac.add_argument("--scores", required=True, help="table over the universe rows with observed_/expected_{dd,asd,chd}")
+    ac.add_argument("--data", required=True, help="bundle folder (holding core/ and full/)")
     k = dsub.add_parser("pack", help="pack built bundles into archives for publication (maintainers)")
     k.add_argument("--data", required=True)
     k.add_argument("--out", required=True)
@@ -408,16 +424,17 @@ def _stat_kw(args) -> dict:
 BUILDERS = {
     "bench": lambda a: dict(methods=a.methods or None, datasets=a.datasets, metrics=a.metrics, vs=a.vs,
                             merge=a.merge, n_boot=a.boot, rank_boot=a.rank_boot, seed=a.seed,
-                            analytic=not a.bootstrap_only, per_variant=_pv(a), **_method_kw(a),
-                            **_stat_kw(a), **_common_kw(a)),
+                            analytic=not a.bootstrap_only, per_variant=_pv(a), cutoff_scope=a.cutoff_scope,
+                            **_method_kw(a), **_stat_kw(a), **_common_kw(a)),
     "compare": lambda a: dict(methods=a.methods, datasets=a.datasets, metrics=a.metrics, merge=a.merge,
                               alpha=a.alpha, n_boot=a.boot, vs=a.vs, analytic=not a.bootstrap_only,
-                              per_variant=_pv(a), **_method_kw(a), **_stat_kw(a),
+                              per_variant=_pv(a), cutoff_scope=a.cutoff_scope, **_method_kw(a), **_stat_kw(a),
                               **_common_kw(a)),
     "multiverse": lambda a: dict(methods=a.methods, datasets=a.datasets, metrics=a.metrics,
                                  merges=_list(a.merges), vs=a.vs, alpha=a.alpha, n_boot=a.boot,
                                  require_sig=not a.keep_all, analytic=not a.bootstrap_only,
-                                 per_variant=_pv(a), **_method_kw(a), **_common_kw(a)),
+                                 per_variant=_pv(a), cutoff_scope=a.cutoff_scope, **_method_kw(a),
+                                 **_common_kw(a)),
     "ascertainment": lambda a: dict(methods=a.methods, clinvar=a.clinvar, balanced=a.balanced, q=a.q,
                                     **_common_kw(a)),
     "decompose": lambda a: dict(methods=a.methods or None, datasets=a.datasets, q=a.q, merge=a.merge, vs=a.vs,
@@ -710,6 +727,12 @@ def _data_cmd(args, ap) -> int:
               keep_workdir=args.keep_workdir, gnomad_v2=Path(args.gnomad_v2) if args.gnomad_v2 else None,
               clinvar=Path(args.clinvar) if args.clinvar else None,
               proteingym=Path(args.proteingym) if args.proteingym else None)
+    elif args.data_cmd == "add-counts":
+        from pathlib import Path
+
+        from geneticsgym.data.build import add_counts
+
+        add_counts(Path(args.data), Path(args.scores))
     elif args.data_cmd == "pack":
         download.pack(args.data, args.out)
     else:

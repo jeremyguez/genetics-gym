@@ -1,9 +1,10 @@
-"""Count benchmarks evaluated on the whole missense universe (gnomAD v4 depletion).
+"""Count benchmarks evaluated on the whole missense universe (gnomAD depletion, de novo excess).
 
+The counts of dataset ``name`` are the universe columns ``{name}_obs`` / ``{name}_exp``.
 The ranking pool of a method is every universe row it scores (outer) or every
 row scored by all compared methods (inner); the observed / expected ratio
-``rho`` is taken over the same pool, so D = 0 means "no better than the
-method's own background".
+``rho`` is taken over the same pool, so D = 0 (relative O/E = 1) means "no better
+than the method's own background".
 
 With ``per_variant="max"`` the genome-wide metrics keep, for each method, one row per variant (its max-score row,
 whose observed / expected counts are used); a variant is in a method's pool when any of its rows is scored.
@@ -22,14 +23,16 @@ from geneticsgym.engine import pervariant
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData, load_universes, universe_genes
 from geneticsgym.metrics.depletion import (
+    WITHIN_GENE,
+    as_metric,
     depletion_ci,
     depletion_paired,
+    paired_as_metric,
     partition_depletion,
     topq_weights,
 )
 from geneticsgym.metrics.spec import Metric
 
-COUNT_COLUMNS = {"gnomad": ("gnomad_obs", "gnomad_exp"), "gnomad_v1": ("gnomad_v1_obs", "gnomad_v1_exp")}
 KERNEL_OVERHEAD = 1 << 30
 MERGES = ("outer", "inner")
 
@@ -50,8 +53,13 @@ class Universe:
     """Observed / expected counts and gene codes over the universe, loaded once."""
 
     def __init__(self, bundle: Bundle, dataset: str = "gnomad"):
-        bundle.require_full("The gnomAD depletion benchmark")
-        o, e = COUNT_COLUMNS[dataset]
+        bundle.require_full(f"The {dataset} count benchmark")
+        o, e = f"{dataset}_obs", f"{dataset}_exp"
+        cols = bundle.universe_columns()
+        missing = [c for c in (o, e) if c not in cols]
+        if missing:
+            raise ValueError(f"The installed full bundle has no {' / '.join(missing)} column for the {dataset} "
+                             "count benchmark; rebuild or update the bundle.")
         self.bundle = bundle
         self.gene = universe_genes(bundle)
         exp = bundle.universe_column(e)
@@ -124,9 +132,9 @@ def bench_rows(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: 
     def row(md: MethodData, metric: Metric, pool: np.ndarray, score: np.ndarray, n_units: int | None) -> dict:
         s = np.where(pool, score, np.nan)
         q = metric.param or 0.95
-        w = topq_weights(s, q, uni.gene if metric.name == "depletion_wg" else None)
+        w = topq_weights(s, q, uni.gene if metric.name in WITHIN_GENE else None)
         rho = uni.rho(pool)
-        d, lo, hi = depletion_ci(w, uni.obs, uni.exp, rho, uni.gene)
+        d, lo, hi = as_metric(metric.name, *depletion_ci(w, uni.obs, uni.exp, rho, uni.gene))
         return {"dataset": ds.name, "dataset_label": ds.label, "method": md.name, "label": md.method.label,
                 "metric": metric.key, "merge": merge, "value": d, "ci_low": lo, "ci_high": hi,
                 "p_value": float("nan"), "n": int(pool.sum()),
@@ -136,7 +144,7 @@ def bench_rows(ds: Dataset, mdatas: list[MethodData], ms: list[Metric], bundle: 
 
     out: dict[int, dict] = {}
     workers = resources.budget().workers_for(n * 32 + KERNEL_OVERHEAD, cap=len(tasks))
-    info(f"  gnomAD depletion: {len(tasks)} evaluations over {n:,} rows, {workers} worker(s)")
+    info(f"  {ds.label}: {len(tasks)} evaluations over {n:,} rows, {workers} worker(s)")
     todo = [i for i, (_, m) in enumerate(tasks) if flags[m]]
     if todo:
         col = Collapsed(mdatas, bundle)
@@ -180,23 +188,22 @@ def h2h_rows(ds: Dataset, mdatas: list[MethodData], metric: Metric, bundle: Bund
 
     def task(pair):
         a, b = pair
-        gene = uni.gene if metric.name == "depletion_wg" else None
+        gene = uni.gene if metric.name in WITHIN_GENE else None
         if collapse:
             both = col.scored(a.name) & col.scored(b.name)
             pool_a, pool_b = col.pool(a.name, both), col.pool(b.name, both)
             wa = topq_weights(np.where(pool_a, arrays[a.name], np.nan), q)
             wb = topq_weights(np.where(pool_b, arrays[b.name], np.nan), q)
-            da, db, pa, pb = depletion_paired(wa, wb, uni.obs, uni.exp, uni.rho(pool_a), uni.gene,
-                                              rho_b=uni.rho(pool_b))
-            return a.name, b.name, da, db, pa, pb
+            res = depletion_paired(wa, wb, uni.obs, uni.exp, uni.rho(pool_a), uni.gene, rho_b=uni.rho(pool_b))
+            return a.name, b.name, *paired_as_metric(metric.name, *res)
         pool = np.isfinite(arrays[a.name]) & np.isfinite(arrays[b.name])
         wa = topq_weights(np.where(pool, arrays[a.name], np.nan), q, gene)
         wb = topq_weights(np.where(pool, arrays[b.name], np.nan), q, gene)
-        da, db, pa, pb = depletion_paired(wa, wb, uni.obs, uni.exp, uni.rho(pool), uni.gene)
-        return a.name, b.name, da, db, pa, pb
+        res = depletion_paired(wa, wb, uni.obs, uni.exp, uni.rho(pool), uni.gene)
+        return a.name, b.name, *paired_as_metric(metric.name, *res)
 
     workers = resources.budget().workers_for(uni.gene.size * 48 + KERNEL_OVERHEAD, cap=len(pairs))
-    info(f"  gnomAD head-to-head: {len(pairs)} pairs, {workers} worker(s)")
+    info(f"  {ds.label} head-to-head: {len(pairs)} pairs, {workers} worker(s)")
     with ThreadPoolExecutor(max_workers=workers) as ex:
         out = list(ex.map(task, pairs))
     tag = {} if pervariant.check(per_variant) == "none" else {"per_variant": "max" if collapse else "none"}
@@ -234,6 +241,6 @@ def decompose_rows(ds: Dataset, mdatas: list[MethodData], q: float, bundle: Bund
         return part
 
     workers = resources.budget().workers_for(uni.gene.size * 48 + KERNEL_OVERHEAD, cap=len(mdatas))
-    info(f"  gnomAD partition: {len(mdatas)} methods, {workers} worker(s)")
+    info(f"  {ds.label} partition: {len(mdatas)} methods, {workers} worker(s)")
     with ThreadPoolExecutor(max_workers=workers) as ex:
         return list(ex.map(task, mdatas))

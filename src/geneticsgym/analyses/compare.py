@@ -1,7 +1,8 @@
 """``compare``: rank methods against each other.
 
 Default merge is head-to-head (h2h): every pair of methods is compared on the
-variants both score, at operating points defined on that pair intersection,
+variants both score, at operating points defined on that pair intersection
+(genome-wide, or within the benchmark for ``cutoff_scope: dataset``),
 with a one-sided paired test (Fisher on the 2x2 of selected positives and
 negatives for enrichment, DeLong for AUROC, paired bootstrap for AUPRC / pAUC
 and custom metrics, gene-clustered delta method for depletion). Methods are
@@ -24,7 +25,8 @@ from geneticsgym.analyses.common import Result, leakage_table, text_table
 from geneticsgym.data.bundle import Bundle
 from geneticsgym.datasets.registry import Dataset
 from geneticsgym.engine import pervariant
-from geneticsgym.engine.cutoffs import CutoffResolver
+from geneticsgym.engine.cutoffs import CutoffResolver, dataset_cutoff
+from geneticsgym.engine.cutoffs import cutoff_scope as scope_of
 from geneticsgym.engine.frame import arrays
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
@@ -34,18 +36,20 @@ from geneticsgym.metrics.spec import Metric
 
 def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric], bundle: Bundle,
         merge: str = "h2h", alpha: float = 0.05, n_boot: int = 200, analytic: bool = True,
-        per_variant: str = "none") -> Result:
+        per_variant: str = "none", cutoff_scope: str | None = None) -> Result:
+    """``cutoff_scope`` (genome | dataset) replaces every dataset's own scope; None keeps them."""
     pv = pervariant.check(per_variant)
     if merge in ("outer", "inner"):
         res = bench_mod.run(mdatas, datasets, metrics, bundle, merge=merge, n_boot=n_boot, analytic=analytic,
-                            per_variant=pv)
+                            per_variant=pv, cutoff_scope=cutoff_scope)
         res.kind = "compare"
         res.tables["ranking"] = _rank_by_value(res.tables["results"], {m.key for m in metrics if m.lower_is_better})
         res.summary = _summary_ranking(res.tables["ranking"], merge) + "\n" + res.summary
         return res
     res = Result(kind="compare", params={"methods": [m.name for m in mdatas], "datasets": [d.name for d in datasets],
                                          "metrics": [m.key for m in metrics], "merge": merge, "alpha": alpha,
-                                         "n_boot": n_boot, "analytic": analytic, "per_variant": pv})
+                                         "n_boot": n_boot, "analytic": analytic, "per_variant": pv,
+                                         "cutoff_scope": {d.name: scope_of(d, cutoff_scope) for d in datasets}})
     resolver = CutoffResolver(mdatas, bundle, pv)
     names = [md.name for md in mdatas]
     pair_rows: list[dict] = []
@@ -61,7 +65,7 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
                     pair_rows.append(_finish_pair(r, ds, metric, alpha) | tag)
             continue
         for df, sub, tag in bench_mod.frames(ds, mdatas, ms, bundle, merge, names, pv, gene_cols=False):
-            out = _h2h_frame(df, ds, mdatas, sub, resolver, alpha, n_boot, analytic)
+            out = _h2h_frame(df, ds, mdatas, sub, resolver, alpha, n_boot, analytic, scope_of(ds, cutoff_scope))
             pair_rows += [dict(r, per_variant=tag) for r in out] if tag else out
     resolver.release()
     pairs = pl.DataFrame(pair_rows, infer_schema_length=None)
@@ -95,7 +99,8 @@ def _decide(va: float, vb: float, pa: float, pb: float, lower_is_better: bool = 
 
 
 def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list[Metric],
-               resolver: CutoffResolver, alpha: float, n_boot: int, analytic: bool = True) -> list[dict]:
+               resolver: CutoffResolver, alpha: float, n_boot: int, analytic: bool = True,
+               scope: str = "genome") -> list[dict]:
     y_all = df["y"].to_numpy() if ds.kind != "counts" else None
     g_all = df["group"].to_numpy() if "group" in df.columns else df["gene"].to_numpy()
     totals = (ds.meta.get("n_cases"), ds.meta.get("n_controls"))
@@ -110,13 +115,18 @@ def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list
         y = None if y_all is None else y_all[ok]
         out = []
         for metric in ms:
+            cuts = None
+            if scope == "dataset" and metric.uses_cutoff:
+                q = metric.param or 0.95
+                cuts = (dataset_cutoff(sa, q), dataset_cutoff(sb, q))
             r = _pair_metric(metric, y, sa, sb, a.name, b.name, resolver, n_boot, seed=curves.BOOT_SEED + idx,
-                             group=g_all[ok], totals=totals, analytic=analytic, binary_labels=ds.kind == "binary")
+                             group=g_all[ok], totals=totals, analytic=analytic, binary_labels=ds.kind == "binary",
+                             cuts=cuts)
             r.update(method_a=a.name, method_b=b.name, n=int(ok.sum()))
             out.append(_finish_pair(r, ds, metric, alpha))
         return out
 
-    qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff})
+    qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff}) if scope == "genome" else []
     if qs:
         resolver.prepare_pairs([(a.name, b.name) for _, a, b in pairs], qs)
     workers = resources.budget().workers_for(max(df.estimated_size() // 3, 50 << 20), cap=len(pairs))
@@ -125,12 +135,14 @@ def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list
 
 
 def _pair_metric(metric: Metric, y, sa, sb, a: str, b: str, resolver: CutoffResolver, n_boot: int,
-                 seed: int, group=None, totals=None, analytic: bool = True, binary_labels: bool = False) -> dict:
+                 seed: int, group=None, totals=None, analytic: bool = True, binary_labels: bool = False,
+                 cuts: tuple[float, float] | None = None) -> dict:
+    """``cuts``: the pair's cutoffs when not the resolver's genome-wide ones (``cutoff_scope: dataset``)."""
     nan = {"value_a": math.nan, "value_b": math.nan, "p_a": math.nan, "p_b": math.nan}
     if metric.is_custom:
         f = metric.func
         if metric.needs_cutoffs:
-            ca, cb = resolver.pair(a, b, metric.param or 0.95)
+            ca, cb = cuts or resolver.pair(a, b, metric.param or 0.95)
             stat_a = lambda yy, ss, w: f(ss if w is None else np.repeat(ss, w.astype(int)),  # noqa: E731
                                          yy if w is None else np.repeat(yy, w.astype(int)), ca)
             stat_b = lambda yy, ss, w: f(ss if w is None else np.repeat(ss, w.astype(int)),  # noqa: E731
@@ -154,7 +166,7 @@ def _pair_metric(metric: Metric, y, sa, sb, a: str, b: str, resolver: CutoffReso
         if yb.sum() == 0 or (~yb).sum() == 0:
             return nan
         if metric.name in ("enrichment", "rate_ratio"):
-            ca, cb = resolver.pair(a, b, metric.param)
+            ca, cb = cuts or resolver.pair(a, b, metric.param)
             conta, contb = binary.contingency(yb, sa >= ca), binary.contingency(yb, sb >= cb)
             pa, pb = binary.h2h_fisher(conta, contb)
             if metric.name == "rate_ratio":

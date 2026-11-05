@@ -80,6 +80,15 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0, n_shared: int = 6
     df = df.with_columns(pl.col("mpc_v4_tmp").alias("mpc"),
                          pl.col("mpc_v4_tmp").mean().over("ensg").alias("mpc_mean")).drop("mpc_v4_tmp")
 
+    # de novo counts in the cases of each cohort: excess where d is high, no expectation for ~10% of rows
+    excess = np.exp(0.6 * np.clip(d, 0, None))
+    for c in ("dd", "asd", "chd"):
+        exp_c = rng.uniform(0.001, 0.01, n)
+        exp_c[rng.random(n) < 0.1] = np.nan
+        obs_c = rng.poisson(np.nan_to_num(exp_c) * excess * 20).astype(np.float64)
+        df = df.with_columns(pl.Series(f"expected_{c}", exp_c).fill_nan(None),
+                             pl.Series(f"observed_{c}", obs_c))
+
     scores = out / "scores.parquet"
     df.drop("_g").write_parquet(scores, row_group_size=4000)
 

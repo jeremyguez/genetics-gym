@@ -25,7 +25,7 @@ from geneticsgym.log import info, warn
 from geneticsgym.methods.userfile import variant_key
 
 MODES = ("none", "max")
-ROW_METRICS = ("enrichment_wg", "depletion_wg")
+ROW_METRICS = ("enrichment_wg", "depletion_wg", "oe_wg")
 NOTE = ("per_variant=max: variant-level metrics count each variant once (each method's maximum over the "
         "variant's gene rows; genome-wide cutoffs on one value per variant); gene-level metrics (within-gene "
         "enrichment / depletion, spearman_macro over genes) on (variant, gene) rows.")

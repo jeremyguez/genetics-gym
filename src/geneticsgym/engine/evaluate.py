@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from geneticsgym.metrics import binary, curves
-from geneticsgym.metrics.depletion import depletion_ci, in_top_percentile, topq_weights
+from geneticsgym.metrics.depletion import WITHIN_GENE, as_metric, depletion_ci, in_top_percentile, topq_weights
 from geneticsgym.metrics.spec import Metric
 
 MIN_GROUP_ROWS = 3
@@ -75,9 +75,9 @@ def evaluate(metric: Metric, y: np.ndarray, s: np.ndarray, cutoff: float | None 
         return out
     if metric.kind == "counts":
         q = metric.param or 0.95
-        w = topq_weights(s, q, gene if name == "depletion_wg" else None)
+        w = topq_weights(s, q, gene if name in WITHIN_GENE else None)
         rho = float(obs.sum() / exp.sum())
-        d, lo, hi = depletion_ci(w, obs, exp, rho, gene)
+        d, lo, hi = as_metric(name, *depletion_ci(w, obs, exp, rho, gene))
         out.update(value=d, ci_low=lo, ci_high=hi, n=int(len(s)), selected=float(w.sum()), rho=rho)
         return out
     raise ValueError(metric.kind)

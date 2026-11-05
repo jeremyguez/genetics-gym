@@ -13,6 +13,12 @@ With ``per_variant="max"`` every cutoff is computed on the collapsed universe
 (one value per variant and method; inner / pair sets are the variants scored on
 any of their rows), which needs the full bundle; without it the stored cutoffs,
 computed on (variant, gene) rows, are used with a warning.
+
+Cutoff scope: the cutoffs above are ``genome`` cutoffs. A benchmark with ``cutoff_scope: dataset``
+(Genebass, fine-mapped GWAS: variants far more common than the missense background, so that few pass
+a genome-wide top 5%) takes them over its own variants instead, cases and controls together, on the
+same rows as each merge scheme: the variants the method scores (outer), those every compared method
+scores (inner), those both methods of the pair score (h2h).
 """
 
 from __future__ import annotations
@@ -27,6 +33,21 @@ from geneticsgym.engine import pervariant
 from geneticsgym.log import info, warn
 from geneticsgym.methods.aligned import BuiltinData, MethodData
 from geneticsgym.metrics.cutoffs import cutoffs_from_values
+
+SCOPES = ("genome", "dataset")
+
+
+def cutoff_scope(ds, override: str | None = None) -> str:
+    """Scope of the top-q cutoffs on dataset ``ds``: ``override`` when given, else the dataset's own."""
+    scope = override or ds.meta.get("cutoff_scope") or "genome"
+    if scope not in SCOPES:
+        raise ValueError(f"cutoff_scope must be one of {', '.join(SCOPES)} (got {scope!r} for {ds.name})")
+    return scope
+
+
+def dataset_cutoff(values: np.ndarray, q: float) -> float:
+    """The top-q cutoff over the benchmark rows given (``cutoff_scope: dataset``)."""
+    return cutoffs_from_values(values, [q])[q]
 
 
 class CutoffResolver:
