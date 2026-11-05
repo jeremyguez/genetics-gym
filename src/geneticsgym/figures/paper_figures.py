@@ -48,9 +48,10 @@ FIGURES = {f.id: f for f in [
     Figure("fig1", "Benchmarking practice and the multiverse of analytical choices", "figure1_no_gnomad",
            (("fig1", "multiverse"), ("fig2", "enrichment")), _grid("pA pB pC pD", 8, 7.5), ("--no-gnomad",),
            ("extracted.csv", "extracted_benchmarks_long_normalized.csv"), dpi=200),
-    Figure("fig2", "Enrichment-based comparison across datasets", "figure2_no_gnomad",
-           (("fig2", "enrichment"), ("fig2", "h2h")),
-           _grid("panel_A() panel_B() panel_C() panel_D()", 7, 6.75), ("--no-gnomad",)),
+    Figure("fig2", "Method performance across benchmarks", "figure2",
+           (("fig2", "enrichment"), ("fig2", "benchmarks_outer")),
+           {**{c: (f"plots[[{i + 1}]]", 3.5, 3.5) for i, c in enumerate("abcd")},
+            "e": ("pE", 7, 6.75), "f": ("pF", 7, 6.75)}),
     Figure("fig3", "Between- and within-gene contributions (DDD)", "figure3", (("fig3", "ddd"),),
            _grid("pA pB pC pD", 5.75, 5.25)),
     Figure("fig4", "gnomAD depletion and its mechanistic basis", "figure",
@@ -72,9 +73,8 @@ FIGURES = {f.id: f for f in [
     Figure("ed4", "DDD discrimination and method-rank robustness", "extended_data_figure4_no_gnomad",
            (("ed4", "ddd_rate_ratio_auc"), ("ed4", "rank_bootstrap"), ("fig2", "h2h")),
            _grid("A B C D", 6.25, 6.25), ("--no-gnomad",)),
-    Figure("ed5", "Head-to-head win matrices across datasets", "extended_data_figure3_no_gnomad",
-           (("fig2", "h2h"),), {chr(ord("a") + i): (f"plots[[{i + 1}]]", 6, 6.3) for i in range(9)},
-           ("--no-gnomad",)),
+    Figure("ed5", "Method performance on the other benchmarks", "extended_data_figure5",
+           (("fig2", "benchmarks_outer"),), {chr(ord("a") + i): (f"plots[[{i + 1}]]", 3.5, 3.5) for i in range(8)}),
     Figure("ed6", "Between- and within-gene contributions on ClinVar", "extended_data_figure5",
            (("ed6", "clinvar"),), _grid("pA pB pC pD pE pF", 5.75, 5)),
     Figure("ed7", "ProteinGym concordance with DDD and ClinVar", "extended_data_figure6",
@@ -85,16 +85,26 @@ FIGURES = {f.id: f for f in [
     Figure("ed9", "The gnomAD dataset alongside the nine established datasets", "extended_data_figure_gnomad",
            (("ed9", "ten_datasets"), ("fig2", "h2h")),
            {"a": ('tagit(panel_A(ms_load()), "A")', 10.2, 9), "b": ('tagit(panel_B(), "B")', 8.8, 9)}, dpi=200),
+    Figure("supp1", "Every method on every benchmark (outer merge)", "supplementary_figure_all_methods",
+           (("fig2", "benchmarks_all_methods"),),
+           {chr(ord("a") + i): (f"plots[[{i + 1}]]", 4.5, 4.5) for i in range(12)}),
+    Figure("supp2", "Inner versus outer merge", "supplementary_figure_inner_outer",
+           (("fig2", "benchmarks_outer"), ("fig2", "benchmarks_inner")),
+           {**{chr(ord("a") + i): (f"plots[[{i + 1}]]", 3.5, 3.5) for i in range(12)}, "m": ("pM", 12, 4)}),
+    Figure("supp3", "Head-to-head win matrices across datasets", "supplementary_figure_h2h_no_gnomad",
+           (("fig2", "h2h"),), {chr(ord("a") + i): (f"plots[[{i + 1}]]", 6, 6.3) for i in range(10)},
+           ("--no-gnomad",)),
     Figure("ed10", "Publication year, features used alone and amino-acid contributions", "figure",
            (("fig4", "features"), ("fig4", "shapley")), _grid("pa pb pc pd", 7.5, 7.75), dpi=170, heavy=True),
 ]}
-ALIASES = {"fig": "fig", "figure": "fig", "ed": "ed", "edf": "ed", "extended": "ed"}
+ALIASES = {"fig": "fig", "figure": "fig", "ed": "ed", "edf": "ed", "extended": "ed", "supp": "supp",
+           "sfig": "supp"}
 FEATURE_FIGURES = {"fig4", "fig5", "ed10"}
 
 
 def parse(token: str) -> tuple[str, str | None]:
-    """``fig1`` -> ("fig1", None); ``fig1a`` -> ("fig1", "a"); ``ED5b`` / ``edf5b`` -> ("ed5", "b")."""
-    m = re.fullmatch(r"(fig|figure|ed|edf|extended)\.?\s*(\d+)([a-z])?", token.strip().lower())
+    """``fig1`` -> ("fig1", None); ``fig1a`` -> ("fig1", "a"); ``ED5b`` / ``edf5b`` -> ("ed5", "b"); ``supp2m``."""
+    m = re.fullmatch(r"(fig|figure|ed|edf|extended|supp|sfig)\.?\s*(\d+)([a-z])?", token.strip().lower())
     if not m:
         raise ValueError(f"not a figure: {token!r} (e.g. fig1, fig4b, ed5, ed9a)")
     fid = f"{ALIASES[m.group(1)]}{int(m.group(2))}"
@@ -136,7 +146,8 @@ def render(fid: str, panel: str | None, root: Path, out: Path,
         shutil.rmtree(work)
     (work / "data").mkdir(parents=True)
     shutil.copy(HERE / fid / f"{fid}.R", work / f"{fid}.R")
-    shutil.copy(HERE / "ggym_panel.R", work / "ggym_panel.R")
+    for shared in HERE.glob("*.R"):
+        shutil.copy(shared, work / shared.name)
     for f in fig.static:
         shutil.copy(HERE / "static" / f, work / "data" / f)
     (fill or paper_inputs.build)(fig, root, work / "data")

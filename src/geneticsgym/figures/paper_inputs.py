@@ -15,8 +15,23 @@ DATASET_LABEL = {"dd": "DDD", "asd": "ASD", "chd": "CHD", "asc": "ASC", "clinvar
 DATASET_ORDER = {d: i for i, d in enumerate(DATASET_LABEL, 1)}
 MULTIVERSE_LABEL = {**DATASET_LABEL, "genebass": "genebass", "fine_mapped": "fine-mapped",
                     "gnomad_chr20": "gnomAD (chr20)"}
-GRID_ORDER = {"asd": 1, "chd": 2, "asc": 3, "clinvar": 4, "schema": 5, "epi25": 6, "genebass": 7,
+GRID_ORDER = {"dd": 0, "asd": 1, "chd": 2, "asc": 3, "clinvar": 4, "schema": 5, "epi25": 6, "genebass": 7,
               "fine_mapped": 8, "gnomad_chr20": 9}
+# benchmark panels in the style of the preprint: dataset -> (title, metric, y axis)
+BENCH_PANELS = {"dd": ("DDD", "rate_ratio@0.95", "Rate ratio"),
+                "clinvar_balanced": ("ClinVar (balanced)", "enrichment@0.95", "Enrichment"),
+                "schema": ("SCHEMA", "enrichment@0.95", "Enrichment"),
+                "fine_mapped": ("Fine-mapped GWAS", "enrichment@0.95", "Enrichment"),
+                "asd": ("ASD", "enrichment@0.95", "Enrichment"),
+                "chd": ("CHD", "enrichment@0.95", "Enrichment"),
+                "asc": ("ASC", "enrichment@0.95", "Enrichment"),
+                "epi25": ("Epi25", "enrichment@0.95", "Enrichment"),
+                "clinvar": ("ClinVar", "enrichment@0.95", "Enrichment"),
+                "genebass": ("Genebass", "enrichment@0.95", "Enrichment"),
+                "gnomad_chr20": ("gnomAD (chr20)", "enrichment@0.95", "Enrichment"),
+                "dd_oe": ("DDD (observed / expected)", "oe@0.95", "Relative observed / expected")}
+FIG2_BENCHMARKS = ["dd", "clinvar_balanced", "schema", "fine_mapped"]
+ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "clinvar", "genebass", "gnomad_chr20", "dd_oe"]
 POPFREQ_YES = {"AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC", "gMVP", "PrimateAI-3D", "popEVE"}
 TRACKING_NAME = {"AM": "AM_score", "cadd": "cadd_score", "cpt": "cpt_score", "esm1b": "esm1b", "ESM_1v": "ESM_1v",
                  "EVE": "EVE", "gmvp": "gmvp_score", "gpn_msa": "gpn_msa_score", "mcap": "mcap_score",
@@ -64,19 +79,6 @@ def _metric_value(res: pl.DataFrame, dataset: str, metric: str) -> pl.DataFrame:
 
 
 # ------------------------------------------------------------------------------------------------ helpers
-def _cross_enrichment(res: pl.DataFrame, clinvar: str) -> pl.DataFrame:
-    """Enrichment at the top 5% per (dataset, method); ``clinvar`` is the ClinVar column (full or balanced)."""
-    names = {**DATASET_LABEL, clinvar: "ClinVar"}
-    keep = [d for d in names if d != "clinvar" or clinvar == "clinvar"]
-    d = (res.filter((pl.col("metric") == "enrichment@0.95") & pl.col("dataset").is_in(keep)
-                    & pl.col("value").is_finite())
-         .with_columns(pl.col("dataset").replace_strict(names).alias("bundle_label"),
-                       pl.col("dataset").replace_strict({**DATASET_ORDER, clinvar: DATASET_ORDER["clinvar"]},
-                                                        return_dtype=pl.Int64).alias("bundle_order")))
-    return d.sort("bundle_order", _r_order("label"), "label").select("bundle_label", "bundle_order",
-                                                                    pl.col("label").alias("model"), "value")
-
-
 def _winmatrix(pairs: pl.DataFrame, ranking: pl.DataFrame, dataset: str, labels: dict) -> pl.DataFrame:
     """Upper-triangle win matrix: row = better-ranked method, tier of its win (blank: upset or tie)."""
     r = ranking.filter(pl.col("dataset") == dataset).sort("rank", maintain_order=True)
@@ -140,6 +142,25 @@ def _ranks_long(ranks: pl.DataFrame, combos: pl.DataFrame, labels: dict) -> pl.D
         .sort("mode", "benchmark", "metric", "rank", maintain_order=True)
 
 
+def _benchmarks(root: Path, data: Path, steps: dict[str, str], datasets: list[str]) -> None:
+    """Tables of benchmark_panels.R: ``steps`` maps a merge to the fig2 step holding it; the methods are ordered by
+    their DDD rate ratio in the first."""
+    parts = []
+    for merge, step in steps.items():
+        res = _t(root, "fig2", step, "results")
+        for ds in datasets:
+            parts.append(res.filter((pl.col("dataset") == ds) & (pl.col("metric") == BENCH_PANELS[ds][1]))
+                         .select(pl.lit(merge).alias("merge"), "dataset", "method", "label", "value", "ci_low",
+                                 "ci_high"))
+    tab = pl.concat(parts)
+    first = next(iter(steps))
+    ddd = _metric_value(_t(root, "fig2", steps[first], "results"), "dd", BENCH_PANELS["dd"][1])
+    _w(tab, data, "benchmarks.tsv")
+    _w(pl.DataFrame({"dataset": datasets, "title": [BENCH_PANELS[d][0] for d in datasets],
+                     "ylab": [BENCH_PANELS[d][2] for d in datasets]}), data, "panels.tsv")
+    _w(ddd.sort("value", descending=True).select("label"), data, "method_order.tsv")
+
+
 def _shapley_csv(root: Path) -> pl.DataFrame:
     s = _t(root, "fig4", "shapley", "shapley")
     wide = s.pivot(on="feature", index="method", values="value")
@@ -168,11 +189,7 @@ def fig1(root: Path, data: Path) -> None:
 
 def fig2(root: Path, data: Path) -> None:
     res = _t(root, "fig2", "enrichment", "results")
-    labels = _labels(root)
-    _w(_cross_enrichment(res, "clinvar_balanced"), data, "cross_enrichment_at_0p95.tsv")
-    _w(_cross_enrichment(res, "clinvar"), data, "cross_enrichment_full.tsv")
-    _w(_winmatrix(_t(root, "fig2", "h2h", "pairs"), _t(root, "fig2", "h2h", "ranking"), "dd", labels), data,
-       "panelB_ddd_winmatrix.tsv")
+    _benchmarks(root, data, {"outer": "benchmarks_outer"}, FIG2_BENCHMARKS)
     x = _metric_value(res, "clinvar_balanced", "enrichment@0.95").select("method", "label", pl.col("value").alias("x"))
     y = _metric_value(res, "dd", "enrichment@0.95").select("method", pl.col("value").alias("y"))
     c = x.join(y, on="method").sort("x", descending=True)
@@ -307,8 +324,21 @@ def _grid(root: Path, clinvar: str, datasets: list[str]) -> pl.DataFrame:
 
 
 def ed5(root: Path, data: Path) -> None:
+    _benchmarks(root, data, {"outer": "benchmarks_outer"}, ED5_BENCHMARKS)
+
+
+def supp1(root: Path, data: Path) -> None:
+    _benchmarks(root, data, {"outer": "benchmarks_all_methods"}, FIG2_BENCHMARKS + ED5_BENCHMARKS)
+
+
+def supp2(root: Path, data: Path) -> None:
+    _benchmarks(root, data, {"outer": "benchmarks_outer", "inner": "benchmarks_inner"},
+                FIG2_BENCHMARKS + ED5_BENCHMARKS)
+
+
+def supp3(root: Path, data: Path) -> None:
     others = ["asd", "chd", "asc", "schema", "epi25", "genebass", "fine_mapped", "gnomad_chr20"]
-    _w(_grid(root, "clinvar_balanced", ["clinvar_balanced", *others]), data, "winmatrix_grid.tsv")
+    _w(_grid(root, "clinvar_balanced", ["dd", "clinvar_balanced", *others]), data, "winmatrix_grid.tsv")
     _w(_grid(root, "clinvar", ["clinvar", *others]), data, "winmatrix_grid_full.tsv")
 
 
@@ -367,7 +397,7 @@ def ed10(root: Path, data: Path) -> None:
 
 
 BUILDERS = {name: fn for name, fn in globals().items() if name[:3] in ("fig", "ed1", "ed2", "ed3", "ed4", "ed5",
-                                                                        "ed6", "ed7", "ed8", "ed9")
+                                                                        "ed6", "ed7", "ed8", "ed9", "sup")
             and callable(fn) and name[-1].isdigit()}
 
 

@@ -93,39 +93,13 @@ pF <- scatter(bal, "within_gene", "variant",
               "Balanced ClinVar variant enrichment @5%", "F")
 
 # ------------------------------------------------------------------ C,D panels
-comp_levels <- c("gene_only", "within_only", "both", "neither")
-comp_labs <- c(gene_only = "between-gene only", within_only = "within-gene only",
-               both = "both axes (overlap)", neither = "interaction (neither alone)")
-comp_cols <- setNames(c("#2E6CA4", "#E1A730", "#3B7A57", "#9B59B6"), comp_levels)
-# All evaluated methods except SIFT: SIFT's FPR (~14%, ~4x the next) is a pure
-# within-gene outlier that compresses the x-scale and dominates any variance
-# summary, so it is dropped from these decomposition panels.
+# All evaluated methods except SIFT, as in Figure 3c,d.
+source(file.path(here, "decomp_bars.R"))
 dec <- read_tsv(file.path(DATA, "fpr_exact_gw_decomp.tsv"), show_col_types = FALSE) |>
   filter(model != "SIFT")
-
-stack <- function(metric, xlab, tag, sort_desc) {
-  sub <- dec |> filter(.data$metric == !!metric)
-  ord <- sub |> arrange(if (sort_desc) desc(total) else total)
-  sub$model <- factor(sub$model, levels = ord$model)
-  long <- sub |> select(model, all_of(comp_levels)) |>
-    pivot_longer(-model, names_to = "comp", values_to = "value") |>
-    mutate(comp = factor(comp, levels = rev(comp_levels)))
-  ggplot(long, aes(value, model, fill = comp)) +
-    geom_col(width = 0.72, colour = "white", linewidth = 0.2) +
-    scale_fill_manual(values = comp_cols, breaks = comp_levels, labels = comp_labs,
-                      name = "Decomposition", guide = guide_legend(nrow = 1)) +
-    scale_x_continuous(expand = expansion(mult = c(0, 0.02)),
-                       labels = label_percent(accuracy = 0.1)) +
-    labs(x = xlab, y = NULL, tag = tag) +
-    theme_classic(base_size = 11) +
-    theme(plot.tag = element_text(face = "bold", size = 13),
-          plot.tag.position = "topleft",
-          axis.title = element_text(size = 13.5),
-          axis.text = element_text(size = 11.5))
-}
-
-pC <- stack("FPR", "FPR @ top 5% (selected negatives)", "C", sort_desc = TRUE)
-pD <- stack("TPR", "TPR @ top 5% (selected positives)", "D", sort_desc = FALSE)
+ord <- tpr_share_order(dec)
+pC <- decomp_bars(dec, "FPR", "Share of the FPR @ top 5% (FPR at right)", "C", ord)
+pD <- decomp_bars(dec, "TPR", "Share of the TPR @ top 5% (TPR at right)", "D", ord)
 
 # ----------------------------------------------------------------- assemble
 # Top row: enrichment scatters (A,B) with the shared "Training labels" legend.

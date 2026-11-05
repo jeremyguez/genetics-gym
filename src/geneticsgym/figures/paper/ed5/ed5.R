@@ -1,103 +1,23 @@
 #!/usr/bin/env Rscript
-# Extended Data Figure 3: head-to-head win matrices for 9 benchmarks (3x3).
+# Extended Data Figure 5: the benchmarks not shown in Figure 2a-d, in the same style: the six methods of the
+# preprint at their top-5% cutoff with 95% CIs, outer merge, ordered by their DDD rate ratio. The last panel is
+# DDD again, measured by the observed / expected ratio of de novo variants instead of the rate ratio.
 #
-# Reads ONLY from ./data/winmatrix_grid.tsv and rebuilds a 3x3 grid of
-# head-to-head "win matrices" (one per benchmark, all 10 minus DDD which lives
-# in Figure 2 panel B), independent of the rest of the repo. See
-# extended_data_figure3_repro.md for the provenance of the data file.
-#
-# Each matrix: rows/cols are the 17 methods ordered by the Copeland leaderboard
-# (rank 1 = best, top-left). Upper triangle only; cell = the row method's
-# outcome vs the column method on enrichment @ top 5% (paired one-sided test).
-#
-# Usage:    Rscript make_extended_data_figure3.R [--no-gnomad]
-# Requires: ggplot2, patchwork, readr.
-# Outputs:  extended_data_figure3.{png,pdf} beside this script
-#           (extended_data_figure3_no_gnomad.* with --no-gnomad: 8 matrices).
-
-suppressPackageStartupMessages({
-  library(readr); library(ggplot2); library(patchwork)
-})
+# Reads ONLY from ./data/ (copied alongside this script).
+# Requires: ggplot2, patchwork, readr, dplyr.
+# Outputs:  extended_data_figure5.{png,pdf} beside this script.
 
 here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           grep("^--file=", commandArgs(FALSE), value = TRUE)))),
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "benchmark_panels.R"))
 
-theme_gg_eval <- function(base_size = 11) {
-  theme_classic(base_size = base_size) +
-    theme(
-      axis.line  = element_line(colour = "black", linewidth = 0.4),
-      axis.ticks = element_line(colour = "black", linewidth = 0.4),
-      axis.text  = element_text(colour = "black"),
-      plot.title = element_text(face = "plain", size = base_size, hjust = 0.5)
-    )
-}
+plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = 11)
+final <- wrap_plots(plots, ncol = 4, guides = "collect") & theme(legend.position = "right")
 
-TIER_COLS <- c("***" = "#08519C", "**" = "#4292C6", "*" = "#C6DBEF", "ns" = "grey80")
-TIER_LEVELS <- c("***", "**", "*", "ns")
-
-df <- read_tsv(file.path(DATA, "winmatrix_grid.tsv"), show_col_types = FALSE,
-               na = character())
-df$tier[df$tier == ""] <- NA
-# Balanced ClinVar (this directory's run) goes last (panel I); full ClinVar comes from Paper/.
-is_bal <- df$bench == "ClinVar"
-df$bench[is_bal] <- "ClinVar balanced"
-df$bench_order[is_bal] <- 9.5
-full <- read_tsv(file.path(DATA, "winmatrix_grid_full.tsv"),
-                 show_col_types = FALSE, na = character())
-full <- full[full$bench == "ClinVar", ]
-full$tier[full$tier == ""] <- NA
-df <- rbind(df, full)
-NO_GNOMAD <- "--no-gnomad" %in% commandArgs(TRUE)
-if (NO_GNOMAD) df <- df[!grepl("^gnomAD", df$bench), ]
-SUFFIX <- if (NO_GNOMAD) "_no_gnomad" else ""
-
-one_matrix <- function(bench) {
-  d <- df[df$bench == bench, ]
-  ord <- unique(rbind(
-    data.frame(label = d$row_label, rank = d$row_rank),
-    data.frame(label = d$col_label, rank = d$col_rank)))
-  ord <- ord[order(ord$rank), ]
-  lev <- ord$label
-  d$row_label <- factor(d$row_label, levels = rev(lev))
-  d$col_label <- factor(d$col_label, levels = lev)
-  d$tier <- factor(d$tier, levels = TIER_LEVELS)
-  ggplot(d, aes(x = col_label, y = row_label, fill = tier)) +
-    # show.legend = TRUE keeps a key for tiers absent from this panel, so every
-    # panel yields the same legend and guides = "collect" merges them into one.
-    geom_tile(colour = "white", linewidth = 0.3, show.legend = TRUE) +
-    scale_fill_manual(values = TIER_COLS, na.value = "white",
-                      breaks = TIER_LEVELS,
-                      labels = c("p < 0.001", "p < 0.01", "p < 0.05", "n.s."),
-                      name = "Row outperforms column", drop = FALSE) +
-    coord_fixed() +
-    labs(x = NULL, y = NULL, title = bench) +
-    theme_gg_eval(base_size = 12) +
-    theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 10),
-          axis.text.y = element_text(size = 10),
-          plot.title = element_text(size = 14),
-          axis.line = element_blank(), axis.ticks = element_blank())
-}
-
-benches <- unique(df[order(df$bench_order), ]$bench)
-plots <- lapply(benches, one_matrix)
-
-fig <- wrap_plots(plots, ncol = 3, guides = "collect") +
-  plot_annotation(
-    tag_levels = "A",
-    title = "Head-to-head win matrices \u2014 enrichment @ top 5% (alpha = 0.05)",
-    theme = theme(plot.title = element_text(hjust = 0.5, size = 16),
-                  plot.tag = element_text(face = "bold", size = 16))
-  ) & theme(legend.position = "bottom",
-            legend.title = element_text(size = 13),
-            legend.text = element_text(size = 12))
-
-out_stem <- paste0("extended_data_figure3", SUFFIX)
 source(file.path(here, "ggym_panel.R")); ggym_panel()
-ggsave(file.path(here, paste0(out_stem, ".png")), fig,
-       width = 18, height = 19, dpi = 150)
-ggsave(file.path(here, paste0(out_stem, ".pdf")), fig,
-       width = 18, height = 19, device = cairo_pdf)
-cat(sprintf("Wrote %s.png and .pdf\n", out_stem))
+ggsave(file.path(here, "extended_data_figure5.png"), final, width = 13, height = 6.5, dpi = 150)
+ggsave(file.path(here, "extended_data_figure5.pdf"), final, width = 13, height = 6.5)
+cat("Wrote extended_data_figure5.png and .pdf\n")

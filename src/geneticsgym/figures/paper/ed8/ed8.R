@@ -40,12 +40,9 @@ d <- read_tsv(file.path(DATA, "num_denom_decomp.tsv"), show_col_types = FALSE) |
   mutate(numerator = both + gene_only + within_only + neither,
          rate = numerator / n_total)
 
-# Per-metric model orders ("best" at top):
-#  - A,C (FPR/benign): by benign selected (numerator) descending -> fewest
-#    selected benign (best specificity) on top.
-#  - B,D (TPR/pathogenic): by TPR rate ascending -> highest sensitivity on top.
-ord_tpr <- d |> filter(metric == "TPR") |> arrange(rate) |> pull(model)
-ord_fpr <- d |> filter(metric == "FPR") |> arrange(desc(numerator)) |> pull(model)
+# Every panel in the order of Figure 3c,d: between-gene-only share of the TPR, largest at the top.
+ord_tpr <- d |> filter(metric == "TPR") |> arrange(gene_only / numerator) |> pull(model)
+ord_fpr <- ord_tpr
 
 # ---- numerator panels (decomposed stacked counts) ----
 num_panel <- function(metric_, title, tag, ord) {

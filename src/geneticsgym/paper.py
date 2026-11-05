@@ -85,6 +85,9 @@ def _fig2(v):
                                                 metrics="enrichment@0.95,rate_ratio@0.95,oe@0.95", vs="none",
                                                 merge=merge)
                  for merge in ("outer", "inner")}
+    old_style["benchmarks_all_methods"] = partial(gg.bench, "all", datasets=ds + ",dd_oe,asd_oe,chd_oe",
+                                                  metrics="enrichment@0.95,rate_ratio@0.95,oe@0.95", vs="none",
+                                                  merge="outer")
     return {**old_style,
             "enrichment": lambda out, **kw: gg.bench("all", datasets=ds, metrics="enrichment@0.95", vs="none",
                                                      out=out, **kw),
@@ -191,7 +194,8 @@ PANELS = [
     Panel("fig1", "Fig. 1, ED1: multiverse ranking (full and balanced ClinVar)", False, _fig1,
           per_variant=("multiverse", "multiverse_balanced")),
     Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2,
-          per_variant=("enrichment", "h2h", "rank_outer", "rank_inner", "benchmarks_outer", "benchmarks_inner")),
+          per_variant=("enrichment", "h2h", "rank_outer", "rank_inner", "benchmarks_outer", "benchmarks_inner",
+                       "benchmarks_all_methods")),
     Panel("fig3", "Fig. 3, ED8: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
     Panel("ed3", "ED3: gene-level ascertainment of ClinVar (publications, LOEUF; full bundle)", True, _ed3),
     Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4,

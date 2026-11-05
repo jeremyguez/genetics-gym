@@ -1,0 +1,50 @@
+#!/usr/bin/env Rscript
+# Supplementary figure: inner versus outer merge for the six methods of Figure 2a-d and Extended Data Figure 5.
+#   A-L  every benchmark with the inner merge (only the variants scored by all six methods), same style and
+#        method order as the outer panels of Figure 2a-d and Extended Data Figure 5
+#   M    change of each method's value from the outer to the inner merge, per benchmark; above each benchmark,
+#        the largest change of a method's rank among the six
+#
+# Reads ONLY from ./data/ (copied alongside this script).
+# Requires: ggplot2, patchwork, readr, dplyr.
+# Outputs:  supplementary_figure_inner_outer.{png,pdf} beside this script.
+
+here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
+          grep("^--file=", commandArgs(FALSE), value = TRUE)))),
+          error = function(e) ".")
+if (length(here) == 0 || here == "") here <- "."
+DATA <- file.path(here, "data")
+source(file.path(here, "benchmark_panels.R"))
+
+b <- read_benchmarks(DATA)
+plots <- bench_panels(b, "inner", base_size = 11)
+
+delta <- b$tab |>
+  select(merge, dataset, label, value) |>
+  tidyr::pivot_wider(names_from = merge, values_from = value) |>
+  group_by(dataset) |>
+  mutate(change = inner / outer - 1,
+         rank_shift = abs(rank(-inner, ties.method = "min") - rank(-outer, ties.method = "min"))) |>
+  ungroup() |>
+  left_join(b$panels |> select(dataset, title), by = "dataset") |>
+  mutate(title = factor(title, levels = b$panels$title), label = factor(label, levels = b$order))
+shift <- delta |> group_by(title) |> summarise(max_shift = max(rank_shift), .groups = "drop")
+pM <- ggplot(delta, aes(title, change, colour = label)) +
+  geom_hline(yintercept = 0, linetype = "dashed", linewidth = 0.4) +
+  geom_point(position = position_dodge(width = 0.6), size = 2.2) +
+  geom_text(data = shift, aes(title, Inf, label = paste0("max rank\nshift: ", max_shift)), inherit.aes = FALSE,
+            vjust = 1.1, size = 3, lineheight = 0.9) +
+  scale_colour_manual(values = SIX_COLOURS, limits = b$order, name = "Method") +
+  scale_y_continuous(labels = scales::label_percent(accuracy = 1), expand = expansion(mult = c(0.05, 0.25))) +
+  labs(x = NULL, y = "Inner vs outer merge\n(change of the value)", tag = "M") +
+  theme_classic(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1), plot.tag = element_text(face = "bold", size = 14),
+        legend.position = "none")
+
+grid <- wrap_plots(plots, ncol = 4, guides = "collect") & theme(legend.position = "right")
+final <- wrap_elements(full = grid) / pM + plot_layout(heights = c(3, 1.1))
+
+source(file.path(here, "ggym_panel.R")); ggym_panel()
+ggsave(file.path(here, "supplementary_figure_inner_outer.png"), final, width = 13, height = 14, dpi = 150)
+ggsave(file.path(here, "supplementary_figure_inner_outer.pdf"), final, width = 13, height = 14)
+cat("Wrote supplementary_figure_inner_outer.png and .pdf\n")
