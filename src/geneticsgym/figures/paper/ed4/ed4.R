@@ -78,7 +78,7 @@ panel_meanrank <- function() {
     scale_x_reverse(breaks = seq(1, n_methods, by = max(1, floor(n_methods / 5)))) +
     scale_y_discrete(limits = rev) +
     labs(title = NULL,
-         x = sprintf("Median rank across %d benchmarks (95%% CI)", N_BENCH),
+         x = sprintf("Mean rank across %d benchmarks (95%% CI)", N_BENCH),
          y = NULL, tag = "C") +
     theme_gg_eval(base_size = BS) +
     theme(aspect.ratio = NULL) + tag_theme
