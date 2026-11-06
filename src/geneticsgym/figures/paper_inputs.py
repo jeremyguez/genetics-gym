@@ -18,7 +18,7 @@ MULTIVERSE_LABEL = {**DATASET_LABEL, "genebass": "genebass", "fine_mapped": "fin
 GRID_ORDER = {"dd": 0, "asd": 1, "chd": 2, "asc": 3, "clinvar": 4, "schema": 5, "epi25": 6, "genebass": 7,
               "fine_mapped": 8, "gnomad_chr20": 9}
 # benchmark panels in the style of the preprint: dataset -> (title, metric, y axis)
-BENCH_PANELS = {"dd": ("DDD", "rate_ratio@0.95", "Rate ratio"),
+BENCH_PANELS = {"dd": ("DDD", "enrichment@0.95", "Enrichment"),
                 "clinvar_balanced": ("ClinVar (balanced)", "enrichment@0.95", "Enrichment"),
                 "schema": ("SCHEMA", "enrichment@0.95", "Enrichment"),
                 "fine_mapped": ("Fine-mapped GWAS", "enrichment@0.95", "Enrichment"),
@@ -30,8 +30,8 @@ BENCH_PANELS = {"dd": ("DDD", "rate_ratio@0.95", "Rate ratio"),
                 "genebass": ("Genebass", "enrichment@0.95", "Enrichment"),
                 "gnomad_chr20": ("gnomAD (chr20)", "enrichment@0.95", "Enrichment"),
                 "dd_oe": ("DDD (observed / expected)", "oe@0.95", "Relative observed / expected")}
-FIG2_BENCHMARKS = ["dd", "clinvar_balanced", "schema", "fine_mapped"]
-ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "clinvar", "genebass", "gnomad_chr20", "dd_oe"]
+FIG2_BENCHMARKS = ["dd", "schema", "clinvar", "clinvar_balanced", "fine_mapped"]
+ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "genebass", "gnomad_chr20", "dd_oe"]
 POPFREQ_YES = {"AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC", "gMVP", "PrimateAI-3D", "popEVE"}
 TRACKING_NAME = {"AM": "AM_score", "cadd": "cadd_score", "cpt": "cpt_score", "esm1b": "esm1b", "ESM_1v": "ESM_1v",
                  "EVE": "EVE", "gmvp": "gmvp_score", "gpn_msa": "gpn_msa_score", "mcap": "mcap_score",
@@ -144,7 +144,7 @@ def _ranks_long(ranks: pl.DataFrame, combos: pl.DataFrame, labels: dict) -> pl.D
 
 def _benchmarks(root: Path, data: Path, steps: dict[str, str], datasets: list[str]) -> None:
     """Tables of benchmark_panels.R: ``steps`` maps a merge to the fig2 step holding it; the methods are ordered by
-    their DDD rate ratio in the first."""
+    their DDD enrichment in the first."""
     parts = []
     for merge, step in steps.items():
         res = _t(root, "fig2", step, "results")
@@ -183,8 +183,7 @@ def fig1(root: Path, data: Path) -> None:
                  pl.col("worst").alias("worst_rank"), pl.col("median").alias("median_rank"),
                  pl.col("mean").round(2).alias("mean_rank"), "n_combos").sort("median_rank", "best_rank"),
        data, "multiverse_ranks_summary_h2h_sig_no_gnomad.tsv")
-    _w(_coverage_metrics(_t(root, "fig2", "enrichment", "results"), "clinvar", "enrichment@0.95"), data,
-       "clinvar_coverage_metrics.tsv")
+    _w(_t(root, "ed3", "ascertainment", "gene_baselines"), data, "gene_baselines.tsv")
 
 
 def fig2(root: Path, data: Path) -> None:
@@ -198,11 +197,6 @@ def fig2(root: Path, data: Path) -> None:
                 pl.when(pl.col("label").is_in(POPFREQ_YES)).then(pl.lit("Trained on allele freq."))
                 .otherwise(pl.lit("Not trained on allele freq.")).alias("popfreq")),
        data, "panelC_clinvar_ddd_enrichment5.tsv")
-    d = _metric_value(res, "dd", "enrichment@0.95")
-    tot = d["n_pos"].max() + d["n_neg"].max()
-    _w(d.select(pl.col("method").alias("score"), pl.col("label").alias("model"), pl.col("value").alias("enrichment"),
-                ((pl.col("n_pos") + pl.col("n_neg")) / tot).alias("coverage")).sort("enrichment", descending=True),
-       data, "panelD_ddd_enrichment_coverage.tsv")
 
 
 def fig3(root: Path, data: Path) -> None:
@@ -269,8 +263,6 @@ def ed1(root: Path, data: Path) -> None:
     labels = _labels(root, "fig1", "multiverse")
     _w(_ranks_long(_t(root, "fig1", "multiverse", "ranks"), _t(root, "fig1", "multiverse", "combos"), labels), data,
        "h2h_multiverse_ranks_long.tsv")
-    _w(_coverage_metrics(_t(root, "ed4", "ddd_rate_ratio_auc", "results"), "dd", "auroc"), data,
-       "ddd_coverage_metrics.tsv")
 
 
 def ed2(root: Path, data: Path) -> None:
@@ -334,6 +326,18 @@ def supp1(root: Path, data: Path) -> None:
 def supp2(root: Path, data: Path) -> None:
     _benchmarks(root, data, {"outer": "benchmarks_outer", "inner": "benchmarks_inner"},
                 FIG2_BENCHMARKS + ED5_BENCHMARKS)
+
+
+def supp4(root: Path, data: Path) -> None:
+    res = _t(root, "fig2", "enrichment", "results")
+    _w(_coverage_metrics(res, "clinvar", "enrichment@0.95"), data, "clinvar_coverage_metrics.tsv")
+    _w(_coverage_metrics(_t(root, "ed4", "ddd_rate_ratio_auc", "results"), "dd", "auroc"), data,
+       "ddd_coverage_metrics.tsv")
+    d = _metric_value(res, "dd", "enrichment@0.95")
+    tot = d["n_pos"].max() + d["n_neg"].max()
+    _w(d.select(pl.col("method").alias("score"), pl.col("label").alias("model"), pl.col("value").alias("enrichment"),
+                ((pl.col("n_pos") + pl.col("n_neg")) / tot).alias("coverage")).sort("enrichment", descending=True),
+       data, "panelD_ddd_enrichment_coverage.tsv")
 
 
 def supp3(root: Path, data: Path) -> None:

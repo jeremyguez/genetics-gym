@@ -5,12 +5,12 @@
 # Self-contained: reads ONLY ./data/num_denom_decomp.tsv (see
 # extended_data_figure7_repro.md for provenance) and re-plots a 2x2 grid for the
 # same methods shown in Figure 3 panels C/D (all evaluated methods except SIFT).
-# Columns match the main figure: left = false/benign (FPR), right = true/pathogenic (TPR):
-#   A  Numerator  - benign variants selected @ top 5% (drives FPR),
+# Columns match the main figure: left = true/pathogenic (TPR), right = false/benign (FPR):
+#   A  Numerator  - pathogenic variants selected @ top 5% (drives TPR),
 #                   stacked by the exact between/within decomposition
-#   B  Numerator  - pathogenic variants selected @ top 5% (drives TPR), same stacks
-#   C  Denominator- benign variants in cohort (per-method coverage)
-#   D  Denominator- pathogenic variants in cohort (per-method coverage)
+#   B  Numerator  - benign variants selected @ top 5% (drives FPR), same stacks
+#   C  Denominator- pathogenic variants in cohort (per-method coverage)
+#   D  Denominator- benign variants in cohort (per-method coverage)
 #
 # Usage:   Rscript make_extended_data_figure7.R
 # Requires: ggplot2, patchwork, readr, dplyr, tidyr, scales.
@@ -82,10 +82,10 @@ den_panel <- function(metric_, title, tag, fill, ord) {
           axis.title = element_text(size = 12), axis.text = element_text(size = 11))
 }
 
-pA <- num_panel("FPR", "Benign selected (drives FPR)", "A", ord_fpr)
-pB <- num_panel("TPR", "Pathogenic selected (drives TPR)", "B", ord_tpr)
-pC <- den_panel("FPR", "Benign in cohort (coverage)", "C", neg_col, ord_fpr)
-pD <- den_panel("TPR", "Pathogenic in cohort (coverage)", "D", pos_col, ord_tpr)
+pA <- num_panel("TPR", "Pathogenic selected (drives TPR)", "A", ord_tpr)
+pB <- num_panel("FPR", "Benign selected (drives FPR)", "B", ord_fpr)
+pC <- den_panel("TPR", "Pathogenic in cohort (coverage)", "C", pos_col, ord_tpr)
+pD <- den_panel("FPR", "Benign in cohort (coverage)", "D", neg_col, ord_fpr)
 
 final <- (pA | pB) / (pC | pD) +
   plot_layout(guides = "collect") &

@@ -13,8 +13,8 @@
 #
 #   A  between-gene enrichment (gene mean)  vs  ClinVar variant enrichment@5%   (outer, VSM2)
 #   B  within-gene enrichment               vs  ClinVar variant enrichment@5%   (outer, VSM2)
-#   C  ClinVar FPR : exact between/within decomposition (all methods except SIFT, VSM2)
-#   D  ClinVar TPR : exact between/within decomposition (all methods except SIFT, VSM2)
+#   C  ClinVar TPR : exact between/within decomposition, as shares of the TPR (all methods except SIFT)
+#   D  ClinVar FPR : same for the FPR, in the order of C
 #
 # The ProteinGym-vs-ClinVar Spearman scatters (former panels A/B) moved to
 # Extended Data Figure 6.
@@ -98,8 +98,8 @@ source(file.path(here, "decomp_bars.R"))
 dec <- read_tsv(file.path(DATA, "fpr_exact_gw_decomp.tsv"), show_col_types = FALSE) |>
   filter(model != "SIFT")
 ord <- tpr_share_order(dec)
-pC <- decomp_bars(dec, "FPR", "Share of the FPR @ top 5% (FPR at right)", "C", ord)
-pD <- decomp_bars(dec, "TPR", "Share of the TPR @ top 5% (TPR at right)", "D", ord)
+pC <- decomp_bars(dec, "TPR", "Share of the TPR @ top 5% (TPR at right)", "C", ord)
+pD <- decomp_bars(dec, "FPR", "Share of the FPR @ top 5% (FPR at right)", "D", ord)
 
 # ----------------------------------------------------------------- assemble
 # Top row: enrichment scatters (A,B) with the shared "Training labels" legend.

@@ -347,110 +347,13 @@ panel_A <- function() {
 }
 
 # --------------------------------------------------------------------------- #
-# Panel D — DDD variant-level coverage (counterpart of main-text Figure 1D,
-# which shows the same lollipop for ClinVar; same source = h2h multiverse outer)
-# --------------------------------------------------------------------------- #
-# Stem-resolved publication labels (mirrors gg_eval figures_r io.R / Fig 1D).
-default_score_label <- function(score) {
-  m <- c(
-    # legacy VSM percentile stems
-    "AM_score" = "AlphaMissense", "ESM_1v" = "ESM-1v", "esm1b" = "ESM-1b",
-    "EVE" = "EVE", "popEVE" = "popEVE", "cpt_score" = "CPT",
-    "gpn_msa_score" = "GPN-MSA", "MisFit_D_score" = "MisFit-D",
-    "MisFit_S_score" = "MisFit-S", "gmvp_score" = "gMVP",
-    "mcap_score" = "M-CAP", "score_PAI3D" = "PrimateAI-3D",
-    "cadd_score" = "CADD", "mpc_score" = "MPC",
-    "polyphen_score" = "PolyPhen-2", "sift_score" = "SIFT",
-    "phylop" = "phyloP",
-    # VSM2 raw bare-score columns (merge_v2)
-    "AM" = "AlphaMissense", "cpt" = "CPT", "gpn_msa" = "GPN-MSA",
-    "MisFit_D" = "MisFit-D", "MisFit_S" = "MisFit-S", "gmvp" = "gMVP",
-    "mcap" = "M-CAP", "PAI3D" = "PrimateAI-3D", "cadd" = "CADD",
-    "mpc" = "MPC", "polyphen" = "PolyPhen-2", "sift" = "SIFT"
-  )
-  suffixes <- c("_percentile_with_anchor", "_anchor_percentile", "_percentile")
-  resolve_one <- function(s) {
-    if (s %in% names(m)) return(unname(m[s]))
-    stem <- s
-    for (suf in suffixes) if (endsWith(s, suf)) { stem <- substr(s, 1, nchar(s) - nchar(suf)); break }
-    if (stem %in% names(m)) unname(m[stem]) else s
-  }
-  vapply(score, resolve_one, character(1))
-}
-
-panel_D <- function() {
-  metrics <- read_tsv(file.path(DATA, "ddd_coverage_metrics.tsv"),
-                      show_col_types = FALSE, na = c("", "NA", "NaN", "nan"))
-  eval_name <- metrics$eval[1]
-
-  df <- metrics %>%
-    filter(eval == eval_name, stat %in% c("auc", "auprc", "pauc")) %>%
-    filter(is.finite(n_pos) & is.finite(n_neg)) %>%
-    group_by(score) %>% slice(1) %>% ungroup() %>%
-    select(score, n_pos, n_neg)
-
-  total_pos <- max(df$n_pos, na.rm = TRUE)
-  total_neg <- max(df$n_neg, na.rm = TRUE)
-  df <- df %>% mutate(pos_cov = n_pos / total_pos, neg_cov = n_neg / total_neg,
-                      label = default_score_label(score),
-                      ord = 0.5 * (pos_cov + neg_cov))
-
-  lev <- df %>% arrange(ord) %>% pull(label)  # worst at bottom -> best on top
-  long <- bind_rows(
-    df %>% transmute(label, value = pos_cov, class = "Cases"),
-    df %>% transmute(label, value = neg_cov, class = "Controls")
-  ) %>%
-    mutate(label = factor(label, levels = lev),
-           class = factor(class, levels = c("Cases", "Controls")))
-
-  vals <- long$value[is.finite(long$value)]
-  data_min <- min(vals); data_max <- max(vals)
-  data_range <- max(data_max - data_min, 1e-4)
-  pad <- 0.08 * data_range
-  y_lo <- max(0, data_min - pad)
-  y_hi <- min(1, max(data_max + pad, 1.0 + pad))
-
-  # Explicit per-class horizontal offset instead of position_dodge (which tilts
-  # the geom_segment sticks); keeps the sticks parallel. Mirrors Figure 1D.
-  off <- 0.55 / 4
-  long <- long %>%
-    mutate(xpos = as.numeric(label) + ifelse(class == "Cases", -off, off))
-
-  ggplot(long, aes(x = xpos, y = value, colour = class)) +
-    geom_segment(aes(xend = xpos, y = y_lo, yend = value),
-                 linewidth = 0.5, alpha = 0.55) +
-    geom_point(size = 2.6) +
-    geom_hline(yintercept = 1.0, linetype = "dashed", colour = "grey50", linewidth = 0.4) +
-    scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
-    scale_x_continuous(breaks = seq_along(lev), labels = lev) +
-    scale_colour_manual(values = c("Cases" = "#D55E00", "Controls" = "#0072B2"),
-                        name = NULL) +
-    coord_flip(ylim = c(y_lo, y_hi)) +
-    labs(title = NULL, x = NULL,
-         y = "Coverage in DDD (% of best-covered method)",
-         caption = sprintf("Cases n = %d, controls n = %d",
-                           as.integer(total_pos), as.integer(total_neg))) +
-    theme_classic(base_size = 19) +
-    theme(
-      axis.text    = element_text(size = 16),
-      axis.title.x = element_text(size = 18),
-      plot.caption = element_text(size = 14),
-      legend.position = c(0.90, 0.02),
-      legend.justification = c("right", "bottom"),
-      legend.text = element_text(size = 16),
-      legend.key.size = unit(0.8, "cm"),
-      legend.background = element_rect(fill = scales::alpha("white", 0.9), colour = NA)
-    )
-}
-
-# --------------------------------------------------------------------------- #
-# Assemble: 2x2 grid  (A resources | B axis effects) / (C ordination | D DDD)
+# Assemble: (A resources | B axis effects) / (C ordination)
 # --------------------------------------------------------------------------- #
 ms <- ms_load()
 tagit <- function(p, t) p + labs(tag = t) +
   theme(plot.tag = element_text(face = "bold", size = 28))
 pA <- tagit(panel_A(), "A"); pB <- tagit(panel_B(ms), "B")
-pC <- tagit(panel_C(ms), "C"); pD <- tagit(panel_D(), "D")
+pC <- tagit(panel_C(ms), "C")
 
 # A and D carry long y-axis tick labels. In a 2x2 patchwork the column is shared
 # (A above C, B above D), so patchwork reserves one wide left gutter per column
@@ -458,7 +361,7 @@ pC <- tagit(panel_C(ms), "C"); pD <- tagit(panel_D(), "D")
 # (short) axis. wrap_elements() makes each ROW an independent grob -> no column
 # sharing across rows, so each y-axis title sits next to its own axis.
 final <- wrap_elements(full = (pA | pB)) /
-         wrap_elements(full = (pC | pD)) +
+         wrap_elements(full = (plot_spacer() | pC | plot_spacer()) + plot_layout(widths = c(0.5, 1, 0.5))) +
   plot_layout(heights = c(1, 1.05))
 
 out_stem <- paste0("extended_data_figure1", SUFFIX)

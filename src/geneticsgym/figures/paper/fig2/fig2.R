@@ -4,10 +4,10 @@
 #
 # Reads ONLY from ./data/ (copied alongside this script).
 #
-#   A-D  DDD (rate ratio), balanced ClinVar, SCHEMA, fine-mapped GWAS (enrichment): the six methods of the
-#        preprint at their top-5% cutoff with 95% CIs, outer merge, ordered by their DDD rate ratio
-#   E    ClinVar (balanced) enrichment@5% vs DDD enrichment@5%, coloured by allele-freq training
-#   F    DDD enrichment@5% vs benchmark coverage
+#   A-E  enrichment on DDD, SCHEMA, ClinVar, balanced ClinVar and fine-mapped GWAS: the six methods of the
+#        preprint at their top-5% cutoff with 95% CIs, outer merge, ordered by their DDD enrichment
+#   F    ClinVar (balanced) enrichment@5% vs DDD enrichment@5%, coloured by allele-freq training
+# (DDD enrichment vs coverage, formerly panel D, is in the supplementary coverage figure)
 #
 # Requires: ggplot2, ggrepel, patchwork, readr, dplyr, tidyr, scales.
 # Outputs:  figure2.{png,pdf} beside this script.
@@ -57,7 +57,7 @@ classify_popfreq <- function(model) factor(
   ifelse(model %in% POPFREQ_YES, POPFREQ_LEVELS[1], POPFREQ_LEVELS[2]),
   levels = POPFREQ_LEVELS)
 
-# ================================================================= C scatter
+# ================================================================= F scatter
 panel_C <- function() {
   df <- read_tsv(file.path(DATA, "panelC_clinvar_ddd_enrichment5.tsv"), show_col_types = FALSE)
   df$popfreq <- classify_popfreq(df$score_label)
@@ -71,51 +71,23 @@ panel_C <- function() {
                     segment.size = 0.25, max.overlaps = Inf,
                     force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
     popfreq_scale +
-    labs(title = NULL, tag = "E",
+    labs(title = NULL, tag = "F",
          x = "Enrichment @ top 5% of scores (ClinVar balanced)",
          y = "Enrichment @ top 5% of scores (DDD)") +
     theme_gg_eval(base_size = BS) +
     theme(aspect.ratio = NULL) + tag_theme
 }
 
-# ================================================================= D coverage
-panel_D <- function() {
-  df <- read_tsv(file.path(DATA, "panelD_ddd_enrichment_coverage.tsv"), show_col_types = FALSE)
-  df$popfreq <- classify_popfreq(df$model)
-  ggplot(df, aes(x = coverage, y = enrichment)) +
-    geom_hline(yintercept = 1, linetype = "dashed", colour = "grey60", linewidth = 0.4) +
-    geom_vline(xintercept = 1, linetype = "dashed", colour = "grey60", linewidth = 0.4) +
-    geom_point(aes(colour = popfreq), size = 2.8) +
-    geom_text_repel(aes(label = model), size = 4.4, colour = "grey20",
-                    box.padding = 0.55, point.padding = 0.3,
-                    min.segment.length = 0, segment.colour = "grey60",
-                    segment.size = 0.25, max.overlaps = Inf,
-                    force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
-    popfreq_scale +
-    scale_x_continuous(labels = percent_format(accuracy = 1),
-                       expand = expansion(mult = c(0.05, 0.05))) +
-    scale_y_continuous(expand = expansion(mult = c(0.05, 0.05))) +
-    labs(title = NULL, tag = "F",
-         x = "Benchmark coverage (% of best-covered method)",
-         y = "Enrichment @ top 5% of scores (DDD)") +
-    theme_gg_eval(base_size = BS) + theme(aspect.ratio = NULL) + tag_theme
-}
-
-# ================================================================= A-D benchmarks
+# ================================================================= A-E benchmarks
 source(file.path(here, "benchmark_panels.R"))
-plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = BS - 4)
-top <- wrap_plots(plots, nrow = 1, guides = "collect") &
-  theme(legend.position = "right", legend.text = element_text(size = BS - 5),
-        legend.title = element_text(size = BS - 4)) & tag_theme
-pE <- panel_C()
-pF <- panel_D()
-# E and F share one colour key (allele-freq training), collected under the row.
-bottom <- (pE | pF) +
+plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = BS - 3)
+pF <- panel_C()
+final <- (plots[[1]] | plots[[2]]) / (plots[[3]] | plots[[4]]) / (plots[[5]] | pF) +
   plot_layout(guides = "collect") &
-  theme(legend.position = "bottom")
-final <- wrap_elements(full = top) / wrap_elements(full = bottom) + plot_layout(heights = c(0.55, 1))
+  theme(legend.position = "bottom", legend.text = element_text(size = BS - 4),
+        legend.title = element_text(size = BS - 3)) & tag_theme
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()
-ggsave(file.path(here, paste0(OUT_STEM, ".png")), final, width = 14, height = 11.5, dpi = 150)
-ggsave(file.path(here, paste0(OUT_STEM, ".pdf")), final, width = 14, height = 11.5)
+ggsave(file.path(here, paste0(OUT_STEM, ".png")), final, width = 12, height = 15.5, dpi = 150)
+ggsave(file.path(here, paste0(OUT_STEM, ".pdf")), final, width = 12, height = 15.5)
 cat(sprintf("Wrote %s.png and %s.pdf\n", OUT_STEM, OUT_STEM))

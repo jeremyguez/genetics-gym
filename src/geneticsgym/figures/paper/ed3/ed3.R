@@ -2,8 +2,8 @@
 # ClinVar ascertainment bias (exploratory, not part of the manuscript).
 #   A  concentration of cases across genes, per dataset
 #   B  mean cases per gene by constraint x publication quintile, ClinVar vs DDD
-#   C  enrichment at top 5% of gene-level-only scores (publications, LOEUF)
-#   D  methods whose gene-mean score tracks publications gain most on full ClinVar
+#   C  methods whose gene-mean score tracks publications gain most on full ClinVar
+# (the enrichment of gene-level-only scores, formerly panel C, is Figure 1d)
 # Reads data/*.tsv (build_panels.py) and method_attention.tsv (method_attention.py).
 
 suppressPackageStartupMessages({
@@ -62,22 +62,10 @@ pB <- ggplot(hm, aes(factor(pub_q), factor(loeuf_q), fill = rel)) +
                    strip.text = element_text(face = "bold"), aspect.ratio = 1)
 
 # C --------------------------------------------------------------------------
-bl <- rd("data/gene_baselines.tsv") |>
-  mutate(dataset = factor(dataset, levels = rev(names(ds_cols))))
-pC <- ggplot(bl, aes(enrichment, dataset, colour = score, group = score)) +
-  geom_vline(xintercept = 1, linetype = "dashed") +
-  geom_point(size = 2.2, position = position_dodge(width = 0.5)) +
-  scale_colour_manual(values = c("Publications" = "#C0392B", "Constraint (LOEUF)" = "#1F618D"),
-                      name = NULL) +
-  labs(x = "Enrichment at top 5% of variants (gene-level score only)", y = NULL,
-       subtitle = "A score that only knows how often a gene is cited") +
-  theme_ed + theme(legend.position = "bottom", aspect.ratio = 1)
-
-# D --------------------------------------------------------------------------
 ma <- rd("data/method_attention.tsv") |>
   mutate(popfreq = ifelse(model %in% POPFREQ_YES, "Yes", "No"))
 rho_d <- cor(ma$partial_rho_pubs_given_loeuf, ma$gain, method = "spearman")
-pD <- ggplot(ma, aes(partial_rho_pubs_given_loeuf, gain, colour = popfreq)) +
+pC <- ggplot(ma, aes(partial_rho_pubs_given_loeuf, gain, colour = popfreq)) +
   geom_hline(yintercept = 1, linetype = "dashed", colour = "grey70") +
   geom_point(size = 2) +
   geom_text_repel(aes(label = model), size = 2.4, colour = "black", seed = 1,
@@ -90,7 +78,8 @@ pD <- ggplot(ma, aes(partial_rho_pubs_given_loeuf, gain, colour = popfreq)) +
        subtitle = sprintf("Spearman rho = %.2f", rho_d)) +
   theme_ed + theme(legend.position = "bottom", aspect.ratio = 1)
 
-fig <- (pA | pB) / (pC | pD) + plot_annotation(tag_levels = "A")
+fig <- (pA | pB) / ((plot_spacer() | pC | plot_spacer()) + plot_layout(widths = c(0.5, 1, 0.5))) +
+  plot_annotation(tag_levels = "A")
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, "clinvar_bias.png"), fig, width = 12, height = 10, dpi = 200)
 ggsave(file.path(here, "clinvar_bias.pdf"), fig, width = 12, height = 10)

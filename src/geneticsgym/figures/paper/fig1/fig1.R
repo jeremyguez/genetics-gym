@@ -10,7 +10,7 @@
 #   Panel B  claims of state-of-the-art           (literature survey, opus run)
 #   Panel C  method rank sensitivity (multiverse) (this work; h2h + outer + inner,
 #            significance-filtered multiverse -- multiverse_ranks_summary_h2h_sig.tsv)
-#   Panel D  ClinVar variant-level coverage       (this work)
+#   Panel D  enrichment of gene-level-only scores (publications, LOEUF), formerly Extended Data Fig. 3c
 #
 # Usage:  Rscript make_figure1.R               # 10 benchmarks
 #         Rscript make_figure1.R --no-gnomad    # 9 benchmarks (gnomAD excluded)
@@ -293,99 +293,27 @@ panel_C <- function() {
 }
 
 # --------------------------------------------------------------------------- #
-# Panel D — ClinVar variant-level coverage (ported from plot_coverage)
+# Panel D — enrichment of scores that only know the gene (publications, LOEUF),
+# formerly Extended Data Figure 3c
 # --------------------------------------------------------------------------- #
-# Stem-resolved publication labels (mirrors gg_eval figures_r io.R).
-default_score_label <- function(score) {
-  m <- c(
-    # legacy VSM percentile stems
-    "AM_score" = "AlphaMissense", "ESM_1v" = "ESM-1v", "esm1b" = "ESM-1b",
-    "EVE" = "EVE", "popEVE" = "popEVE", "cpt_score" = "CPT",
-    "gpn_msa_score" = "GPN-MSA", "MisFit_D_score" = "MisFit-D",
-    "MisFit_S_score" = "MisFit-S", "gmvp_score" = "gMVP",
-    "mcap_score" = "M-CAP", "score_PAI3D" = "PrimateAI-3D",
-    "cadd_score" = "CADD", "mpc_score" = "MPC",
-    "polyphen_score" = "PolyPhen-2", "sift_score" = "SIFT",
-    "phylop" = "phyloP",
-    # VSM2 raw bare-score columns (merge_v2)
-    "AM" = "AlphaMissense", "cpt" = "CPT", "gpn_msa" = "GPN-MSA",
-    "MisFit_D" = "MisFit-D", "MisFit_S" = "MisFit-S", "gmvp" = "gMVP",
-    "mcap" = "M-CAP", "PAI3D" = "PrimateAI-3D", "cadd" = "CADD",
-    "mpc" = "MPC", "polyphen" = "PolyPhen-2", "sift" = "SIFT"
-  )
-  suffixes <- c("_percentile_with_anchor", "_anchor_percentile", "_percentile")
-  resolve_one <- function(s) {
-    if (s %in% names(m)) return(unname(m[s]))
-    stem <- s
-    for (suf in suffixes) if (endsWith(s, suf)) { stem <- substr(s, 1, nchar(s) - nchar(suf)); break }
-    if (stem %in% names(m)) unname(m[stem]) else s
-  }
-  vapply(score, resolve_one, character(1))
-}
-
+DS_COLS <- c("ClinVar", "ClinVar balanced", "DDD", "ASD", "CHD", "Genebass", "SCHEMA", "Epi25", "ASC")
 panel_D <- function() {
-  metrics <- read_tsv(file.path(DATA, "clinvar_coverage_metrics.tsv"),
-                      show_col_types = FALSE, na = c("", "NA", "NaN", "nan"))
-  eval_name <- metrics$eval[1]
-
-  df <- metrics %>%
-    filter(eval == eval_name, stat %in% c("auc", "auprc", "pauc")) %>%
-    filter(is.finite(n_pos) & is.finite(n_neg)) %>%
-    group_by(score) %>% slice(1) %>% ungroup() %>%
-    select(score, n_pos, n_neg)
-
-  total_pos <- max(df$n_pos, na.rm = TRUE)
-  total_neg <- max(df$n_neg, na.rm = TRUE)
-  df <- df %>% mutate(pos_cov = n_pos / total_pos, neg_cov = n_neg / total_neg,
-                      label = default_score_label(score),
-                      ord = 0.5 * (pos_cov + neg_cov))
-
-  lev <- df %>% arrange(ord) %>% pull(label)  # worst at bottom -> best on top
-  long <- bind_rows(
-    df %>% transmute(label, value = pos_cov, class = "Cases"),
-    df %>% transmute(label, value = neg_cov, class = "Controls")
-  ) %>%
-    mutate(label = factor(label, levels = lev),
-           class = factor(class, levels = c("Cases", "Controls")))
-
-  vals <- long$value[is.finite(long$value)]
-  data_min <- min(vals); data_max <- max(vals)
-  data_range <- max(data_max - data_min, 1e-4)
-  pad <- 0.08 * data_range
-  y_lo <- max(0, data_min - pad)
-  y_hi <- min(1, max(data_max + pad, 1.0 + pad))
-
-  # Explicit per-class horizontal offset instead of position_dodge: dodging a
-  # geom_segment tilts the sticks (the two endpoints sit at different y and get
-  # slightly different horizontal shifts). Fixed numeric offsets keep them
-  # parallel; the dots dodge fine either way.
-  off <- 0.55 / 4   # matches the previous position_dodge(width = 0.55) separation
-  long <- long %>%
-    mutate(xpos = as.numeric(label) + ifelse(class == "Cases", -off, off))
-
-  ggplot(long, aes(x = xpos, y = value, colour = class)) +
-    geom_segment(aes(xend = xpos, y = y_lo, yend = value),
-                 linewidth = 0.5, alpha = 0.55) +
-    geom_point(size = 2.6) +
-    geom_hline(yintercept = 1.0, linetype = "dashed", colour = "grey50", linewidth = 0.4) +
-    scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
-    scale_x_continuous(breaks = seq_along(lev), labels = lev) +
-    scale_colour_manual(values = c("Cases" = "#D55E00", "Controls" = "#0072B2"),
-                        name = NULL) +
-    coord_flip(ylim = c(y_lo, y_hi)) +
-    labs(title = NULL, x = NULL,
-         y = "Coverage in ClinVar (% of best-covered method)",
-         caption = sprintf("Cases n = %d, controls n = %d",
-                           as.integer(total_pos), as.integer(total_neg))) +
+  bl <- read_tsv(file.path(DATA, "gene_baselines.tsv"), show_col_types = FALSE) %>%
+    mutate(dataset = factor(dataset, levels = rev(DS_COLS)))
+  ggplot(bl, aes(enrichment, dataset, colour = score, group = score)) +
+    geom_vline(xintercept = 1, linetype = "dashed", colour = "grey50") +
+    geom_point(size = 4.5, position = position_dodge(width = 0.5)) +
+    scale_colour_manual(values = c("Publications" = "#C0392B", "Constraint (LOEUF)" = "#1F618D"),
+                        name = "Gene-level score only") +
+    labs(x = "Enrichment at the top 5% of variants", y = NULL) +
     theme_classic(base_size = 19) +
     theme(
       axis.text    = element_text(size = 16),
       axis.title.x = element_text(size = 18),
-      plot.caption = element_text(size = 14),
-      legend.position = c(0.90, 0.02),
+      legend.position = c(0.97, 0.03),
       legend.justification = c("right", "bottom"),
       legend.text = element_text(size = 16),
-      legend.key.size = unit(0.8, "cm"),
+      legend.title = element_text(size = 16),
       legend.background = element_rect(fill = scales::alpha("white", 0.9), colour = NA)
     )
 }
