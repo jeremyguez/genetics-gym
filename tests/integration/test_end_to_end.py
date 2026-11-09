@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 
 import numpy as np
 import polars as pl
@@ -246,6 +247,17 @@ def test_compare_h2h_cutoff_scope_dataset_on_the_pair_intersection(bundle_root, 
     assert within["pairs"]["value_a"].to_list() != genome["pairs"]["value_a"].to_list()
     assert within.params["cutoff_scope"] == {"genebass": "dataset"}
     assert genome.params["cutoff_scope"] == {"genebass": "genome"}
+
+
+def test_compare_h2h_within_gene_enrichment_matches_the_pair_inner_merge(bundle_root, tmp_path):
+    kw = dict(datasets=["clinvar"], metrics=["enrichment_wg@0.95"], figures=False)
+    pairs = gg.compare(["AM", "popEVE", "sift"], out=tmp_path / "h2h", **kw)["pairs"]
+    assert pairs.height == 3
+    assert all(math.isfinite(v) for v in pairs["value_a"].to_list() + pairs["value_b"].to_list())
+    r = pairs.filter((pl.col("method_a") == "AM") & (pl.col("method_b") == "popEVE")).row(0, named=True)
+    inner = gg.bench(["AM", "popEVE"], merge="inner", vs="none", out=tmp_path / "inner", **kw)["results"]
+    value = dict(zip(inner["method"], inner["value"]))
+    assert r["value_a"] == pytest.approx(value["AM"]) and r["value_b"] == pytest.approx(value["popEVE"])
 
 
 @pytest.mark.parametrize("scope", ["dataset", "genome"])

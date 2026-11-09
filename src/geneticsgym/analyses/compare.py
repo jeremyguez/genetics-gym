@@ -5,7 +5,9 @@ variants both score, at operating points defined on that pair intersection
 (genome-wide, or within the benchmark for ``cutoff_scope: dataset``),
 with a one-sided paired test (Fisher on the 2x2 of selected positives and
 negatives for enrichment, DeLong for AUROC, paired bootstrap for AUPRC / pAUC
-and custom metrics, gene-clustered delta method for depletion). Methods are
+and custom metrics, gene-clustered delta method for depletion). Within-gene
+enrichment selects each method's top variants by its own full-pool within-gene
+percentile, as in ``bench``, on the variants both methods score. Methods are
 ranked by their number of significant wins (Copeland), ties broken by the mean
 p-value of those wins. ``--merge outer|inner`` ranks by point value instead.
 """
@@ -31,6 +33,7 @@ from geneticsgym.engine.frame import arrays
 from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics import binary, curves
+from geneticsgym.metrics.depletion import in_top_percentile
 from geneticsgym.metrics.spec import Metric
 
 
@@ -64,7 +67,8 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
                     tag = {"per_variant": r["per_variant"]} if "per_variant" in r else {}
                     pair_rows.append(_finish_pair(r, ds, metric, alpha) | tag)
             continue
-        for df, sub, tag in bench_mod.frames(ds, mdatas, ms, bundle, merge, names, pv, gene_cols=False):
+        need_wg = any(m.name == "enrichment_wg" for m in ms)
+        for df, sub, tag in bench_mod.frames(ds, mdatas, ms, bundle, merge, names, pv, gene_cols=need_wg):
             out = _h2h_frame(df, ds, mdatas, sub, resolver, alpha, n_boot, analytic, scope_of(ds, cutoff_scope))
             pair_rows += [dict(r, per_variant=tag) for r in out] if tag else out
     resolver.release()
@@ -105,33 +109,53 @@ def _h2h_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms: list
     g_all = df["group"].to_numpy() if "group" in df.columns else df["gene"].to_numpy()
     totals = (ds.meta.get("n_cases"), ds.meta.get("n_controls"))
     s_all = {md.name: arrays(df, md.name) for md in mdatas}
+    wg = [m for m in ms if m.name == "enrichment_wg"]
+    w_all = {md.name: arrays(df, md.name, "w") for md in mdatas} if wg else {}
     pairs = [(i, a, b) for i, (a, b) in enumerate((a, b) for k, a in enumerate(mdatas) for b in mdatas[k + 1:])]
 
     def task(item):
         idx, a, b = item
-        sa, sb = s_all[a.name], s_all[b.name]
-        ok = np.isfinite(sa) & np.isfinite(sb)
-        sa, sb = sa[ok], sb[ok]
-        y = None if y_all is None else y_all[ok]
+        ok_all = np.isfinite(s_all[a.name]) & np.isfinite(s_all[b.name])
+        sa, sb = s_all[a.name][ok_all], s_all[b.name][ok_all]
+        y = None if y_all is None else y_all[ok_all]
         out = []
         for metric in ms:
+            if metric in wg:
+                wa, wb = w_all[a.name], w_all[b.name]
+                ok = ok_all & np.isfinite(wa) & np.isfinite(wb)
+                r = _pair_wg(metric, y_all[ok], wa[ok], wb[ok])
+                r.update(method_a=a.name, method_b=b.name, n=int(ok.sum()))
+                out.append(_finish_pair(r, ds, metric, alpha))
+                continue
             cuts = None
             if scope == "dataset" and metric.uses_cutoff:
                 q = metric.param or 0.95
                 cuts = (dataset_cutoff(sa, q), dataset_cutoff(sb, q))
             r = _pair_metric(metric, y, sa, sb, a.name, b.name, resolver, n_boot, seed=curves.BOOT_SEED + idx,
-                             group=g_all[ok], totals=totals, analytic=analytic, binary_labels=ds.kind == "binary",
-                             cuts=cuts)
-            r.update(method_a=a.name, method_b=b.name, n=int(ok.sum()))
+                             group=g_all[ok_all], totals=totals, analytic=analytic,
+                             binary_labels=ds.kind == "binary", cuts=cuts)
+            r.update(method_a=a.name, method_b=b.name, n=int(ok_all.sum()))
             out.append(_finish_pair(r, ds, metric, alpha))
         return out
 
-    qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff}) if scope == "genome" else []
+    qs = sorted({m.param or 0.95 for m in ms if m.uses_cutoff and m not in wg}) if scope == "genome" else []
     if qs:
         resolver.prepare_pairs([(a.name, b.name) for _, a, b in pairs], qs)
     workers = resources.budget().workers_for(max(df.estimated_size() // 3, 50 << 20), cap=len(pairs))
     with ThreadPoolExecutor(max_workers=workers) as ex:
         return [r for rs in ex.map(task, pairs) for r in rs]
+
+
+def _pair_wg(metric: Metric, y, wa, wb) -> dict:
+    """Within-gene enrichment of a pair: top ``q`` of each method's within-gene percentile, paired Fisher test."""
+    yb = np.asarray(y, dtype=bool)
+    if yb.sum() == 0 or (~yb).sum() == 0:
+        return {"value_a": math.nan, "value_b": math.nan, "p_a": math.nan, "p_b": math.nan}
+    q = metric.param or 0.95
+    conta = binary.contingency(yb, in_top_percentile(wa, q))
+    contb = binary.contingency(yb, in_top_percentile(wb, q))
+    pa, pb = binary.h2h_fisher(conta, contb)
+    return {"value_a": binary.enrichment_value(conta), "value_b": binary.enrichment_value(contb), "p_a": pa, "p_b": pb}
 
 
 def _pair_metric(metric: Metric, y, sa, sb, a: str, b: str, resolver: CutoffResolver, n_boot: int,
