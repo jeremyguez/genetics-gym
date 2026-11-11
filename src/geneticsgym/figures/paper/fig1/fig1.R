@@ -300,10 +300,14 @@ panel_C <- function() {
 DS_COLS <- c("ClinVar", "ClinVar balanced", "DDD", "ASD", "CHD", "Genebass", "SCHEMA", "Epi25", "ASC")
 panel_D <- function() {
   bl <- read_tsv(file.path(DATA, "gene_baselines.tsv"), show_col_types = FALSE) %>%
-    mutate(dataset = factor(dataset, levels = rev(DS_COLS)))
+    mutate(dataset = factor(dataset, levels = rev(DS_COLS)),
+           ci_low = if_else(ci_high - ci_low > 1e-9, ci_low, NA_real_))
+  dodge <- position_dodge(width = 0.5)
   ggplot(bl, aes(enrichment, dataset, colour = score, group = score)) +
     geom_vline(xintercept = 1, linetype = "dashed", colour = "grey50") +
-    geom_point(size = 4.5, position = position_dodge(width = 0.5)) +
+    geom_errorbarh(aes(xmin = ci_low, xmax = ci_high), height = 0.25, linewidth = 0.8, position = dodge,
+                   na.rm = TRUE) +
+    geom_point(size = 4.5, position = dodge) +
     scale_colour_manual(values = c("Publications" = "#C0392B", "Constraint (LOEUF)" = "#1F618D"),
                         name = "Gene-level score only") +
     labs(x = "Enrichment at the top 5% of variants", y = NULL) +

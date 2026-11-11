@@ -6,7 +6,10 @@
 * concentration     cumulative share of cases across genes ranked by their number of cases
 * heatmap           mean cases per gene by LOEUF quintile x publication quintile, relative to the mean
 * gene_baselines    enrichment at the top 5% of variants of scores that only know the gene
-                    (publications, LOEUF), the selection spread over the gene's universe rows
+                    (publications, LOEUF), the selection spread over the gene's universe rows, with a 95% CI
+                    from 10,000 resamplings of the genes
+* gene_baselines_paired  per dataset, publication-count over LOEUF enrichment, paired on the same resamplings
+                    (95% CI, two-sided P)
 * method_attention  per method: Spearman and partial Spearman (given LOEUF) across genes between its
                     gene-mean score and the publication count, and its enrichment on ClinVar divided by
                     that on balanced ClinVar
@@ -77,22 +80,71 @@ def heatmap(g: pl.DataFrame, labels: dict[str, str]) -> pl.DataFrame:
     return pl.concat(out)
 
 
-def gene_score_enrichment(g: pl.DataFrame, score: str, ds: str, descending: bool, q: float = 0.05) -> float:
-    """Enrichment of the top q of variants ranked by a gene-level score (the boundary gene taken in part)."""
-    d = g.filter(pl.col(score).is_not_null()).sort(score, descending=descending)
+GENE_SCORES = (("pubs_focused", True, "Publications"), ("LOEUF", False, "Constraint (LOEUF)"))
+N_BOOT = 10_000
+
+
+def top_fraction(g: pl.DataFrame, score: str, descending: bool, q: float = 0.05) -> np.ndarray:
+    """Share of each gene's rows in the top q of variants ranked by a gene-level score (the boundary gene taken in
+    part; 0 for genes without the score)."""
+    d = g.with_row_index("_i").filter(pl.col(score).is_not_null()).sort(score, descending=descending,
+                                                                        maintain_order=True)
     nv = d["n_var"].to_numpy().astype(float)
     cum = np.cumsum(nv)
-    frac = np.clip((q * nv.sum() - (cum - nv)) / nv, 0, 1)
-    case, ctrl = d[f"{ds}_case"].to_numpy(), d[f"{ds}_ctrl"].to_numpy()
+    frac = np.zeros(g.height)
+    frac[d["_i"].to_numpy()] = np.clip((q * nv.sum() - (cum - nv)) / nv, 0, 1)
+    return frac
+
+
+def gene_score_enrichment(g: pl.DataFrame, score: str, ds: str, descending: bool, q: float = 0.05) -> float:
+    """Enrichment of the top q of variants ranked by a gene-level score (the boundary gene taken in part)."""
+    frac, has = top_fraction(g, score, descending, q), g[score].is_not_null().to_numpy()
+    case, ctrl = g[f"{ds}_case"].to_numpy() * has, g[f"{ds}_ctrl"].to_numpy() * has
     return float(((frac * case).sum() / case.sum()) / ((frac * ctrl).sum() / ctrl.sum()))
 
 
-def baselines(g: pl.DataFrame, labels: dict[str, str]) -> pl.DataFrame:
-    rows = []
+def baselines(g: pl.DataFrame, labels: dict[str, str], n_boot: int = N_BOOT, seed: int = 0) -> pl.DataFrame:
+    """Enrichment of the gene-level scores, with a 95% CI from ``n_boot`` resamplings of the genes (the scores
+    select whole genes, so variants of a gene do not vary independently); the ranking is kept fixed."""
+    return bootstrap_baselines(g, labels, n_boot, seed)[0]
+
+
+def bootstrap_baselines(g: pl.DataFrame, labels: dict[str, str], n_boot: int = N_BOOT,
+                        seed: int = 0) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """``baselines`` and, on the same resamplings, the paired comparison of the two gene-level scores on each
+    dataset: the ratio of the publication-count enrichment to the LOEUF one, its 95% CI and a two-sided P value
+    (twice the share of resamplings on the other side of 1)."""
+    keys, cols = [], []
     for ds, lab in labels.items():
-        for score, desc, slab in (("pubs_focused", True, "Publications"), ("LOEUF", False, "Constraint (LOEUF)")):
-            rows.append({"dataset": lab, "score": slab, "enrichment": gene_score_enrichment(g, score, ds, desc)})
-    return pl.DataFrame(rows)
+        for score, desc, slab in GENE_SCORES:
+            frac, has = top_fraction(g, score, desc), g[score].is_not_null().to_numpy()
+            case, ctrl = g[f"{ds}_case"].to_numpy() * has, g[f"{ds}_ctrl"].to_numpy() * has
+            keys.append((lab, slab))
+            cols += [frac * case, case, frac * ctrl, ctrl]
+    v = np.column_stack(cols).astype(float)
+
+    def enrichment(sums: np.ndarray) -> np.ndarray:
+        """NaN when undefined in a resampling (no case or no control), which leaves the CI undefined."""
+        tp, pos, fp, neg = (sums[..., k::4] for k in range(4))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return (tp / pos) / (fp / neg)
+
+    rng, n, reps = np.random.default_rng(seed), g.height, []
+    for k in np.diff(np.r_[0:n_boot:1000, n_boot]):
+        reps.append(enrichment(rng.multinomial(n, np.full(n, 1 / n), size=k).astype(float) @ v))
+    reps = np.vstack(reps)
+    lo, hi = np.quantile(reps, [0.025, 0.975], axis=0)
+    est = enrichment(v.sum(0))
+    single = pl.DataFrame([{"dataset": lab, "score": slab, "enrichment": float(e), "ci_low": float(a),
+                            "ci_high": float(b)} for (lab, slab), e, a, b in zip(keys, est, lo, hi)])
+    k = len(GENE_SCORES)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio, r = est[0::k] / est[1::k], reps[:, 0::k] / reps[:, 1::k]
+    rlo, rhi = np.quantile(r, [0.025, 0.975], axis=0)
+    p = np.minimum(1.0, 2 * np.minimum((r <= 1).mean(0), (r >= 1).mean(0)))
+    paired = pl.DataFrame({"dataset": [lab for lab, _ in keys[0::k]], "ratio": ratio, "ci_low": rlo,
+                           "ci_high": rhi, "p_value": p})
+    return single, paired
 
 
 def partial_spearman(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> float:
@@ -148,7 +200,7 @@ def run(mdatas: list[MethodData], bundle: Bundle, clinvar: str = "clinvar", bala
     res.tables["gene_table"] = g
     res.tables["concentration"] = concentration(g, labels)
     res.tables["heatmap"] = heatmap(g, {d: labels[d] for d in (clinvar, "dd") if d in labels})
-    res.tables["gene_baselines"] = baselines(g, labels)
+    res.tables["gene_baselines"], res.tables["gene_baselines_paired"] = bootstrap_baselines(g, labels)
     info("ascertainment: ClinVar / balanced ClinVar enrichment of each method")
     enr = bench.run(mdatas, resolve(f"{clinvar},{balanced}", bundle), parse_metrics([f"enrichment@{q}"]), bundle,
                     merge="outer", n_boot=0).tables["results"]
@@ -162,6 +214,8 @@ def run(mdatas: list[MethodData], bundle: Bundle, clinvar: str = "clinvar", bala
     res.summary = ("== Genes holding half of the cases\n" + text_table(half)
                    + "\n\n== Enrichment at the top 5% of gene-level scores\n"
                    + text_table(res.tables["gene_baselines"].pivot(on="score", index="dataset", values="enrichment"))
+                   + "\n\n== Publications over LOEUF (paired gene bootstrap)\n"
+                   + text_table(res.tables["gene_baselines_paired"])
                    + "\n\n== Gene attention of each method\n"
                    + text_table(res.tables["method_attention"].select("model", "partial_rho_pubs_given_loeuf", "gain")))
     return res
