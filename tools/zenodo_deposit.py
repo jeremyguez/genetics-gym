@@ -20,7 +20,7 @@ import requests
 DESCRIPTION = """<p>Open part of the GeneticsGym data bundles, read by the <code>ggym</code> tool
 (<a href="https://pypi.org/project/ggym/">PyPI: ggym</a>): labelled variants of the benchmarks, predictor
 scores, gnomAD observed / expected counts and residue features for every possible missense variant (GRCh38).</p>
-<p>CADD, M-CAP, PrimateAI-3D and FoldX values are not included: their licenses do not allow open
+<p>CADD, M-CAP, PrimateAI-3D, REVEL and FoldX values are not included: their licenses do not allow open
 redistribution. Each source keeps its own license and citation: see LICENSES.md.</p>
 <p>Install with <code>ggym data download</code> (core bundle) or <code>ggym data download --bundle full</code>.</p>"""
 

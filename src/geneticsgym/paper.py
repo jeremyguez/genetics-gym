@@ -18,6 +18,10 @@ steps first; elsewhere they run one after the other. Step logs are in ``OUT/<ver
 ``quick`` keeps every step but shrinks the gnomAD analyses of Fig. 4 and 5 (tracking on
 1,000 genes, Shapley and CHIVES fits on 500,000 variants), to check an installation in
 minutes; it writes to ``OUT/<version>-quick``.
+
+``q`` is the score quantile of every top-of-the-ranking metric (0.95: the top 5%, as in the manuscript); another
+value writes to ``OUT/<version>-top<100 (1 - q)>`` and reuses the steps that do not depend on it (CHIVES fits,
+multiverse, Spearman correlations) from the 0.95 run when they are done there.
 """
 
 from __future__ import annotations
@@ -46,10 +50,18 @@ VERSIONS = {
     "v2.2": {"clinvar": "clinvar_2024", "clinvar_bal": "clinvar_2024_balanced", "gnomad": "gnomad_v1",
              "chr20": "gnomad_chr20_v1", "target": "gnomad_v2_ukb"},
 }
+CHIVES_SEED = 2
 CHIVES_MODELS = {"featmodel": {"methods": "none"},
                  "featmodel10": {"methods": "none", "loeuf": True, "shet": True},
                  "vsmmodel": {"methods": "all", "features": "none"},
                  "featmodel_vsm": {"methods": "all"}}
+
+
+def paper_methods() -> str:
+    """Method set of the panels: the published methods (``all``), or the method tokens of GGYM_PAPER_METHODS
+    (e.g. ``all,REVEL,-cpt`` with REVEL registered by ``ggym methods add``) for alternative versions of the
+    manuscript. It also defines the rows of the inner merges and the inputs of the CHIVES models."""
+    return os.environ.get("GGYM_PAPER_METHODS", "all")
 
 
 @dataclass
@@ -60,6 +72,12 @@ class Panel:
     steps: Callable[[dict], dict[str, Callable[..., object]]] = field(repr=False)
     after: dict[str, tuple[str, ...]] = field(default_factory=dict)
     per_variant: tuple[str, ...] = ()  # steps that take ``per_variant`` (bench, compare, multiverse)
+    q_free: tuple[str, ...] = ()  # steps that do not depend on ``q``
+
+
+def _m(v: dict, *metrics: str) -> str:
+    """Top-of-the-ranking metrics at the run's quantile, e.g. ``enrichment@0.95,oe@0.95``."""
+    return ",".join(f"{m}@{v['q']:g}" for m in metrics)
 
 
 def _core9(v: dict, clinvar: str) -> str:
@@ -69,8 +87,9 @@ def _core9(v: dict, clinvar: str) -> str:
 def _fig1(v):
     import geneticsgym as gg
 
-    return {"multiverse": lambda out, **kw: gg.multiverse("all", datasets=_core9(v, "clinvar"), out=out, **kw),
-            "multiverse_balanced": lambda out, **kw: gg.multiverse("all", datasets=_core9(v, "clinvar_bal"),
+    ms = paper_methods()
+    return {"multiverse": lambda out, **kw: gg.multiverse(ms, datasets=_core9(v, "clinvar"), out=out, **kw),
+            "multiverse_balanced": lambda out, **kw: gg.multiverse(ms, datasets=_core9(v, "clinvar_bal"),
                                                                    out=out, **kw)}
 
 
@@ -80,68 +99,75 @@ OLD_STYLE_METHODS = ["popEVE", "MisFit_S", "mpc", "AM", "ESM_1v", "PAI3D"]
 def _fig2(v):
     import geneticsgym as gg
 
+    ms = paper_methods()
     ds = _core9(v, "clinvar") + f",{v['clinvar_bal']},{v['chr20']}"
     old_style = {f"benchmarks_{merge}": partial(gg.bench, OLD_STYLE_METHODS, datasets=ds + ",dd_oe,asd_oe,chd_oe",
-                                                metrics="enrichment@0.95,rate_ratio@0.95,oe@0.95", vs="none",
+                                                metrics=_m(v, "enrichment", "rate_ratio", "oe"), vs="none",
                                                 merge=merge)
                  for merge in ("outer", "inner")}
-    old_style["benchmarks_all_methods"] = partial(gg.bench, "all", datasets=ds + ",dd_oe,asd_oe,chd_oe",
-                                                  metrics="enrichment@0.95,rate_ratio@0.95,oe@0.95", vs="none",
+    old_style["benchmarks_all_methods"] = partial(gg.bench, ms, datasets=ds + ",dd_oe,asd_oe,chd_oe",
+                                                  metrics=_m(v, "enrichment", "rate_ratio", "oe"), vs="none",
                                                   merge="outer")
     return {**old_style,
-            "enrichment": lambda out, **kw: gg.bench("all", datasets=ds, metrics="enrichment@0.95", vs="none",
+            "enrichment": lambda out, **kw: gg.bench(ms, datasets=ds, metrics=_m(v, "enrichment"), vs="none",
                                                      out=out, **kw),
-            "h2h": lambda out, **kw: gg.compare("all", datasets=ds, metrics="enrichment@0.95", out=out, **kw),
-            "rank_outer": lambda out, **kw: gg.compare("all", datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
-                                                       metrics="enrichment@0.95", merge="outer", out=out, **kw),
-            "rank_inner": lambda out, **kw: gg.compare("all", datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
-                                                       metrics="enrichment@0.95", merge="inner", out=out, **kw)}
+            "h2h": lambda out, **kw: gg.compare(ms, datasets=ds, metrics=_m(v, "enrichment"), out=out, **kw),
+            "rank_outer": lambda out, **kw: gg.compare(ms, datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
+                                                       metrics=_m(v, "enrichment"), merge="outer", out=out, **kw),
+            "rank_inner": lambda out, **kw: gg.compare(ms, datasets=f"dd,{v['clinvar']},{v['clinvar_bal']}",
+                                                       metrics=_m(v, "enrichment"), merge="inner", out=out, **kw)}
 
 
 def _fig3(v):
     import geneticsgym as gg
 
-    return {"ddd": lambda out, **kw: gg.decompose("all", datasets="dd", vs="none", out=out, **kw)}
+    ms = paper_methods()
+    return {"ddd": lambda out, **kw: gg.decompose(ms, datasets="dd", q=v["q"], vs="none", out=out, **kw)}
 
 
 def _ed3(v):
     import geneticsgym as gg
 
-    return {"ascertainment": lambda out, **kw: gg.ascertainment("all", clinvar=v["clinvar"], balanced=v["clinvar_bal"],
-                                                                out=out, **kw)}
+    ms = paper_methods()
+    return {"ascertainment": lambda out, **kw: gg.ascertainment(ms, clinvar=v["clinvar"], balanced=v["clinvar_bal"],
+                                                                q=v["q"], out=out, **kw)}
 
 
 def _ed4(v):
     import geneticsgym as gg
 
-    return {"ddd_rate_ratio_auc": lambda out, **kw: gg.bench("all", datasets="dd", metrics="rate_ratio@0.95,auroc",
+    ms = paper_methods()
+    return {"ddd_rate_ratio_auc": lambda out, **kw: gg.bench(ms, datasets="dd", metrics=_m(v, "rate_ratio") + ",auroc",
                                                              vs="none", out=out, **kw),
-            "rank_bootstrap": lambda out, **kw: gg.bench("all", datasets=_core9(v, "clinvar_bal"),
-                                                         metrics="enrichment@0.95", vs="none", rank_boot=1000,
+            "rank_bootstrap": lambda out, **kw: gg.bench(ms, datasets=_core9(v, "clinvar_bal"),
+                                                         metrics=_m(v, "enrichment"), vs="none", rank_boot=1000,
                                                          out=out, **kw)}
 
 
 def _ed6(v):
     import geneticsgym as gg
 
-    return {"clinvar": lambda out, **kw: gg.decompose("all", datasets=f"{v['clinvar']},{v['clinvar_bal']}",
-                                                      vs="none", out=out, **kw)}
+    ms = paper_methods()
+    return {"clinvar": lambda out, **kw: gg.decompose(ms, datasets=f"{v['clinvar']},{v['clinvar_bal']}",
+                                                      q=v["q"], vs="none", out=out, **kw)}
 
 
 def _ed7(v):
     import geneticsgym as gg
 
-    return {"proteingym": lambda out, **kw: gg.bench("all", datasets="proteingym", vs="none", out=out, **kw),
-            "clinvar": lambda out, **kw: gg.bench("all", datasets=f"{v['clinvar']},{v['clinvar_bal']}",
+    ms = paper_methods()
+    return {"proteingym": lambda out, **kw: gg.bench(ms, datasets="proteingym", vs="none", out=out, **kw),
+            "clinvar": lambda out, **kw: gg.bench(ms, datasets=f"{v['clinvar']},{v['clinvar_bal']}",
                                                   metrics="spearman,spearman_macro", vs="none", out=out, **kw),
-            "ddd": lambda out, **kw: gg.bench("all", datasets="dd", metrics="spearman,spearman_macro", vs="none",
+            "ddd": lambda out, **kw: gg.bench(ms, datasets="dd", metrics="spearman,spearman_macro", vs="none",
                                               out=out, **kw)}
 
 
 def _ed9(v):
     import geneticsgym as gg
 
-    return {"multiverse": lambda out, **kw: gg.multiverse("all", datasets=v["chr20"], out=out, **kw),
+    ms = paper_methods()
+    return {"multiverse": lambda out, **kw: gg.multiverse(ms, datasets=v["chr20"], out=out, **kw),
             "ten_datasets": lambda out, **kw: gg.multiverse_combine(
                 [Path(out).parents[1] / "fig1" / "multiverse", Path(out).parents[1] / "ed9" / "multiverse"],
                 out=out, **kw)}
@@ -154,45 +180,51 @@ FULL = {"genes": 0, "shapley_cap": 4_000_000, "fit_cap": 10_000_000}
 def _fig4(v):
     import geneticsgym as gg
 
+    ms = paper_methods()
     g, z = v["gnomad"], v["size"]
-    return {"depletion": lambda out, **kw: gg.bench("all", datasets=g, metrics="depletion@0.95,depletion_wg@0.95",
+    return {"depletion": lambda out, **kw: gg.bench(ms, datasets=g, metrics=_m(v, "depletion", "depletion_wg"),
                                                     merge="inner", vs="none", out=out, **kw),
-            "partition": lambda out, **kw: gg.decompose("all", datasets=g, merge="inner", vs="none", out=out, **kw),
-            "features": lambda out, **kw: gg.explain("all", features=["fig4"], vs="none", genes=z["genes"],
+            "partition": lambda out, **kw: gg.decompose(ms, datasets=g, q=v["q"], merge="inner", vs="none", out=out,
+                                                        **kw),
+            "features": lambda out, **kw: gg.explain(ms, features=["fig4"], vs="none", genes=z["genes"], q=v["q"],
                                                      merge="inner", utility_datasets=[v["clinvar_bal"]],
                                                      depletion_dataset=g, out=out, **kw),
-            "shapley": lambda out, **kw: gg.explain("all", vs="none", shapley_only=True, fit_cap=z["shapley_cap"],
-                                                    eval_cap=z["shapley_cap"], merge="inner", depletion_dataset=g,
-                                                    out=out, **kw)}
+            "shapley": lambda out, **kw: gg.explain(ms, vs="none", shapley_only=True, fit_cap=z["shapley_cap"],
+                                                    eval_cap=z["shapley_cap"], q=v["q"], merge="inner",
+                                                    depletion_dataset=g, out=out, **kw)}
 
 
 def _fig5(v):
     import geneticsgym as gg
 
+    ms = paper_methods()
     z = v["size"]
     steps = {name: partial(gg.chives_train, name=name, mode="insample", target=v["target"], register=False,
-                           evaluate=False, merge="inner", fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"], **cfg)
+                           evaluate=False, merge="inner", fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"],
+                           inner_methods=ms, seed=CHIVES_SEED,
+                           **{**cfg, **({"methods": ms} if cfg.get("methods") == "all" else {})})
              for name, cfg in CHIVES_MODELS.items()}
     steps["evaluation"] = partial(_fig5_evaluation, v)
-    steps["lomo"] = partial(gg.chives_lomo, "all", target=v["target"], merge="inner", seeds=(0, 1, 2),
-                            fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"])
+    steps["lomo"] = partial(gg.chives_lomo, ms, target=v["target"], merge="inner", seeds=(0, 1, 2),
+                            fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"], q=v["q"])
     return steps
 
 
 def _fig5_evaluation(v, out, **kw):
-    """The four house models and the 17 methods, evaluated once on the inner rows."""
+    """The four house models and the published methods, evaluated once on the inner rows."""
     import geneticsgym as gg
 
+    ms = paper_methods()
     root = Path(out).parent
     models = [f"{name}={root / name / f'{name}_scores.parquet'}:score" for name in CHIVES_MODELS]
     evals = [v["gnomad"], "dd", "chd", "schema", v["clinvar_bal"]]
-    return gg.bench(models, datasets=evals, vs="all", merge="inner", out=out,
-                    metrics=["enrichment@0.95", "depletion@0.95", "depletion_wg@0.95", "enrichment_wg@0.95"], **kw)
+    return gg.bench(models, datasets=evals, vs=ms, merge="inner", out=out,
+                    metrics=_m(v, "enrichment", "depletion", "depletion_wg", "enrichment_wg").split(","), **kw)
 
 
 PANELS = [
     Panel("fig1", "Fig. 1, ED1: multiverse ranking (full and balanced ClinVar)", False, _fig1,
-          per_variant=("multiverse", "multiverse_balanced")),
+          per_variant=("multiverse", "multiverse_balanced"), q_free=("multiverse", "multiverse_balanced")),
     Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2,
           per_variant=("enrichment", "h2h", "rank_outer", "rank_inner", "benchmarks_outer", "benchmarks_inner",
                        "benchmarks_all_methods")),
@@ -202,13 +234,14 @@ PANELS = [
           per_variant=("ddd_rate_ratio_auc", "rank_bootstrap")),
     Panel("ed6", "ED6: ClinVar decomposition (full and balanced)", False, _ed6),
     Panel("ed7", "ED7: ProteinGym vs ClinVar, and the DDD Spearman (ED7a-b)", False, _ed7,
-          per_variant=("proteingym", "clinvar", "ddd")),
+          per_variant=("proteingym", "clinvar", "ddd"), q_free=("proteingym", "clinvar", "ddd")),
     Panel("ed9", "ED9: binary gnomAD chr20 multiverse, and the ten datasets together (from Fig. 1)", False, _ed9,
-          after={"ten_datasets": ("multiverse", "fig1/multiverse")}, per_variant=("multiverse",)),
+          after={"ten_datasets": ("multiverse", "fig1/multiverse")}, per_variant=("multiverse",),
+          q_free=("multiverse", "ten_datasets")),
     Panel("fig4", "Fig. 4 (inner): gnomAD depletion, partition, feature tracking, utility, Shapley 4M / 4M",
           True, _fig4, per_variant=("depletion",)),
-    Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the 17 methods, leave-one-method-out", True, _fig5,
-          after={"evaluation": tuple(CHIVES_MODELS)}, per_variant=("evaluation",)),
+    Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the published methods, leave-one-method-out", True, _fig5,
+          after={"evaluation": tuple(CHIVES_MODELS)}, per_variant=("evaluation",), q_free=tuple(CHIVES_MODELS)),
 ]
 # Threads a step can use (an int, or a share of the budget below 1) and its start priority: the longest
 # steps start first, the short ones fill the threads left. Unlisted steps: 8 threads, priority 0.
@@ -235,23 +268,25 @@ def parallel_ok() -> bool:
     return b.threads >= PARALLEL_MIN_THREADS and b.max_memory >= PARALLEL_MIN_MEMORY
 
 
-def _profile(version: str, quick: bool) -> dict:
-    return dict(VERSIONS[version], size=QUICK if quick else FULL)
+def _profile(version: str, quick: bool, q: float = 0.95) -> dict:
+    return dict(VERSIONS[version], size=QUICK if quick else FULL, q=q)
 
 
-def root_dir(out: str | Path, version: str, quick: bool = False, per_variant: str = "none") -> Path:
-    return Path(out) / (version + ("-quick" if quick else "") + ("-per-variant-max" if per_variant == "max" else ""))
+def root_dir(out: str | Path, version: str, quick: bool = False, per_variant: str = "none",
+             q: float = 0.95) -> Path:
+    return Path(out) / (version + ("-quick" if quick else "") + ("-per-variant-max" if per_variant == "max" else "")
+                        + (f"-top{round((1 - q) * 100):g}" if q != 0.95 else ""))
 
 
 def _run_step(version: str, quick: bool, panel: str, step: str, d: Path, figures: bool, data,
-              per_variant: str = "none") -> None:
+              per_variant: str = "none", q: float = 0.95) -> None:
     known = {p.name: p for p in PANELS}
     kw = {"per_variant": per_variant} if per_variant != "none" and step in known[panel].per_variant else {}
-    known[panel].steps(_profile(version, quick))[step](out=d, figures=figures, data=data, **kw)
+    known[panel].steps(_profile(version, quick, q))[step](out=d, figures=figures, data=data, **kw)
 
 
 def _child(version, quick, panel, step, d, figures, data, threads, memory, log_path, queue,
-           per_variant="none") -> None:
+           per_variant="none", q=0.95) -> None:
     from geneticsgym import resources
 
     resources.configure(threads=threads, max_memory=memory)
@@ -259,7 +294,7 @@ def _child(version, quick, panel, step, d, figures, data, threads, memory, log_p
     sys.stdout = sys.stderr = fh
     t0 = time.time()
     try:
-        _run_step(version, quick, panel, step, d, figures, data, per_variant)
+        _run_step(version, quick, panel, step, d, figures, data, per_variant, q)
         status = "done"
     except Exception as e:  # noqa: BLE001 - reported to the parent, which carries on
         status = f"failed: {type(e).__name__}: {e}"
@@ -269,16 +304,19 @@ def _child(version, quick, panel, step, d, figures, data, threads, memory, log_p
 
 def run(out: str | Path, version: str = "current", panels: list[str] | None = None, heavy: bool = True,
         figures: bool = True, data=None, force: bool = False, quick: bool = False,
-        jobs: int | None = None, per_variant: str = "none") -> pl.DataFrame:
+        jobs: int | None = None, per_variant: str = "none", q: float = 0.95) -> pl.DataFrame:
     """``per_variant="max"``: the steps that take it count each variant once; the others run unchanged, and are
-    reused from the ``none`` run (linked) when it has them done. Written to ``OUT/<version>-per-variant-max``."""
+    reused from the ``none`` run (linked) when it has them done. Written to ``OUT/<version>-per-variant-max``.
+    ``q`` other than 0.95: likewise for the steps that do not depend on it, written to ``OUT/<version>-top<N>``."""
     from geneticsgym.engine.pervariant import check
 
     if version not in VERSIONS:
         raise ValueError(f"version must be one of {', '.join(VERSIONS)}")
     per_variant = check(per_variant)
-    v = _profile(version, quick)
-    root = root_dir(out, version, quick, per_variant)
+    if not 0 < q < 1:
+        raise ValueError("q must be between 0 and 1")
+    v = _profile(version, quick, q)
+    root = root_dir(out, version, quick, per_variant, q)
     root.mkdir(parents=True, exist_ok=True)
     known = {p.name: p for p in PANELS}
     wanted = panels or [p.name for p in PANELS if heavy or not p.heavy]
@@ -319,10 +357,13 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
             if d.is_symlink():
                 d.unlink()
             base = root_dir(out, version, quick) / name / step
-            if per_variant != "none" and not affected(name, step) and (base / "run.json").exists() and not force:
+            pv_free = per_variant == "none" or not affected(name, step)
+            q_free = q == 0.95 or step in known[name].q_free
+            if (per_variant != "none" or q != 0.95) and pv_free and q_free and (base / "run.json").exists() \
+                    and not force:
                 d.parent.mkdir(parents=True, exist_ok=True)
                 d.symlink_to(base.resolve(), target_is_directory=True)
-                record(name, step, "done (per_variant does not apply; reused from the none run)", 0.0)
+                record(name, step, "done (reused from the default run, which it does not differ from)", 0.0)
                 continue
             todo.append((name, step))
             after[(name, step)] = deps(name, step)
@@ -336,19 +377,20 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
             info(f"=== {panel}/{step}")
             t0 = time.time()
             try:
-                _run_step(version, quick, panel, step, root / panel / step, figures, data, per_variant)
+                _run_step(version, quick, panel, step, root / panel / step, figures, data, per_variant, q)
                 status = "done"
             except Exception as e:  # noqa: BLE001 - one failed step must not stop the others
                 status = f"failed: {type(e).__name__}: {e}"
                 warn(f"  {panel}/{step} failed:\n{traceback.format_exc()}")
             record(panel, step, status, round(time.time() - t0, 1))
     else:
-        _run_parallel(todo, after, jobs, version, quick, root, figures, data, record, per_variant)
+        _run_parallel(todo, after, jobs, version, quick, root, figures, data, record, per_variant, q)
     from geneticsgym.data.bundle import get_bundle
     from geneticsgym.data.split import missing
 
     b = get_bundle(data)
     (root / "paper.json").write_text(json.dumps({"version": version, "quick": quick, "per_variant": per_variant,
+                                                 "q": q,
                                                  "datasets": VERSIONS[version],
                                                  "panels": wanted, "missing": missing(b),
                                                  "methods": b.core_manifest["methods"] if b.has_core else []},
@@ -357,7 +399,8 @@ def run(out: str | Path, version: str = "current", panels: list[str] | None = No
     return pl.DataFrame(list(rows.values()))
 
 
-def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record, per_variant="none") -> None:
+def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record, per_variant="none",
+                  q=0.95) -> None:
     """Steps in fresh processes, at most ``jobs`` at once, each with the threads it declares and a matching
     share of the memory; longest steps first, shorter ones filling the threads left."""
     from geneticsgym import parallel, resources
@@ -391,7 +434,8 @@ def _run_parallel(todo, after, jobs, version, quick, root, figures, data, record
             log_path = root / "logs" / f"{panel}_{step}.log"
             with parallel._main_hidden(), _child_env(threads, memory):
                 proc = ctx.Process(target=_child, args=(version, quick, panel, step, root / panel / step, figures,
-                                                        data, threads, memory, str(log_path), queue, per_variant))
+                                                        data, threads, memory, str(log_path), queue, per_variant,
+                                                        q))
                 proc.start()
             running[key] = (proc, time.time(), threads)
             free -= threads
@@ -454,11 +498,11 @@ def steps_for(figs: list[tuple[str, str | None]]) -> list[str]:
 
 
 def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quick: bool = False,
-         per_variant: str = "none") -> list[Path]:
+         per_variant: str = "none", q: float = 0.95) -> list[Path]:
     """Draw the manuscript figures (or panels) from the finished steps under ``OUT/<version>``."""
     from geneticsgym.figures import paper_figures as PF
 
-    root = root_dir(out, version, quick, per_variant)
+    root = root_dir(out, version, quick, per_variant, q)
     meta = json.loads((root / "paper.json").read_text()) if (root / "paper.json").exists() else {}
     written = []
     for fid, panel in figs:
@@ -469,7 +513,7 @@ def draw(out: str | Path, version: str, figs: list[tuple[str, str | None]], quic
         try:
             written += PF.render(fid, panel, root, root / "figures",
                                  note=PF.missing_note(fid, meta.get("missing") or {}),
-                                 n_methods=len(meta.get("methods") or []) or None)
+                                 n_methods=len(meta.get("methods") or []) or None, q=q)
         except Exception as e:  # noqa: BLE001 - one figure must not stop the others
             warn(f"{fid}{panel or ''}: {e}")
     return written

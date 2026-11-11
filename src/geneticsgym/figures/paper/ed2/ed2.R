@@ -27,6 +27,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 
 # ---- vendored theme_gg_eval (from eval/figures_r/R/theme.R) -----------------
 theme_gg_eval <- function(base_size = 12) {
@@ -45,6 +46,7 @@ ACCENT <- "#C0392B"; BASE <- "#0072B2"
 
 df <- read_tsv(file.path(DATA, "panel_ranks.tsv"), show_col_types = FALSE)
 df$moved <- abs(df$h2h - df$ref) >= 2
+N <- length(unique(df$method))
 
 panel <- function(bench, comp) {
   d <- df[df$bench == bench & df$comparison == comp, ]
@@ -60,9 +62,9 @@ panel <- function(bench, comp) {
                     segment.size = 0.25, seed = 1) +
     scale_colour_manual(values = c(`TRUE` = ACCENT, `FALSE` = BASE), guide = "none") +
     scale_size_manual(values = c(`TRUE` = 2.6, `FALSE` = 1.9), guide = "none") +
-    scale_x_reverse(breaks = seq(1, 17, 2), limits = c(17.5, 0.5)) +
-    scale_y_reverse(breaks = seq(1, 17, 2), limits = c(17.5, 0.5)) +
-    annotate("label", x = 16.5, y = 1.5, label = sprintf("rho == %.3f", rho),
+    scale_x_reverse(breaks = seq(1, N, 2), limits = c(N + 0.5, 0.5)) +
+    scale_y_reverse(breaks = seq(1, N, 2), limits = c(N + 0.5, 0.5)) +
+    annotate("label", x = N - 0.5, y = 1.5, label = sprintf("rho == %.3f", rho),
              parse = TRUE, size = 3.4, fill = "white", colour = "black",
              hjust = 0, vjust = 1) +
     coord_fixed() +
@@ -79,7 +81,7 @@ pD <- panel("ClinVar", "inner")
 fig <- (pA | pB) / (pC | pD) +
   plot_annotation(
     tag_levels = "A",
-    title = "Enrichment @ top 5% \u2014 method-rank concordance across modes (n = 17)",
+    title = sprintf("Enrichment @ top %s \u2014 method-rank concordance across modes (n = %d)", TOP_PCT, N),
     caption = paste("Rank 1 = best (top-right). Red + labelled: rank moves",
                     "\u2265 2 positions vs head-to-head. Dashed: perfect agreement."),
     theme = theme(plot.title = element_text(hjust = 0.5, size = 13),

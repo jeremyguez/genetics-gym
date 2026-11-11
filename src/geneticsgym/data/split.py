@@ -1,7 +1,7 @@
 """Open and internal parts of a data bundle.
 
 The values of a few sources cannot be redistributed openly (``RESTRICTED_METHODS`` and
-``RESTRICTED_FEATURES``: CADD, M-CAP, PrimateAI-3D and FoldX). ``split`` writes a complete bundle as two
+``RESTRICTED_FEATURES``: CADD, M-CAP, PrimateAI-3D, REVEL and FoldX). ``split`` writes a complete bundle as two
 parts holding the same rows in the same order::
 
     open/core, open/full          everything else; inner-merge cutoffs recomputed on the open methods
@@ -27,12 +27,12 @@ from geneticsgym import config
 from geneticsgym.log import info
 from geneticsgym.metrics.cutoffs import CUTOFF_GRID, cutoffs_from_values
 
-RESTRICTED_METHODS = ["cadd", "mcap", "PAI3D"]
+RESTRICTED_METHODS = ["cadd", "mcap", "PAI3D", "REVEL"]
 RESTRICTED_FEATURES = ["foldx_ddg"]
-LABELS = {"cadd": "CADD", "mcap": "M-CAP", "PAI3D": "PrimateAI-3D", "foldx_ddg": "FoldX ΔΔG"}
+LABELS = {"cadd": "CADD", "mcap": "M-CAP", "PAI3D": "PrimateAI-3D", "REVEL": "REVEL", "foldx_ddg": "FoldX ΔΔG"}
 PAI3D_CONTACT = "Konrad Karczewski <konradk@broadinstitute.org>"
 INTERNAL_NOTE = (
-    "The internal data hold CADD, M-CAP, FoldX and PrimateAI-3D values, whose licenses do not allow open "
+    "The internal data hold CADD, M-CAP, REVEL, FoldX and PrimateAI-3D values, whose licenses do not allow open "
     "redistribution; they are for Broad Institute users only.\n"
     "PrimateAI-3D scores are provided under an Illumina academic license held by Konrad Karczewski: we are "
     f"bound by a reuse restriction. Contact {PAI3D_CONTACT} with any questions about their reuse, and before "

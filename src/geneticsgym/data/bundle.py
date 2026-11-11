@@ -23,6 +23,7 @@ import polars as pl
 import yaml
 
 from geneticsgym import config
+from geneticsgym.metadata import described, feature_meta, package_datasets, package_methods
 
 KEYS = ["chrom", "pos", "ref", "alt"]
 
@@ -93,15 +94,15 @@ class Bundle:
     def builtin_methods(self) -> dict:
         path = self.core_dir / "methods.yaml"
         if not path.exists():
-            path = Path(__file__).resolve().parent.parent / "methods" / "builtin.yaml"
-        return yaml.safe_load(path.read_text())["methods"]
+            return package_methods()
+        return described(yaml.safe_load(path.read_text())["methods"], package_methods())
 
     @cached_property
     def builtin_datasets(self) -> dict:
         path = self.core_dir / "datasets.yaml"
         if not path.exists():
-            path = Path(__file__).resolve().parent.parent / "datasets" / "builtin.yaml"
-        return yaml.safe_load(path.read_text())["datasets"]
+            return package_datasets()
+        return described(yaml.safe_load(path.read_text())["datasets"], package_datasets())
 
     @cached_property
     def cutoffs(self) -> dict[tuple[str, str, float], float]:
@@ -162,7 +163,7 @@ class Bundle:
     @cached_property
     def features_meta(self) -> dict:
         path = self.full_dir / "features.yaml"
-        return yaml.safe_load(path.read_text())["features"] if path.exists() else {}
+        return {f: feature_meta(f) for f in yaml.safe_load(path.read_text())["features"]} if path.exists() else {}
 
     def describe(self) -> dict:
         info = {"root": str(self.root), "core": self.has_core, "full": self.has_full}

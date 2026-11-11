@@ -18,9 +18,10 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 source(file.path(here, "coverage_panels.R"))
 
-POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC", "gMVP", "PrimateAI-3D", "popEVE")
+POPFREQ_YES <- POPFREQ_LABELS
 
 panel_C <- function() {
   df <- read_tsv(file.path(DATA, "panelD_ddd_enrichment_coverage.tsv"), show_col_types = FALSE) |>
@@ -38,7 +39,7 @@ panel_C <- function() {
                         values = c("Yes" = "#D55E00", "No" = "#0072B2")) +
     scale_x_continuous(labels = percent_format(accuracy = 1), expand = expansion(mult = c(0.05, 0.05))) +
     scale_y_continuous(expand = expansion(mult = c(0.05, 0.05))) +
-    labs(x = "Benchmark coverage (% of best-covered method)", y = "Enrichment @ top 5% of scores (DDD)") +
+    labs(x = "Benchmark coverage (% of best-covered method)", y = sprintf("Enrichment @ top %s of scores (DDD)", TOP_PCT)) +
     theme_classic(base_size = 19) +
     theme(axis.text = element_text(size = 16), legend.position = "bottom")
 }

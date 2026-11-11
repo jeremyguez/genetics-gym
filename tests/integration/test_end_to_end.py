@@ -69,6 +69,37 @@ def test_bundle_keeps_both_data_versions(bundle_root, sources):
     assert {"dd_oe_obs", "dd_oe_exp", "chd_oe_exp"} <= set(full["counts"])
 
 
+def test_build_with_an_extra_score(sources, tmp_path):
+    """A built-in method absent from the score table (REVEL) comes from its own per-variant file."""
+    from geneticsgym.data.build import BUILTIN, KEYS, _norm_chrom, build
+    from geneticsgym.data.split import split
+    from geneticsgym.metrics.depletion import gene_mean
+
+    rev = (pl.read_parquet(sources["scores"], columns=[*KEYS, "AM"]).drop_nulls("AM").unique(KEYS, keep="first")
+           .head(5_000).rename({"AM": "score"}))
+    rev.write_parquet(tmp_path / "revel.parquet")
+    out = build(sources["scores"], tmp_path / "data", oe=sources["oe"], extra={"REVEL": tmp_path / "revel.parquet"})
+    b = gg.data.bundle.Bundle(out)
+    assert b.core_manifest["methods"] == [*BUILTIN, "REVEL"] and "REVEL" in b.builtin_methods
+    uni = b.scan_universe().select(*KEYS, "gene", "REVEL").collect()
+    want = uni.select(KEYS).with_columns(pl.col("chrom").cast(pl.Utf8)).join(
+        rev.with_columns(_norm_chrom(pl.col("chrom")).alias("chrom"), pl.col("pos").cast(pl.Int32)),
+        on=KEYS, how="left", maintain_order="left")["score"]
+    assert np.allclose(uni["REVEL"].to_numpy(), want.to_numpy(), equal_nan=True)
+    assert uni["REVEL"].is_not_null().sum() >= rev.height
+    g = gene_mean(uni["REVEL"].to_numpy(), uni["gene"].fill_null(-1).to_numpy())
+    bench = pl.read_parquet(out / "core" / "benchmarks.parquet", columns=["uid", "REVEL__gmean"])
+    assert np.allclose(bench["REVEL__gmean"].to_numpy(), g[bench["uid"].to_numpy()], equal_nan=True)
+    cut = pl.read_csv(out / "core" / "cutoffs.tsv", separator="\t", schema_overrides={"partner": pl.Utf8})
+    for score, partner in (("REVEL", ""), ("REVEL__gmean", ""), ("REVEL", "__inner__"), ("REVEL", "AM")):
+        assert cut.filter((pl.col("score") == score) & (pl.col("partner").fill_null("") == partner)).height, score
+    assert "REVEL" in {m.name for m in gg.methods.registry.resolve("all", b)}
+    parts = split(out, tmp_path / "parts")
+    open_core = json.loads((parts["open"] / "core" / "manifest.json").read_text())
+    assert "REVEL" not in open_core["methods"] and "REVEL" in open_core["restricted"]["methods"]
+    assert "REVEL" in pl.read_parquet_schema(parts["internal"] / "core" / "benchmarks.parquet")
+
+
 def test_add_counts_matches_a_full_build(bundle_root, sources, tmp_path):
     import shutil
 

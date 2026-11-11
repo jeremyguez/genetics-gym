@@ -19,12 +19,13 @@ from pathlib import Path
 import polars as pl
 
 from geneticsgym.log import info, warn
+from geneticsgym.metadata import current_features_table, current_methods_table
 from geneticsgym.methods.registry import Method
 
 BACKENDS = ("py", "r", "both")
 R_DIR = Path(__file__).resolve().parent / "r"
 R_PACKAGES = ["ggplot2", "ggrepel", "patchwork", "scales", "jsonlite", "ggnewscale"]
-METHOD_COLUMNS = ["name", "label", "source", "population_af", "clinical_labels", "ddd_gene_labels"]
+METHOD_COLUMNS = ["name", "label", "source", "population_af", "clinical_labels", "ddd_gene_labels", "year"]
 
 
 def fig(ftype: str, name: str, tables: dict[str, str] | None = None, **params) -> dict:
@@ -37,12 +38,27 @@ def write_run_figures(outdir: Path, methods: list[Method], specs: list[dict], fo
     outdir.mkdir(parents=True, exist_ok=True)
     rows = [{k: asdict(m)[k] for k in METHOD_COLUMNS} for m in methods]
     pl.DataFrame(rows, schema={"name": pl.Utf8, "label": pl.Utf8, "source": pl.Utf8, "population_af": pl.Boolean,
-                               "clinical_labels": pl.Utf8, "ddd_gene_labels": pl.Boolean}).write_csv(
+                               "clinical_labels": pl.Utf8, "ddd_gene_labels": pl.Boolean,
+                               "year": pl.Int64}).write_csv(
         outdir / "methods.tsv", separator="\t")
     if features_meta:
         pl.DataFrame([{"feature": f, "label": m.get("label", f), "group": m.get("group", "")}
                       for f, m in features_meta.items()]).write_csv(outdir / "features.tsv", separator="\t")
     (outdir / "figures.json").write_text(json.dumps({"formats": formats, "figures": specs}, indent=2))
+
+
+def refresh_metadata(outdir: Path) -> None:
+    """Rewrite the descriptions in ``methods.tsv`` and ``features.tsv`` from the package, so that a run drawn again
+    shows the current labels, years and training flags of the published methods and features."""
+    for name, update in (("methods.tsv", current_methods_table), ("features.tsv", current_features_table)):
+        p = outdir / name
+        if not p.exists():
+            continue
+        df = pl.read_csv(p, separator="\t", infer_schema_length=None, schema_overrides={"clinical_labels": pl.Utf8}
+                         if name == "methods.tsv" else None)
+        new = update(df)
+        if not new.equals(df):
+            new.write_csv(p, separator="\t")
 
 
 def load_methods(outdir: Path) -> dict[str, Method]:
@@ -73,6 +89,7 @@ def render(outdir: Path | str, backend: str = "py", formats: list[str] | None = 
     specs = [s for s in spec["figures"] if not only or s["name"] in only or s["type"] in only]
     if backend not in BACKENDS:
         raise ValueError(f"figure backend must be one of {', '.join(BACKENDS)}")
+    refresh_metadata(outdir)
     out: dict[str, list[Path]] = {}
     if backend in ("r", "both"):
         missing = r_missing()

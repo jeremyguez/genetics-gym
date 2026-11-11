@@ -25,6 +25,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 
 # ---- vendored theme_gg_eval (from eval/figures_r/R/theme.R) -----------------
 theme_gg_eval <- function(base_size = 11, base_family = "") {
@@ -49,8 +50,7 @@ N_BENCH <- if (NO_GNOMAD) 9 else 10
 tag_theme <- theme(plot.tag = element_text(face = "bold", size = 18),
                    plot.tag.position = "topleft")
 
-POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP",
-                 "MPC", "gMVP", "PrimateAI-3D", "popEVE")
+POPFREQ_YES <- POPFREQ_LABELS
 classify_popfreq <- function(model)
   factor(ifelse(model %in% POPFREQ_YES, "Yes", "No"), levels = c("Yes", "No"))
 popfreq_scale <- scale_colour_manual(
@@ -124,14 +124,14 @@ panel_D <- function() {
     scale_x_reverse(breaks = brk) +
     scale_y_reverse(breaks = brk) +
     labs(title = NULL, tag = "D",
-         x = "Head-to-head rank (ClinVar balanced, enrichment @ top 5%)",
-         y = "Head-to-head rank (DDD, enrichment @ top 5%)") +
+         x = sprintf("Head-to-head rank (ClinVar balanced, enrichment @ top %s)", TOP_PCT),
+         y = sprintf("Head-to-head rank (DDD, enrichment @ top %s)", TOP_PCT)) +
     theme_gg_eval(base_size = BS) + theme(aspect.ratio = NULL) + tag_theme
 }
 
 A <- forest_dot(read_tsv(file.path(DATA, "ddd_rate_ratio_at_0p95.tsv"),
                          show_col_types = FALSE),
-                y_lab = "Rate ratio @ top 5% of scores (DDD)", tag = "A", baseline = 1)
+                y_lab = sprintf("Rate ratio @ top %s of scores (DDD)", TOP_PCT), tag = "A", baseline = 1)
 B <- forest_dot(read_tsv(file.path(DATA, "ddd_auc.tsv"), show_col_types = FALSE),
                 y_lab = "Area under ROC (DDD)", tag = "B", baseline = 0.5)
 C <- panel_meanrank()

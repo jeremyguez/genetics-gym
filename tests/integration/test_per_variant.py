@@ -287,3 +287,28 @@ def test_paper_passes_per_variant_to_the_steps_that_take_it(bundle_root, tmp_pat
     root = paper.root_dir(tmp_path, "current", per_variant="max")
     assert root.name == "current-per-variant-max" and (root / "figx" / "gene").is_symlink()
     assert idx.filter(pl.col("step") == "gene")["status"][0].startswith("done")
+
+
+def test_paper_q_reuses_the_steps_it_does_not_change(tmp_path, monkeypatch):
+    from geneticsgym import paper
+
+    calls = []
+
+    def step(name):
+        def run(out, **kw):
+            calls.append(name)
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "run.json").write_text("{}")
+        return run
+
+    panel = paper.Panel("figx", "test", False, lambda v: {s: step(f"{s}@{v['q']:g}") for s in ("fit", "eval")},
+                        after={"eval": ("fit",)}, q_free=("fit",))
+    monkeypatch.setattr(paper, "PANELS", [panel])
+    paper.run(tmp_path, panels=["figx"], data=None)
+    assert sorted(calls) == ["eval@0.95", "fit@0.95"]
+    calls.clear()
+    paper.run(tmp_path, panels=["figx"], q=0.9)
+    assert calls == ["eval@0.9"]
+    root = paper.root_dir(tmp_path, "current", q=0.9)
+    assert root.name == "current-top10" and (root / "figx" / "fit").is_symlink()
+    assert json.loads((root / "paper.json").read_text())["q"] == 0.9

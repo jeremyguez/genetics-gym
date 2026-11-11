@@ -25,6 +25,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 
 comp_levels <- c("gene_only", "within_only", "both", "neither")
 comp_labs <- c(gene_only = "between-gene only", within_only = "within-gene only",
@@ -59,7 +60,7 @@ num_panel <- function(metric_, title, tag, ord) {
                       name = "Selection decomposition", guide = guide_legend(nrow = 1)) +
     scale_x_continuous(labels = label_number(scale_cut = cut_short_scale()),
                        expand = expansion(mult = c(0, 0.22))) +
-    labs(title = title, x = "# variants selected @ top 5% (numerator)", y = NULL, tag = tag) +
+    labs(title = title, x = sprintf("# variants selected @ top %s (numerator)", TOP_PCT), y = NULL, tag = tag) +
     theme_classic(base_size = 11) +
     theme(plot.tag = element_text(face = "bold", size = 13), plot.tag.position = "topleft",
           plot.title = element_text(size = 11.5, face = "bold"),

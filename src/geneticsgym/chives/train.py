@@ -42,7 +42,7 @@ from geneticsgym.methods.registry import Method
 from geneticsgym.metrics.depletion import depletion, topq_weights
 
 PRESETS = {
-    "chives_v1": ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "blosum62", "delta_molar_mass", "hydropathy",
+    "chives_v1": ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "delta_molar_mass", "hydropathy",
                   "molar_mass"],
     "none": [],
 }

@@ -34,6 +34,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 NO_GNOMAD <- "--no-gnomad" %in% commandArgs(TRUE)
 SUFFIX <- if (NO_GNOMAD) "_no_gnomad" else ""
 
@@ -48,13 +49,13 @@ panel_A <- function() {
 
   plot_group <- c("ProteinGym" = "Protein Gym / MAVE", "MAVE_DMS" = "Protein Gym / MAVE")
   TOP_N <- 8
-  ONEOFF <- "One-off / custom"
+  ONEOFF <- "Custom"
 
   base0 <- long %>%
     filter(!benchmark_source_norm %in% c("(unattached)", "")) %>%
     mutate(src = recode(benchmark_source_norm, !!!plot_group))
 
-  # one-off = benchmark used a single time across the corpus: any custom
+  # custom = benchmark used a single time across the corpus: any unmatched
   # benchmark (bespoke, by construction unique) plus any named source used by
   # exactly one method.
   singleton_named <- base0 %>%
@@ -68,7 +69,7 @@ panel_A <- function() {
     mutate(is_oneoff = benchmark_source_norm == "custom" |
                        benchmark_source_norm %in% singleton_named)
 
-  # top-N most-reused NAMED sources (one-off excluded from the ranking)
+  # top-N most-reused NAMED sources (custom excluded from the ranking)
   top_labels <- base %>%
     filter(!is_oneoff) %>%
     distinct(method, src) %>%
@@ -77,7 +78,7 @@ panel_A <- function() {
     slice_head(n = TOP_N) %>%
     pull(src)
 
-  # display group: One-off/custom, else a top-N named source, else dropped
+  # display group: Custom, else a top-N named source, else dropped
   # (no "other" catch-all bar)
   base <- base %>%
     mutate(disp = case_when(
@@ -112,7 +113,7 @@ panel_A <- function() {
     mutate(pct = 100 * n / n_papers) %>%
     ungroup()
 
-  # One-off/custom pinned first (top of chart), then top-N by decreasing share
+  # Custom pinned first (top of chart), then top-N by decreasing share
   ord <- typed %>%
     filter(disp != ONEOFF) %>%
     group_by(disp) %>%
@@ -165,9 +166,9 @@ panel_B <- function() {
   df <- read_csv(file.path(DATA, "extracted.csv"), show_col_types = FALSE)
   n_papers <- nrow(df)
 
-  bench_bin_ord <- c("1", "2", "3", "4+", "one-off / custom")
+  bench_bin_ord <- c("1", "2", "3", "4+", "custom")
   bench_fill <- c("1" = "#C6DBEF", "2" = "#6BAED6",
-                  "3" = "#2171B5", "4+" = "#08306B", "one-off / custom" = "#D7301F")
+                  "3" = "#2171B5", "4+" = "#08306B", "custom" = "#D7301F")
   claim_ord <- c("yes", "no")
 
   plot_group <- c("ProteinGym" = "Protein Gym / MAVE", "MAVE_DMS" = "Protein Gym / MAVE")
@@ -180,7 +181,7 @@ panel_B <- function() {
                         paste0("custom::", benchmark_name), src)
     )
 
-  # named sources used by a single method = one-off (same notion as panel A)
+  # named sources used by a single method count as custom (same notion as panel A)
   singleton_named <- bench_long %>%
     filter(benchmark_source_norm != "custom") %>%
     distinct(method, benchmark_source_norm) %>%
@@ -189,7 +190,7 @@ panel_B <- function() {
     pull(benchmark_source_norm)
 
   # a benchmark is reused-named if its source is named AND shared by >=2 methods;
-  # methods with no reused-named benchmark are "one-off / custom".
+  # methods with no reused-named benchmark are "custom".
   per_method_bench <- bench_long %>%
     group_by(method) %>%
     summarise(n_bench = n_distinct(unit_id),
@@ -206,7 +207,7 @@ panel_B <- function() {
                        is.na(claims_sota) | claims_sota == "", "NA", claims_sota),
       bench_bin = case_when(
         n_bench == 0 ~ "0",
-        n_bench >= 1 & !has_reused_named ~ "one-off / custom",
+        n_bench >= 1 & !has_reused_named ~ "custom",
         n_bench >= 4 ~ "4+",
         n_bench >= 1 ~ as.character(n_bench),
         TRUE ~ NA_character_

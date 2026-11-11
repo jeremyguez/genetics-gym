@@ -18,7 +18,7 @@
 # comes from; C, D and E work at the feature level; F closes on what the
 # covariates account for once the between-gene channel is out of reach.
 #
-# The two decomposition panels are horizontal, which is what lets seventeen
+# The two decomposition panels are horizontal, which is what lets the methods'
 # labelled bars share a row with a square scatter.
 # =====================================================================
 
@@ -32,6 +32,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 N_METHODS <- if (file.exists(file.path(DATA, "n_methods.txt"))) {
   as.integer(readLines(file.path(DATA, "n_methods.txt")))
 } else 17L
@@ -45,16 +46,14 @@ yg_tsv    <- file.path(DATA, "ygnomad.tsv")
 stopifnot(file.exists(cv_tsv), file.exists(shap_csv), file.exists(part_tsv))
 EVAL <- "gnomad_new_oe"
 
-pretty_vsm_key <- c(
+pretty_vsm_key <- meta_labels(c(
   AM = "AlphaMissense", ESM_1v = "ESM-1v", EVE = "EVE", MisFit_D = "MisFit-D",
   MisFit_S = "MisFit-S", PAI3D = "PAI3D", cadd = "CADD", cpt = "CPT",
   esm1b = "ESM-1b", gmvp = "gMVP", gpn_msa = "GPN-MSA", mcap = "M-CAP",
   mpc = "MPC", phylop = "PhyloP", polyphen = "PolyPhen", popEVE = "popEVE",
-  sift = "SIFT")
-# The paper's classification, verbatim from Paper/Figure2/make_figure2.R, so the
-# colour means the same thing in Figure 2 and here.
-POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC",
-                 "gMVP", "PAI3D", "popEVE")
+  sift = "SIFT"))
+# The classification of Figure 2, so the colour means the same thing there and here.
+POPFREQ_YES <- popfreq_labels(pretty_vsm_key)
 pop_cols <- c("Yes" = "#D55E00", "No" = "#0072B2")
 
 score2mech <- c(
@@ -71,6 +70,10 @@ pretty_vsm <- c(
   gpn_msa_score = "GPN-MSA", mcap_score = "M-CAP", mpc_score = "MPC",
   phylop = "PhyloP", polyphen_score = "PolyPhen", popEVE = "popEVE",
   sift_score = "SIFT")
+# methods named in neither map keep their id as tracking name
+NEW_IDS <- setdiff(names(pretty_vsm_key), names(score2mech))
+score2mech <- c(score2mech, setNames(NEW_IDS, NEW_IDS))
+pretty_vsm <- c(pretty_vsm, pretty_vsm_key[NEW_IDS])
 pretty_feat <- c(
   plddt = "pLDDT", rsasa = "Rel. solvent accessibility", foldx_ddg = "FoldX \u0394\u0394G",
   mobidb_score = "Disorder (MobiDB)", delta_hydropathy = "\u0394 Hydropathy",
@@ -172,8 +175,8 @@ pA <- ggplot(dtA, aes(wg, gw, colour = pop)) +
            label = sprintf("Spearman %.2f\nmean gap  %.2f vs %.2f", rhoA,
                            gapA[pop == "Yes", m], gapA[pop == "No", m])) +
   scale_y_continuous(expand = expansion(mult = c(0.06, 0.20))) +
-  labs(x = "gnomAD depletion, top 5% within gene",
-       y = "gnomAD depletion, top 5% genome-wide") +
+  labs(x = sprintf("gnomAD depletion, top %s within gene", TOP_PCT),
+       y = sprintf("gnomAD depletion, top %s genome-wide", TOP_PCT)) +
   scatter_theme +
   theme(legend.position = c(0.99, 0.02), legend.justification = c(1, 0),
         legend.title = element_text(size = BS - 5, face = "bold"),
@@ -225,7 +228,7 @@ pB <- ggplot() +
   scale_y_continuous(breaks = seq_along(lvB), labels = lvB,
                      expand = c(0.015, 0.015)) +
   scale_x_continuous(expand = expansion(mult = c(0.02, 0.13))) +
-  labs(x = "gnomAD depletion, top 5% genome-wide", y = NULL) +
+  labs(x = sprintf("gnomAD depletion, top %s genome-wide", TOP_PCT), y = NULL) +
   bar_theme +
   theme(legend.position = c(0.98, 0.03), legend.justification = c(1, 0),
         legend.background = element_rect(fill = alpha("white", 0.75), colour = NA))
@@ -236,7 +239,7 @@ dtC <- data.table(vsm = ccC, x = abs(X[ccC, "rsasa"]), y = y_gnomad[ccC])
 dtC[, label := ifelse(vsm %in% names(pretty_vsm), pretty_vsm[vsm], vsm)]
 pC <- base_panel(dtC,
                  "Within-gene tracking of relative solvent accessibility",
-                 "gnomAD depletion, top 5% within gene",
+                 sprintf("gnomAD depletion, top %s within gene", TOP_PCT),
                  sprintf("Spearman %.2f\nPearson %.2f",
                          cor(dtC$x, dtC$y, method = "spearman"),
                          cor(dtC$x, dtC$y)), 3.8, 3.6)
@@ -261,18 +264,17 @@ pE <- base_panel(dtE,
                          cor(dtE$x, dtE$y, use = "complete.obs")), 3.0, 3.0)
 
 # =========================================================== F  Shapley wg
-FEATS <- c("rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "blosum62",
+FEATS <- c("rsasa", "foldx_ddg", "plddt", "delta_hydropathy",
            "delta_molar_mass", "hydropathy", "molar_mass", "phylop")
 pretty_sh <- c(rsasa = "rSASA", foldx_ddg = "FoldX \u0394\u0394G", plddt = "pLDDT",
-               delta_hydropathy = "\u0394 hydropathy", blosum62 = "BLOSUM62",
+               delta_hydropathy = "\u0394 hydropathy",
                delta_molar_mass = "\u0394 molar mass", hydropathy = "Hydropathy",
                molar_mass = "Molar mass", phylop = "PhyloP",
                specific = "Method-specific")
 struct_feats <- c("rsasa", "foldx_ddg", "plddt")
-aa_feats <- c("delta_hydropathy", "blosum62", "delta_molar_mass", "hydropathy",
-              "molar_mass")
+aa_feats <- c("delta_hydropathy", "delta_molar_mass", "hydropathy", "molar_mass")
 struct_cols <- c(rsasa = "#08519c", foldx_ddg = "#3182bd", plddt = "#6baed6")
-aa_cols <- c(delta_hydropathy = "#a50f15", blosum62 = "#de2d26",
+aa_cols <- c(delta_hydropathy = "#a50f15",
              delta_molar_mass = "#fb6a4a", hydropathy = "#fc9272",
              molar_mass = "#fcbba1")
 cons_cols <- c(phylop = "#238b45")
@@ -342,7 +344,7 @@ pF <- ggplot() +
   scale_y_continuous(breaks = seq_along(lvF), labels = lvF,
                      expand = c(0.015, 0.015)) +
   scale_x_continuous(expand = expansion(mult = c(0.02, 0.13))) +
-  labs(x = "gnomAD depletion, top 5% within gene", y = NULL) +
+  labs(x = sprintf("gnomAD depletion, top %s within gene", TOP_PCT), y = NULL) +
   bar_theme
 
 fig <- (pA | pB) / (pC | pD) / (pE | pF) +

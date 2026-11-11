@@ -21,7 +21,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import polars as pl
+
 from geneticsgym.log import info
+from geneticsgym.metadata import current_methods_table, package_methods_table
 
 HERE = Path(__file__).resolve().parent / "paper"
 
@@ -130,13 +133,23 @@ def missing_note(fid: str, missing: dict[str, list[str]]) -> str | None:
     return f"Not shown: {', '.join(names)} (restricted licenses; `ggym data download --internal`)."
 
 
+def methods_table(fig: Figure, root: Path) -> pl.DataFrame | None:
+    """Methods of the steps the figure reads (id, label, flags, year), for the scripts' labels and colours, with the
+    package's current description of the published methods."""
+    parts = [pl.read_csv(f, separator="\t", infer_schema_length=None)
+             for f in (root / p / s / "methods.tsv" for p, s in fig.steps) if f.exists()]
+    return current_methods_table(pl.concat(parts, how="diagonal_relaxed")
+                                 .unique("name", keep="first", maintain_order=True)) if parts else None
+
+
 def render(fid: str, panel: str | None, root: Path, out: Path,
            fill: Callable[[Figure, Path, Path], None] | None = None, note: str | None = None,
-           n_methods: int | None = None) -> list[Path]:
+           n_methods: int | None = None, q: float = 0.95) -> list[Path]:
     """Draw figure ``fid`` (or one panel) from the ``ggym paper`` tables under ``root`` into ``out``.
 
     ``fill(figure, root, data_dir)`` writes the script's input tables (default: the tool's builders);
-    ``note`` is added as a caption; ``n_methods`` (default 17) is the number of methods the tables hold.
+    ``note`` is added as a caption; ``n_methods`` (default 17) is the number of methods the tables hold; ``q`` the
+    quantile of the top-of-the-ranking metrics, for the axis titles.
     """
     from geneticsgym.figures import paper_inputs
 
@@ -156,6 +169,10 @@ def render(fid: str, panel: str | None, root: Path, out: Path,
         (work / "ggym_note.txt").write_text(note + "\n")
     if n_methods:
         (work / "data" / "n_methods.txt").write_text(f"{n_methods}\n")
+    (work / "data" / "q.txt").write_text(f"{q:g}\n")
+    meth = methods_table(fig, root)
+    (package_methods_table() if meth is None else meth).write_csv(work / "data" / "methods.tsv", separator="\t",
+                                                                  null_value="NA")
     name = fid + (panel or "")
     if panel:
         expr, w, h = fig.panels[panel]

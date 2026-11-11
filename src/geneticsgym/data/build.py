@@ -19,6 +19,9 @@ Sources:
                DMS_score, assay_id); rows without coordinates are dropped.
   --features   residue / site features per (variant, ensg).
   --genes      TSV with ensg, LOEUF, SHET.
+  --extra-score NAME=PATH
+               a built-in method absent from --scores (e.g. REVEL): one score per variant (chrom, pos, ref, alt,
+               score), copied to every gene row of the variant; its per-gene means are computed over the universe.
 
 Each source is first split by chromosome in one streaming pass (bounded memory),
 then each chromosome is joined and written as one universe partition.
@@ -43,8 +46,9 @@ import yaml
 
 from geneticsgym import __version__, config
 from geneticsgym.log import info
+from geneticsgym.metadata import feature_meta, package_datasets, package_methods
 from geneticsgym.metrics.cutoffs import CUTOFF_GRID, cutoffs_from_values
-from geneticsgym.metrics.depletion import within_gene_percentile
+from geneticsgym.metrics.depletion import gene_mean, within_gene_percentile
 
 KEYS = ["chrom", "pos", "ref", "alt"]
 ROWKEY = KEYS + ["ensg"]
@@ -82,20 +86,6 @@ def mpc_renames(cols: list[str]) -> dict[str, str]:
             out[c] = "mpc_v4" + c[len("mpc"):]
     return out
 PAIR_GRID = (0.9, 0.95, 0.99)
-FEATURE_GROUPS = {
-    "structural": ["rsasa", "foldx_ddg", "plddt", "mobidb_score", "af2bind_pocket", "druggability_score",
-                   "intra_chain_hydrogen_bond", "intra_chain_nonbonded_interaction", "intra_chain_salt_bridge",
-                   "ss_loop_coil", "ss_helix", "ss_undefined"],
-    "amino_acid": ["delta_hydropathy", "delta_molar_mass", "hydropathy", "molar_mass", "blosum62", "blosum45",
-                   "blosum80", "nonpolar_neutral", "polar_neutral", "charged", "aromatic"],
-    "mutation": ["mu_snp"],
-}
-FEATURE_LABELS = {
-    "rsasa": "Relative solvent accessibility", "foldx_ddg": "FoldX ΔΔG", "plddt": "AlphaFold pLDDT",
-    "mobidb_score": "Disorder (MobiDB)", "delta_hydropathy": "Δ hydropathy", "delta_molar_mass": "Δ molar mass",
-    "hydropathy": "Hydropathy (reference)", "molar_mass": "Molar mass (reference)", "blosum62": "BLOSUM62",
-    "mu_snp": "Mutation rate", "ss_helix": "Helix", "ss_loop_coil": "Loop / coil", "transmembrane": "Transmembrane",
-}
 
 
 def _chrom_order(chroms: list[str]) -> list[str]:
@@ -252,8 +242,7 @@ def add_counts(data: Path, scores: Path, counts: dict[str, str] | None = None, w
     full_man.setdefault("sources", {})["added_counts"] = str(scores)
     full_man["counts_added_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
     (full_dir / "manifest.json").write_text(json.dumps(full_man, indent=2))
-    pkg = Path(__file__).resolve().parent.parent
-    builtin = yaml.safe_load((pkg / "datasets" / "builtin.yaml").read_text())["datasets"]
+    builtin = package_datasets()
     ds_path = core_dir / "datasets.yaml"
     present = yaml.safe_load(ds_path.read_text())["datasets"]
     for k, v in builtin.items():
@@ -269,7 +258,13 @@ def add_counts(data: Path, scores: Path, counts: dict[str, str] | None = None, w
 
 def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path | None = None,
           genes: Path | None = None, workdir: Path | None = None, keep_workdir: bool = False,
-          gnomad_v2: Path | None = None, clinvar: Path | None = None, proteingym: Path | None = None) -> Path:
+          gnomad_v2: Path | None = None, clinvar: Path | None = None, proteingym: Path | None = None,
+          extra: dict[str, Path] | None = None) -> Path:
+    extra = {k: Path(v) for k, v in (extra or {}).items()}
+    unknown = [k for k in extra if k in BUILTIN]
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)} already come from the --scores table")
+    methods = BUILTIN + list(extra)
     out = Path(out_root) / config.DATA_VERSION
     core_dir, full_dir = out / "core", out / "full"
     work = Path(workdir) if workdir else out / "_build"
@@ -285,6 +280,9 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
                   + ([] if oe else list(OE.values())) + list(DENOVO_OE.values()))
     info("Splitting the score table by chromosome")
     chroms = _chrom_order(split_by_chrom(Path(scores), score_cols, work / "scores", rename=rename))
+    for name, path in extra.items():
+        info(f"Splitting the {name} scores by chromosome")
+        split_by_chrom(path, KEYS + [name], work / f"extra_{name}", rename={"score": name})
     if oe:
         info("Splitting the observed / expected table by chromosome")
         split_by_chrom(Path(oe), ROWKEY + list(OE.values()), work / "oe")
@@ -341,6 +339,14 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     for i, c in enumerate(chroms):
         df = pl.read_parquet(work / "scores" / f"{c}.parquet")
         df = df.with_columns(pl.col("pos").cast(pl.Int32))
+        for name in extra:
+            x = work / f"extra_{name}" / f"{c}.parquet"
+            if x.exists():
+                x = (pl.read_parquet(x).with_columns(pl.col("pos").cast(pl.Int32), pl.col(name).cast(pl.Float32))
+                     .unique(subset=KEYS, keep="first"))
+                df = df.join(x, on=KEYS, how="left")
+            else:
+                df = df.with_columns(pl.lit(None, pl.Float32).alias(name))
         if oe and (work / "oe" / f"{c}.parquet").exists():
             o = pl.read_parquet(work / "oe" / f"{c}.parquet").with_columns(pl.col("pos").cast(pl.Int32))
             o = o.unique(subset=ROWKEY, keep="first")
@@ -360,7 +366,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
 
         uni = df.select(
             [pl.col(k) for k in ("chrom", "pos", "ref", "alt", "gene")]
-            + [pl.col(m).cast(pl.Float32) for m in BUILTIN + LEGACY_SCORES if m in df.columns]
+            + [pl.col(m).cast(pl.Float32) for m in methods + LEGACY_SCORES if m in df.columns]
             + [pl.col(src).cast(pl.Float32).alias(dst) for dst, src in count_map.items() if src in df.columns]
             + [pl.col(f2).cast(pl.Float32) for f2 in feat_cols if f2 in df.columns])
         written_counts.update(dst for dst, src in count_map.items() if src in df.columns)
@@ -379,7 +385,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
             labelled.select(
                 ["uid", "chrom", "pos", "ref", "alt", "ensg", "gene"]
                 + [e.alias(f"y__{k}") for k, e in ycols.items()]
-                + [pl.col(m).cast(pl.Float32) for m in BUILTIN]
+                + [pl.col(m).cast(pl.Float32) for m in methods]
                 + [pl.col(f"{m}_mean").cast(pl.Float32).alias(f"{m}__gmean") for m in BUILTIN]
             )
         )
@@ -410,7 +416,8 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     wpct_cols = {}
     valid: dict[str, np.ndarray] = {}
     arrays: dict[str, np.ndarray] = {}
-    for m in BUILTIN:
+    gmean_cols = {}
+    for m in methods:
         s = column(m)
         ok = np.isfinite(s)
         for q, v in cutoffs_from_values(s[ok], CUTOFF_GRID).items():
@@ -419,21 +426,27 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
         wpct_cols[f"{m}__wpct"] = wp[uid].astype(np.float32)
         arrays[m] = s
         valid[m] = ok
+        if m in extra:
+            g = gene_mean(s, genes_u).astype(np.float32)
+            gmean_cols[f"{m}__gmean"] = g[uid]
+            for q, v in cutoffs_from_values(g[np.isfinite(g)], CUTOFF_GRID).items():
+                rows.append({"score": f"{m}__gmean", "partner": "", "quantile": q, "cutoff": v,
+                             "n": int(np.isfinite(g).sum())})
         info(f"  {m}: cutoffs + within-gene percentiles ({time.time() - t0:.0f}s)")
 
     # gene-mean cutoffs from the per-gene means broadcast to every row of the gene
     gm_rows = _gene_mean_cutoffs(parts, work, full_dir)
     rows.extend(gm_rows)
 
-    # inner (all 17 scored) cutoffs
-    inner = np.logical_and.reduce([valid[m] for m in BUILTIN])
-    for m in BUILTIN:
+    # inner (all methods scored) cutoffs
+    inner = np.logical_and.reduce([valid[m] for m in methods])
+    for m in methods:
         for q, v in cutoffs_from_values(arrays[m][inner], CUTOFF_GRID).items():
             rows.append({"score": m, "partner": "__inner__", "quantile": q, "cutoff": v, "n": int(inner.sum())})
 
     # head-to-head pair cutoffs on the genome-wide pair intersection
-    for ia, a in enumerate(BUILTIN):
-        for b in BUILTIN[ia + 1:]:
+    for ia, a in enumerate(methods):
+        for b in methods[ia + 1:]:
             mask = valid[a] & valid[b]
             ca = cutoffs_from_values(arrays[a][mask], PAIR_GRID)
             cb = cutoffs_from_values(arrays[b][mask], PAIR_GRID)
@@ -446,7 +459,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     pl.DataFrame(rows).write_csv(core_dir / "cutoffs.tsv", separator="\t")
 
     # ---- 5. benchmarks table
-    bench = bench.with_columns([pl.Series(k, v) for k, v in wpct_cols.items()])
+    bench = bench.with_columns([pl.Series(k, v) for k, v in {**gmean_cols, **wpct_cols}.items()])
     balanced = {"clinvar": clin} if clin is not None else {"clinvar": None}
     if clin is not None:
         balanced["clinvar_2024"] = None
@@ -473,9 +486,10 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
              f"{t['group'].n_unique()} assays")
 
     # ---- 6. metadata and manifests
-    pkg = Path(__file__).resolve().parent.parent
-    shutil.copy(pkg / "methods" / "builtin.yaml", core_dir / "methods.yaml")
-    all_ds = yaml.safe_load((pkg / "datasets" / "builtin.yaml").read_text())
+    builtin_methods = package_methods()
+    (core_dir / "methods.yaml").write_text(yaml.safe_dump({"methods": {m: builtin_methods[m] for m in methods}},
+                                                          sort_keys=False, allow_unicode=True))
+    all_ds = {"datasets": package_datasets()}
     present = {k: v for k, v in all_ds["datasets"].items()
                if (k in tables if v.get("table") else f"{k}_obs" in written_counts if v["kind"] == "counts"
                    else f"y__{k}" in bench.columns)}
@@ -487,20 +501,20 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     sources = {"scores": str(scores), "oe": str(oe) if oe else None,
                "gnomad_v2": str(gnomad_v2) if gnomad_v2 else None, "clinvar": str(clinvar) if clinvar else None,
                "proteingym": str(proteingym) if proteingym else None,
-               "features": str(features) if features else None, "genes": str(genes) if genes else None}
+               "features": str(features) if features else None, "genes": str(genes) if genes else None,
+               "extra": {k: str(v) for k, v in extra.items()}}
     core_manifest = {"bundle": "core", "data_version": config.DATA_VERSION, "built_with": __version__,
-                     "built_at": time.strftime("%Y-%m-%d %H:%M:%S"), "methods": BUILTIN,
+                     "built_at": time.strftime("%Y-%m-%d %H:%M:%S"), "methods": methods,
                      "datasets": counts, "n_benchmark_rows": bench.height, "sources": sources}
     (core_dir / "manifest.json").write_text(json.dumps(core_manifest, indent=2))
 
     feats_meta = {}
     for f2 in feat_cols:
-        group = next((g for g, lst in FEATURE_GROUPS.items() if f2 in lst), "site")
-        feats_meta[f2] = {"label": FEATURE_LABELS.get(f2, f2.replace("_", " ")), "group": group}
+        feats_meta[f2] = feature_meta(f2)
     (full_dir / "features.yaml").write_text(yaml.safe_dump({"features": feats_meta}, sort_keys=False))
     full_manifest = {"bundle": "full", "data_version": config.DATA_VERSION, "built_with": __version__,
                      "built_at": core_manifest["built_at"], "n_rows": n_rows, "partitions": parts,
-                     "methods": BUILTIN, "features": feat_cols,
+                     "methods": methods, "features": feat_cols,
                      "counts": [k for k in count_map if k in written_counts],
                      "legacy_scores": LEGACY_SCORES if rename else [], "sources": sources}
     (full_dir / "manifest.json").write_text(json.dumps(full_manifest, indent=2))

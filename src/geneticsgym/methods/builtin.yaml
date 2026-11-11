@@ -1,93 +1,117 @@
-# The 17 published predictors shipped in the data bundles.
+# The 18 published predictors shipped in the data bundles.
 # Scores in the bundles are already oriented so that higher = more deleterious.
 # Flags drive the leakage warnings and the colours of the figures.
 #   population_af: trained or tuned on human allele frequency
 #   clinical_labels: none | clinvar | other_clinical
 #   ddd_gene_labels: training uses DDD-derived gene labels
+#   year: publication year of the score version evaluated (CADD 1.7, SIFT 5.2.2, MPC v2, phyloP Zoonomia 241-mammal)
 methods:
   AM:
     label: AlphaMissense
     citation: Cheng et al. 2023, Science
+    year: 2023
     population_af: true
     clinical_labels: clinvar
   popEVE:
     label: popEVE
     citation: Orenbuch et al. 2025, Nature Genetics
+    year: 2023
     population_af: true
     clinical_labels: none
   mpc:
     label: MPC
     citation: Samocha et al. 2017, bioRxiv
+    year: 2024
     population_af: true
     clinical_labels: clinvar
     ddd_gene_labels: true
   MisFit_S:
     label: MisFit-S
     citation: Zhao et al. 2025
+    year: 2025
     population_af: true
     clinical_labels: none
   MisFit_D:
     label: MisFit-D
     citation: Zhao et al. 2025
+    year: 2025
     population_af: true
     clinical_labels: none
   gmvp:
     label: gMVP
     citation: Zhang et al. 2022, Nature Communications
+    year: 2022
     population_af: true
     clinical_labels: clinvar
   mcap:
     label: M-CAP
     citation: Jagadeesh et al. 2016, Nature Genetics
+    year: 2016
     population_af: true
     clinical_labels: other_clinical
   PAI3D:
     label: PrimateAI-3D
     citation: Gao et al. 2023, Science
+    year: 2023
     population_af: true
     clinical_labels: none
   cpt:
     label: CPT
     citation: Jagota et al. 2023, Genome Biology
+    year: 2023
     population_af: false
     clinical_labels: none
   esm1b:
     label: ESM-1b
     citation: Brandes et al. 2023, Nature Genetics
+    year: 2023
     population_af: false
     clinical_labels: none
   ESM_1v:
     label: ESM-1v
     citation: Meier et al. 2021, NeurIPS
+    year: 2021
     population_af: false
     clinical_labels: none
   EVE:
     label: EVE
     citation: Frazer et al. 2021, Nature
+    year: 2021
     population_af: false
     clinical_labels: none
   gpn_msa:
     label: GPN-MSA
     citation: Benegas et al. 2025
+    year: 2025
     population_af: false
     clinical_labels: none
   cadd:
     label: CADD
     citation: Schubach et al. 2024, Nucleic Acids Research
+    year: 2024
     population_af: false
     clinical_labels: none
   polyphen:
     label: PolyPhen-2
     citation: Adzhubei et al. 2010, Nature Methods
+    year: 2010
     population_af: false
     clinical_labels: other_clinical
   sift:
     label: SIFT
-    citation: Ng and Henikoff 2003, Nucleic Acids Research
+    citation: Ng and Henikoff 2003, Nucleic Acids Research; Kumar et al. 2009, Nature Protocols (SIFT 5.2.2)
+    year: 2009
     population_af: false
     clinical_labels: none
   phylop:
     label: phyloP
-    citation: Pollard et al. 2010, Genome Research
+    citation: Pollard et al. 2010, Genome Research; Christmas et al. 2023, Science (Zoonomia 241-mammal scores)
+    year: 2023
     population_af: false
     clinical_labels: none
+  REVEL:
+    label: REVEL
+    citation: Ioannidis et al. 2016, American Journal of Human Genetics
+    year: 2016
+    population_af: true
+    clinical_labels: other_clinical

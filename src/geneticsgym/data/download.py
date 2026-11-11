@@ -7,7 +7,7 @@ A published data version is a folder (HTTP URL, ``gs://`` URL or local path) wit
 
 Archives are plain tar (parquet is already compressed) and hold ``core/`` or ``full/``. They are the open
 part of the bundles; the internal part (``ggym-<version>-core-internal.tar``, ``...-full-internal.tar``:
-CADD, M-CAP, FoldX and PrimateAI-3D, see ``data/split.py``) sits in a bucket readable by Broad Institute
+CADD, M-CAP, REVEL, FoldX and PrimateAI-3D, see ``data/split.py``) sits in a bucket readable by Broad Institute
 accounts and is merged into the installed bundles by ``download(..., internal=True)``.
 """
 

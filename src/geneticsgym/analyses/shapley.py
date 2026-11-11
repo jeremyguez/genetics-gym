@@ -37,7 +37,7 @@ from geneticsgym.log import info
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics.depletion import topq_weights, within_gene_percentile
 
-SHAPLEY_DEFAULT = ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "blosum62", "delta_molar_mass", "hydropathy",
+SHAPLEY_DEFAULT = ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "delta_molar_mass", "hydropathy",
                    "molar_mass", "phylop"]
 MAX_FEATURES = 10
 STRATA = 20

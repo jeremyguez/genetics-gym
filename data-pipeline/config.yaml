@@ -63,6 +63,14 @@ counts:
 hail:
   mpc_liftover: gs://grohlicek/genetics_gym_vsm_all_content/from_ruchit/gnomad_v2.1.1_mpc_liftover_GRCh38.ht/gnomad_v2.1.1_mpc_liftover_GRCh38.ht
 
+# Supplementary predictors (steps/extra_scores.py), not part of the analysis table
+extra:
+  revel:   gs://genetics-gym-not-public/Julia/combined_vsm/revel_only.ht
+  dbnsfp:  gs://hail-datasets-us-central1/dbNSFP/v4.0a/GRCh38/variant.ht        # VEST4; requester pays
+  requester_pays_project: guez-sandbox-aedc
+  genixrl: https://zenodo.org/api/records/17151994/files/genixrl_scores_db.tsv.gz/content
+  varity:  http://varity.varianteffect.org/downloads/varity_all_predictions.tar.gz
+
 # Level 2. `hail:X` = parquet exported by export_hail.py (work_dir/inputs/hail/X); `level2:X` = file built by
 # level2_linkers.py / level2_scores.py (work_dir/level2/X). With `level: 2`, `linker`, `scores` and `labels`
 # entries above are replaced by the ones of the same name below; the others stay at level 1.

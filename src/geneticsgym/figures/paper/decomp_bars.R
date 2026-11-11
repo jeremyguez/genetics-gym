@@ -11,7 +11,7 @@ DECOMP_LEVELS <- c("gene_only", "within_only", "both", "neither")
 DECOMP_LABELS <- c(gene_only = "between-gene only", within_only = "within-gene only",
                    both = "both axes (overlap)", neither = "interaction (neither alone)")
 DECOMP_COLS <- setNames(c("#2E6CA4", "#E1A730", "#3B7A57", "#9B59B6"), DECOMP_LEVELS)
-DECOMP_POPFREQ <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC", "gMVP", "PrimateAI-3D", "popEVE")
+DECOMP_POPFREQ <- POPFREQ_LABELS
 
 # Methods by their between-gene-only share of the TPR, largest at the top (factor levels, bottom first).
 tpr_share_order <- function(dec) {

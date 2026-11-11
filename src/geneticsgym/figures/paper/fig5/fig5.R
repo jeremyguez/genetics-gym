@@ -26,6 +26,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 N_METHODS <- if (file.exists(file.path(DATA, "n_methods.txt"))) {
   as.integer(readLines(file.path(DATA, "n_methods.txt")))
 } else 17L
@@ -58,12 +59,12 @@ swap_both <- function(f, both) {
   a
 }
 
-pretty_vsm_key <- c(
+pretty_vsm_key <- meta_labels(c(
   AM = "AlphaMissense", ESM_1v = "ESM-1v", EVE = "EVE", MisFit_D = "MisFit-D",
   MisFit_S = "MisFit-S", PAI3D = "PAI3D", cadd = "CADD", cpt = "CPT",
   esm1b = "ESM-1b", gmvp = "gMVP", gpn_msa = "GPN-MSA", mcap = "M-CAP",
   mpc = "MPC", phylop = "PhyloP", polyphen = "PolyPhen", popEVE = "popEVE",
-  sift = "SIFT")
+  sift = "SIFT"))
 # The four rungs plotted, and only those: the ladder is
 #   features -> features + LoF -> methods -> features + methods.
 # "LoF" is LOEUF and s_het, both estimated from loss-of-function counts, so the
@@ -78,8 +79,7 @@ pretty_house <- c(
   featmodel_vsm_oof = if (variant == "dms") dms_label else "Both")
 if (variant == "both") pretty_house <- c(pretty_house, featmodel_vsm_dms_oof = dms_label)
 N_PTS <- N_METHODS + length(pretty_house)
-POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC",
-                 "gMVP", "PAI3D", "popEVE")
+POPFREQ_YES <- popfreq_labels(pretty_vsm_key)
 pop_cols <- c("Yes" = "#D55E00", "No" = "#0072B2", "House model" = "black")
 HOUSE <- names(pretty_house)
 
@@ -151,8 +151,8 @@ dep[kind == "house", score := paste0(score, "_oof")]
 dep <- dep[score %in% KEEP]
 dtA <- dep[, .(score, x = wg, y = gw, label = nice(score), g = grp(score))]
 stopifnot(nrow(dtA) == N_PTS, !any(is.na(dtA$label)))
-pA <- scat(dtA, "gnomAD new v2 depletion, top 5% within gene",
-           "gnomAD new v2 depletion, top 5% genome-wide",
+pA <- scat(dtA, sprintf("gnomAD new v2 depletion, top %s within gene", TOP_PCT),
+           sprintf("gnomAD new v2 depletion, top %s genome-wide", TOP_PCT),
            sprintf("Spearman %.2f", cor(dtA$x, dtA$y, method = "spearman"))) +
   geom_abline(slope = 1, intercept = 0, colour = "grey75", linetype = "dashed")
 
@@ -167,8 +167,8 @@ mk <- function(ex, ey, dx, dy) {
 }
 dtB <- mk("is_pos_dd", "is_pos_chd", enr, enr)
 stopifnot(nrow(dtB) == N_PTS)
-pB <- scat(dtB, "DDD, genome-wide top 5%  (LR+)",
-           "CHD, genome-wide top 5%  (LR+)",
+pB <- scat(dtB, sprintf("DDD, genome-wide top %s  (LR+)", TOP_PCT),
+           sprintf("CHD, genome-wide top %s  (LR+)", TOP_PCT),
            sprintf("Spearman %.2f", cor(dtB$x, dtB$y, method = "spearman")),
            ytop = 0.08, legend_pos = c(0.99, 0.02))
 
@@ -179,8 +179,8 @@ dtC <- merge(enr[eval == "is_pos_schema", .(score, x = enrichment)], cvw,
 dtC[, `:=`(label = nice(score), g = grp(score))]
 dtC <- dtC[!is.na(label)]
 stopifnot(nrow(dtC) == N_PTS)
-pC <- scat(dtC, "SCHEMA, genome-wide top 5%  (LR+)",
-           "ClinVar balanced, within-gene top 5%  (LR+)",
+pC <- scat(dtC, sprintf("SCHEMA, genome-wide top %s  (LR+)", TOP_PCT),
+           sprintf("ClinVar balanced, within-gene top %s  (LR+)", TOP_PCT),
            sprintf("Spearman %.2f", cor(dtC$x, dtC$y, method = "spearman")),
            logy = TRUE, legend_pos = c(0.99, 0.02))
 
@@ -205,7 +205,7 @@ pD <- pD +
              linewidth = 0.45) +
   annotate("text", x = D_full, y = nrow(ens) + 1.2, hjust = 1, vjust = 0.4,
            size = LBL, colour = "grey30",
-           label = "complete model (all seventeen)  ") +
+           label = sprintf("complete model (all %s)  ", num_word(nrow(ens)))) +
   geom_segment(data = ens, aes(x = crude, xend = D_model, y = yy, yend = yy),
                colour = "grey70", linewidth = 0.5) +
   geom_point(data = LD, aes(v, yy, colour = what), size = PT * 1.05) +

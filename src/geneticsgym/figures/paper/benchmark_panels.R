@@ -12,7 +12,8 @@ suppressPackageStartupMessages({
 # the preprint's colours for its six methods
 SIX_COLOURS <- c("popEVE" = "#007BC3", "MisFit-S" = "#C7247B", "MPC" = "#B25D91",
                  "AlphaMissense" = "#EF7C12", "ESM-1v" = "#8FDA05", "PrimateAI-3D" = "#F4B95A")
-BENCH_POPFREQ <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC", "gMVP", "PrimateAI-3D", "popEVE")
+SIX_SHORT <- c("AlphaMissense" = "AM", "PrimateAI-3D" = "PAI-3D")
+BENCH_POPFREQ <- POPFREQ_LABELS
 BENCH_POPFREQ_COLS <- c("Yes" = "#D55E00", "No" = "#0072B2")
 
 read_benchmarks <- function(data) {
@@ -21,8 +22,8 @@ read_benchmarks <- function(data) {
        order = read_tsv(file.path(data, "method_order.tsv"), show_col_types = FALSE)$label)
 }
 
-# One panel. With the six preprint methods each has its colour (legend, no x labels); otherwise the methods are
-# named on the x axis and coloured by allele-frequency training, as in Figure 2e,f.
+# One panel, methods named on the x axis. The six preprint methods keep the preprint's colours and short names;
+# otherwise the methods are coloured by allele-frequency training, as in Figure 2f.
 bench_panel <- function(d, title, ylab, tag, order, base_size = 10) {
   six <- all(order %in% names(SIX_COLOURS))
   d <- d |> mutate(label = factor(label, levels = order),
@@ -30,16 +31,18 @@ bench_panel <- function(d, title, ylab, tag, order, base_size = 10) {
   p <- ggplot(d, aes(label, value, colour = if (six) label else popfreq)) +
     geom_hline(yintercept = 1, linetype = "dashed", linewidth = 0.4) +
     geom_linerange(aes(ymin = ci_low, ymax = ci_high), linewidth = if (six) 0.6 else 0.45, na.rm = TRUE) +
-    geom_point(size = if (six) 2.4 else 1.6, na.rm = TRUE) +
-    scale_x_discrete(limits = order) +
+    geom_point(size = if (six) 3.4 else 1.6, na.rm = TRUE) +
+    scale_x_discrete(limits = order, labels = if (six) ifelse(order %in% names(SIX_SHORT), SIX_SHORT[order], order)
+                     else waiver()) +
     labs(title = title, tag = tag, x = NULL, y = ylab) +
     theme_classic(base_size = base_size) +
     theme(plot.title = element_text(size = base_size + 0.5),
           plot.tag = element_text(face = "bold", size = base_size + 3))
   if (six) {
-    p + scale_colour_manual(values = SIX_COLOURS, limits = order, name = "Method", drop = FALSE,
-                            guide = guide_legend(ncol = 1)) +
-      theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
+    p + scale_colour_manual(values = SIX_COLOURS, limits = order, name = NULL,
+                            guide = guide_legend(nrow = 1, override.aes = list(size = 3.5))) +
+      theme(axis.text.x = element_text(colour = "black", size = base_size - 2, margin = margin(t = 7)),
+            axis.ticks.x = element_blank(), legend.text = element_text(size = base_size))
   } else {
     p + scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Trained/tuned on human allele freq.",
                             drop = FALSE) +

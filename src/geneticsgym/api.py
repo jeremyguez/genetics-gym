@@ -335,7 +335,7 @@ def chives_train(name="CHIVES", methods="default", features="chives_v1", loeuf=F
                  eval_datasets=("gnomad", "dd", "chd", "schema", "clinvar_balanced"),
                  depletion_dataset="gnomad", merge="outer", inner_methods="all", per_variant="none") -> Result:
     """merge="inner": training rows, feature ranks and the evaluation restricted to the rows scored by every
-    method of ``inner_methods`` (the 17 published methods by default), as in the manuscript's Fig. 5."""
+    method of ``inner_methods`` (the published methods by default), as in the manuscript's Fig. 5."""
     from geneticsgym.analyses.population import merge_pool
     from geneticsgym.chives import train as T
 

@@ -5,7 +5,7 @@
 * h2h   : cutoff over the universe rows scored by both methods of the pair
 
 Exact inner / head-to-head cutoffs for arbitrary method sets need the full
-bundle. The core bundle stores them for the published predictors (all 17 for
+bundle. The core bundle stores them for the published predictors (all 18 for
 inner, every pair for h2h at q = 0.90, 0.95, 0.99); otherwise the method's own
 genome-wide cutoff is used and a warning says so.
 

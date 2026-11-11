@@ -15,10 +15,11 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           grep("^--file=", commandArgs(FALSE), value = TRUE)))),
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
+DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 rd <- function(f) read_tsv(file.path(here, f), show_col_types = FALSE)
 
-POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP",
-                 "MPC", "gMVP", "PrimateAI-3D", "popEVE")
+POPFREQ_YES <- POPFREQ_LABELS
 theme_ed <- theme_classic(base_size = 9) +
   theme(plot.tag = element_text(face = "bold", size = 11),
         plot.subtitle = element_text(size = 7.5), legend.text = element_text(size = 7),

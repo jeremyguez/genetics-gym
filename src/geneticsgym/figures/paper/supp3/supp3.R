@@ -23,6 +23,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 
 theme_gg_eval <- function(base_size = 11) {
   theme_classic(base_size = base_size) +
@@ -86,7 +87,7 @@ plots <- lapply(benches, one_matrix)
 fig <- wrap_plots(plots, ncol = 4, guides = "collect") +
   plot_annotation(
     tag_levels = "A",
-    title = "Head-to-head win matrices \u2014 enrichment @ top 5% (alpha = 0.05)",
+    title = sprintf("Head-to-head win matrices \u2014 enrichment @ top %s (alpha = 0.05)", TOP_PCT),
     theme = theme(plot.title = element_text(hjust = 0.5, size = 16),
                   plot.tag = element_text(face = "bold", size = 16))
   ) & theme(legend.position = "bottom",

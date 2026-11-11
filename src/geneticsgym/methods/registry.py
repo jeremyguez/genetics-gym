@@ -2,7 +2,7 @@
 
 A method token on the command line can be:
   * a published predictor id or label (``AM``, ``AlphaMissense``, ``popEVE`` ...)
-  * ``all`` (the 17 published predictors) or ``default`` (the short comparator list)
+  * ``all`` (the 18 published predictors) or ``default`` (the short comparator list)
   * a name registered with ``ggym methods add``
   * a file path, optionally ``path.parquet:column`` or ``name=path.tsv:column``
   * ``-name`` to remove a method from the list built so far
@@ -55,6 +55,7 @@ class Method:
     citation: str = ""
     training: list[str] = field(default_factory=list)
     description: str = ""
+    year: int | None = None              # publication year of the score version evaluated
 
     @property
     def is_builtin(self) -> bool:
@@ -192,7 +193,7 @@ def builtin_methods(bundle: Bundle | None = None) -> dict[str, Method]:
                            population_af=bool(meta.get("population_af", False)),
                            clinical_labels=meta.get("clinical_labels", "none"),
                            ddd_gene_labels=bool(meta.get("ddd_gene_labels", False)),
-                           citation=meta.get("citation", ""))
+                           citation=meta.get("citation", ""), year=meta.get("year"))
     return out
 
 

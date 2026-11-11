@@ -12,18 +12,17 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 N_METHODS <- if (file.exists(file.path(DATA, "n_methods.txt"))) {
   as.integer(readLines(file.path(DATA, "n_methods.txt")))
 } else 17L
-pretty <- c(AM = "AlphaMissense", mcap = "M-CAP", esm1b = "ESM-1b", gmvp = "gMVP", phylop = "phyloP",
-  sift = "SIFT", cadd = "CADD", cpt = "CPT-1", gpn_msa = "GPN-MSA", ESM_1v = "ESM-1v", EVE = "EVE",
-  popEVE = "popEVE", PAI3D = "PrimateAI-3D", MisFit_D = "MisFit-D", MisFit_S = "MisFit-S", mpc = "MPC",
-  polyphen = "PolyPhen-2")
-# publication year of the score version evaluated (CADD 1.7, SIFT4G, MPC v2)
-year <- c(AM = 2023, mcap = 2016, esm1b = 2023, gmvp = 2022, phylop = 2010, sift = 2016, cadd = 2024,
-  cpt = 2023, gpn_msa = 2025, ESM_1v = 2021, EVE = 2021, popEVE = 2023, PAI3D = 2023, MisFit_D = 2025,
-  MisFit_S = 2025, mpc = 2024, polyphen = 2010)
-POPFREQ_YES <- c("AM", "MisFit_D", "MisFit_S", "mcap", "mpc", "gmvp", "PAI3D", "popEVE")
+pretty <- meta_labels(c(AM = "AlphaMissense", mcap = "M-CAP", esm1b = "ESM-1b", gmvp = "gMVP",
+  phylop = "phyloP", sift = "SIFT", cadd = "CADD", cpt = "CPT-1", gpn_msa = "GPN-MSA", ESM_1v = "ESM-1v",
+  EVE = "EVE", popEVE = "popEVE", PAI3D = "PrimateAI-3D", MisFit_D = "MisFit-D", MisFit_S = "MisFit-S",
+  mpc = "MPC", polyphen = "PolyPhen-2"))
+# publication year of the score version evaluated (methods/builtin.yaml)
+year <- META_YEAR
+POPFREQ_YES <- POPFREQ_IDS
 
 g <- fread(file.path(DATA, "ygnomad.tsv"))[, .(method = score, gnomad = depletion)]
 fa <- fread(file.path(DATA, "feature_alone_utility.tsv"))
@@ -54,8 +53,8 @@ yr <- function(y, ylab, tag, logy = FALSE) {
   if (logy) p + scale_y_log10(expand = expansion(mult = c(0.06, 0.18)))
   else p + scale_y_continuous(expand = expansion(mult = c(0.06, 0.18)))
 }
-pa <- yr("gnomad", "gnomAD depletion, top 5% within gene", "a")
-pb <- yr("clinvar", "Balanced ClinVar enrichment, top 5% within gene", "b", logy = TRUE)
+pa <- yr("gnomad", sprintf("gnomAD depletion, top %s within gene", TOP_PCT), "a")
+pb <- yr("clinvar", sprintf("Balanced ClinVar enrichment, top %s within gene", TOP_PCT), "b", logy = TRUE)
 
 F5 <- c(rsasa = "Relative solvent accessibility", foldx_ddg = "FoldX ΔΔG", plddt = "pLDDT",
         delta_hydropathy = "Δ hydropathy", delta_molar_mass = "Δ molar mass")
@@ -67,16 +66,17 @@ pc <- ggplot(dc, aes(gnomad, clinvar, colour = kind, shape = kind)) + geom_point
   scale_y_log10() +
   scale_colour_manual(values = c(Method = "grey35", `Feature alone` = "#B2182B"), name = NULL) +
   scale_shape_manual(values = c(Method = 16, `Feature alone` = 17), name = NULL) +
-  labs(x = "gnomAD depletion, top 5% within gene", y = "Balanced ClinVar enrichment, top 5% within gene",
+  labs(x = sprintf("gnomAD depletion, top %s within gene", TOP_PCT), y = sprintf("Balanced ClinVar enrichment, top %s within gene", TOP_PCT),
        tag = "c") + th + theme(legend.position = c(0.22, 0.93), legend.text = element_text(size = BS - 2))
 
 sh <- fread(file.path(DATA, "shapley.csv"))[
   estimand == "predicted" & mode == "insample" & selection == "wg" & vsm != "phylop"]
-AA <- c("delta_hydropathy", "blosum62", "delta_molar_mass", "hydropathy", "molar_mass")
-ALL9 <- c("rsasa", "foldx_ddg", "plddt", AA, "phylop")
-ALL9 <- ALL9[paste0("share_", ALL9) %in% names(sh)]
+AA <- c("delta_hydropathy", "delta_molar_mass", "hydropathy", "molar_mass")
+ALL <- c("rsasa", "foldx_ddg", "plddt", AA, "phylop")
+ALL <- ALL[paste0("share_", ALL) %in% names(sh)]
+AA <- intersect(AA, ALL)
 sh[, aa_frac := rowSums(.SD[, paste0("share_", AA), with = FALSE]) /
-                rowSums(.SD[, paste0("share_", ALL9), with = FALSE])]
+                rowSums(.SD[, paste0("share_", ALL), with = FALSE])]
 sh[, label := pretty[vsm]]
 stopifnot(nrow(sh) == N_METHODS - 1)
 pd <- ggplot(sh, aes(aa_frac, crude)) + geom_point(size = 3, colour = "#B2182B") +
@@ -85,7 +85,7 @@ pd <- ggplot(sh, aes(aa_frac, crude)) + geom_point(size = 3, colour = "#B2182B")
   scale_x_continuous(labels = scales::percent) +
   scale_y_continuous(expand = expansion(mult = c(0.06, 0.18))) +
   labs(x = "Amino-acid fraction of the\nfeature-explained depletion (Fig. 4f)",
-       y = "gnomAD depletion, top 5% within gene", tag = "d") + th
+       y = sprintf("gnomAD depletion, top %s within gene", TOP_PCT), tag = "d") + th
 
 fig <- (pa | pb) / (pc | pd) + plot_layout(guides = "collect") & theme(legend.position = "bottom")
 source(file.path(here, "ggym_panel.R")); ggym_panel()

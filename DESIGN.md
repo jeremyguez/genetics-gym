@@ -67,7 +67,7 @@ Data are stored as an outer table (every variant, nulls where a method does not 
 ggym bench my_vep.parquet --dataset dd
 ```
 
-- Default metrics: enrichment at the top 5%, AUROC, AUPRC, each with a 95% CI; coverage of positives and negatives; head-to-head (Copeland) rank among the 17 published methods, consistent with `compare`; leakage warnings (§ 6.4).
+- Default metrics: enrichment at the top 5%, AUROC, AUPRC, each with a 95% CI; coverage of positives and negatives; head-to-head (Copeland) rank among the 18 published methods, consistent with `compare`; leakage warnings (§ 6.4).
 - Figure: metric bars with CIs, the user method highlighted among the published methods.
 
 ### 3.2 `ggym compare` — do I beat the others?
@@ -75,7 +75,7 @@ ggym bench my_vep.parquet --dataset dd
 ```bash
 ggym compare my_vep.parquet --dataset dd --vs AM,popEVE,MPC
 ggym compare my_vep.parquet --dataset dd,chd,clinvar_balanced      # --vs defaults to the strongest methods
-ggym compare my_vep.parquet --dataset dd --vs all                   # all 17 published methods
+ggym compare my_vep.parquet --dataset dd --vs all                   # all 18 published methods
 ```
 
 - Default `--vs`: a short list of strong published methods (AlphaMissense, popEVE, MPC, MisFit-S), flagged `default_vs: true` in `methods/builtin.yaml` and overridable in the user config (`default_vs: [...]`). The list is revised with each data version.
@@ -138,7 +138,7 @@ pip install ggym                    # quick tier on core data
 pip install "ggym[all]"             # + CHIVES, Shapley, HTML report, numba
 ggym data download                  # core bundle, 0.6 GB (open part)
 ggym data download --bundle full    # 3.6 GB: gnomAD benchmark, features, CHIVES
-ggym data download --internal       # + CADD, M-CAP, PrimateAI-3D, FoldX (Broad accounts)
+ggym data download --internal       # + CADD, M-CAP, PrimateAI-3D, REVEL, FoldX (Broad accounts)
 ```
 
 - Pure Python, `requires-python >= 3.10`; no R, Hail or Spark required.
@@ -159,7 +159,7 @@ Hardware:
 
 Versioned independently of the code. Each bundle has an open part, published on Zenodo (one DOI per data version,
 CC BY 4.0), and an internal part holding the sources whose licenses forbid open redistribution (CADD, M-CAP,
-PrimateAI-3D, FoldX), in a bucket readable by Broad Institute accounts; `--internal` merges it into the installed
+PrimateAI-3D, REVEL, FoldX), in a bucket readable by Broad Institute accounts; `--internal` merges it into the installed
 bundle (`data/split.py`). The complete archives and the source tables of each version are kept in a private
 reference bucket. Each bundle has a `manifest.json` with checksums, its part (`open`, `partial`, `complete`) and
 what it lacks.
@@ -170,12 +170,12 @@ what it lacks.
 |---|---|
 | `benchmarks/labels.parquet` | Labelled variants of DDD, CHD, ASD, SCHEMA, Epi25, ASC, ClinVar, balanced ClinVar, Genebass, fine-mapped GWAS |
 | `benchmarks/datasets.yaml` | Name, citation, license, type, selection regime, leakage notes |
-| `scores/builtin_at_labels.parquet` | The 17 published scores on the labelled variants |
-| `scores/builtin_cutoffs.tsv`, `scores/builtin_gene_stats.parquet` | Genome-wide cutoffs and per-gene statistics of the 17 methods |
+| `scores/builtin_at_labels.parquet` | The 18 published scores on the labelled variants |
+| `scores/builtin_cutoffs.tsv`, `scores/builtin_gene_stats.parquet` | Genome-wide cutoffs and per-gene statistics of the 18 methods |
 | `genes/constraint.parquet` | LOEUF, s_het |
-| `methods/builtin.yaml` | The 17 methods: name, direction, citation, license, flags |
+| `methods/builtin.yaml` | The 18 methods: name, direction, citation, license, flags |
 
-**`full`** — the ~80 M possible missense variants, partitioned by chromosome: the 17 scores, gnomAD v4 new-variant O/E (benchmark) and gnomAD v2 + UK Biobank O/E (CHIVES training), the 42 residue and site features, the published CHIVES model and scores.
+**`full`** — the ~80 M possible missense variants, partitioned by chromosome: the 18 scores, gnomAD v4 new-variant O/E (benchmark) and gnomAD v2 + UK Biobank O/E (CHIVES training), the residue and site features (44 of them in Fig. 4), the published CHIVES model and scores.
 
 All scores and labels are redistributed; each bundle ships `DATA_LICENSES.md` with the license and citation of every entry, and every report lists the citations of what it used.
 
@@ -367,7 +367,7 @@ Environment-variable configuration (`OE_*`, `FM_*`) is replaced by explicit argu
 
 `genetics-gym-paper-guide` depends on a pinned `genetics-gym` version and contains:
 
-- one script per figure, calling `ggym` with the manuscript's parameters (17 methods, datasets, metrics, merges, seeds) and `--figures r`, e.g. `--merge inner` for the gnomAD analyses on the 42.0 M variants scored by all methods;
+- one script per figure, calling `ggym` with the manuscript's parameters (18 methods, datasets, metrics, merges, seeds) and `--figures r`, e.g. `--merge inner` for the gnomAD analyses on the 42.0 M variants scored by all methods;
 - the panel assembly (patchwork) into the final multi-panel figures;
 - regression tests against the published numbers;
 - a README that walks through the reproduction.
@@ -404,4 +404,4 @@ The manuscript's Code availability cites both repositories and the data DOI.
 - Code license (MIT proposed).
 - Default gene-matched variants of SCHEMA, Epi25 and Genebass.
 - Whether the bundled CHIVES is the in-sample or the gene-held-out fit.
-- Whether `core` also ships low-precision genome-wide scores of the 17 methods, to allow inner merges and gene-level analyses of user methods without `full`.
+- Whether `core` also ships low-precision genome-wide scores of the 18 methods, to allow inner merges and gene-level analyses of user methods without `full`.

@@ -276,9 +276,10 @@ def load_scores(path: str | Path, column: str | None = None, direction: str = "h
     keep = order[first]
     out = pl.DataFrame({"k": k[keep], "s": s_out.astype(np.float32)})
     if has_gene:
-        cats = pl.Enum(list(names))
+        labels = pl.Series(list(names), dtype=pl.String)
         codes = pl.Series(e[keep]).cast(pl.UInt32)
-        out = out.with_columns(pl.when(codes < len(names)).then(codes).otherwise(None).cast(cats).alias("ensg"))
+        codes = pl.select(pl.when(codes < len(names)).then(codes)).to_series()
+        out = out.with_columns(labels.gather(codes).cast(pl.Enum(labels)).alias("ensg"))
     n_unique = out.height
     stats = {"file": src, "column": score, "rows_in_file": n_rows, "rows_with_score": n_valid,
              "rows_not_snv": int(n_bad), "unique_keys": n_unique,

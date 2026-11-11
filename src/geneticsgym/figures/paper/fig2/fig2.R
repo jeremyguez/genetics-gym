@@ -22,6 +22,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 OUT_STEM <- "figure2"
 
 # ---- vendored theme_gg_eval (from eval/figures_r/R/theme.R) -----------------
@@ -47,8 +48,7 @@ tag_theme <- theme(plot.tag = element_text(face = "bold", size = 22),
                    plot.tag.position = "topleft")
 
 # Methods trained on allele frequency (shared colour key for panels C and D).
-POPFREQ_YES <- c("AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP",
-                 "MPC", "gMVP", "PrimateAI-3D", "popEVE")
+POPFREQ_YES <- POPFREQ_LABELS
 POPFREQ_LEVELS <- c("Yes", "No")
 popfreq_scale <- scale_colour_manual(
   name = "Trained/tuned on human allele freq.", drop = FALSE,
@@ -72,20 +72,19 @@ panel_C <- function() {
                     force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
     popfreq_scale +
     labs(title = NULL, tag = "F",
-         x = "Enrichment @ top 5% of scores (ClinVar balanced)",
-         y = "Enrichment @ top 5% of scores (DDD)") +
+         x = sprintf("Enrichment @ top %s (balanced ClinVar)", TOP_PCT),
+         y = sprintf("Enrichment @ top %s (DDD)", TOP_PCT)) +
     theme_gg_eval(base_size = BS) +
     theme(aspect.ratio = NULL) + tag_theme
 }
 
 # ================================================================= A-E benchmarks
 source(file.path(here, "benchmark_panels.R"))
-plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = BS - 3)
-pF <- panel_C()
-final <- (plots[[1]] | plots[[2]]) / (plots[[3]] | plots[[4]]) / (plots[[5]] | pF) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom", legend.text = element_text(size = BS - 4),
-        legend.title = element_text(size = BS - 3)) & tag_theme
+plots <- lapply(bench_panels(read_benchmarks(DATA), "outer", base_size = BS - 1), `+`, tag_theme)
+pF <- wrap_plots(panel_C() + guides(colour = guide_legend(title.position = "top", title.hjust = 0.5)) +
+                   theme(legend.position = "bottom")) + plot_layout(guides = "keep")
+final <- guide_area() / wrap_plots(c(plots, list(pF)), ncol = 2) +
+  plot_layout(guides = "collect", heights = c(0.03, 1))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, paste0(OUT_STEM, ".png")), final, width = 12, height = 15.5, dpi = 150)

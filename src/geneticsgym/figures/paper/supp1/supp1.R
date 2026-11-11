@@ -12,6 +12,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 source(file.path(here, "benchmark_panels.R"))
 
 plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = 11)

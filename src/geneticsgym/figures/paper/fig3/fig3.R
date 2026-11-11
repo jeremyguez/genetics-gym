@@ -32,6 +32,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 
 # ----------------------------------------------------------- shared aesthetics
 train_cols <- c(clinvar = "#d62728", other_clinical = "#ff7f0e", none = "#1f77b4")
@@ -69,11 +70,11 @@ cd <- read_tsv(file.path(DATA, "enrich_levels_cd.tsv"), show_col_types = FALSE) 
   mutate(clinvar_training = tr_factor(clinvar_training))
 
 pA <- scatter(cd, "gene_mean", "variant",
-              "Between-gene enrichment @5% (gene mean)",
-              "DDD variant enrichment @5% (outer)", "A")
+              sprintf("Between-gene enrichment @%s (gene mean)", TOP_PCT),
+              sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "A")
 pB <- scatter(cd, "within_gene", "variant",
-              "Within-gene enrichment @5%",
-              "DDD variant enrichment @5% (outer)", "B")
+              sprintf("Within-gene enrichment @%s", TOP_PCT),
+              sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "B")
 
 # ------------------------------------------------------------------ C,D panels
 # All evaluated methods except SIFT: SIFT's FPR (~14%, ~4x the next) is a pure
@@ -82,8 +83,8 @@ source(file.path(here, "decomp_bars.R"))
 dec <- read_tsv(file.path(DATA, "fpr_exact_gw_decomp.tsv"), show_col_types = FALSE) |>
   filter(model != "SIFT")
 ord <- tpr_share_order(dec)
-pC <- decomp_bars(dec, "TPR", "Share of the TPR @ top 5% (TPR at right)", "C", ord)
-pD <- decomp_bars(dec, "FPR", "Share of the FPR @ top 5% (FPR at right)", "D", ord)
+pC <- decomp_bars(dec, "TPR", sprintf("Share of the TPR @ top %s (TPR at right)", TOP_PCT), "C", ord)
+pD <- decomp_bars(dec, "FPR", sprintf("Share of the FPR @ top %s (FPR at right)", TOP_PCT), "D", ord)
 
 # ----------------------------------------------------------------- assemble
 # Top row: enrichment scatters (A,B) with the shared "Training labels" legend.

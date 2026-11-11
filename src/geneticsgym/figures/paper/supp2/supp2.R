@@ -14,10 +14,11 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 source(file.path(here, "benchmark_panels.R"))
 
 b <- read_benchmarks(DATA)
-plots <- bench_panels(b, "inner", base_size = 11)
+plots <- bench_panels(b, "inner", base_size = 13)
 
 delta <- b$tab |>
   select(merge, dataset, label, value) |>
@@ -39,9 +40,9 @@ pM <- ggplot(delta, aes(title, change, colour = label)) +
   labs(x = NULL, y = "Inner vs outer merge\n(change of the value)", tag = "M") +
   theme_classic(base_size = 11) +
   theme(axis.text.x = element_text(angle = 30, hjust = 1), plot.tag = element_text(face = "bold", size = 14),
-        legend.position = "none")
+        legend.position = "right")
 
-grid <- wrap_plots(plots, ncol = 4, guides = "collect") & theme(legend.position = "right")
+grid <- wrap_plots(plots, ncol = 4) & theme(axis.text.x = element_text(angle = 45, hjust = 1), legend.position = "none")
 final <- wrap_elements(full = grid) / pM + plot_layout(heights = c(3, 1.1))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()

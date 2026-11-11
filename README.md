@@ -3,7 +3,7 @@
 Benchmark, compare, decompose and explain **missense variant effect predictors** (VEPs) on human genetic data.
 
 GeneticsGym ships the benchmarks of the GeneticsGym manuscript (de novo, case-control, clinical, association and
-population-depletion datasets) together with the scores of 17 published predictors. You bring a file with your
+population-depletion datasets) together with the scores of 18 published predictors. You bring a file with your
 method's scores; the tool tells you how it compares, where its signal comes from (gene ranking vs variant ranking)
 and which residue properties it tracks.
 
@@ -66,7 +66,7 @@ ggym data info          # installed bundles
 
 ## 2. Data bundles
 
-Data are versioned separately from the code (current data version: `2026.10.2`).
+Data are versioned separately from the code (current data version: `2026.11.0`).
 
 | Bundle | Size (open + internal) | Content | Needed for |
 |---|---|---|---|
@@ -76,8 +76,8 @@ Data are versioned separately from the code (current data version: `2026.10.2`).
 Each bundle comes in two parts:
 
 - **open** (Zenodo, [doi:10.5281/zenodo.23072078](https://doi.org/10.5281/zenodo.23072078), CC BY 4.0): 14 of the
-  17 predictors and 48 of the 49 residue features. `ggym data download` installs it.
-- **internal**: CADD, M-CAP, PrimateAI-3D and FoldX ΔΔG, whose licenses do not allow open redistribution. It sits in
+  18 predictors and 48 of the 49 residue features. `ggym data download` installs it.
+- **internal**: CADD, M-CAP, PrimateAI-3D, REVEL and FoldX ΔΔG, whose licenses do not allow open redistribution. It sits in
   a bucket readable by Broad Institute accounts (`gcloud auth login` with your `@broadinstitute.org` account) and
   `--internal` adds it to the installed bundles. PrimateAI-3D is under an Illumina academic license held by
   Konrad Karczewski: the first `--internal` download asks whether you contacted him (konradk@broadinstitute.org)
@@ -86,12 +86,12 @@ Each bundle comes in two parts:
 ```bash
 ggym data download                          # core, open part
 ggym data download --bundle all             # core + full
-ggym data download --bundle all --internal  # + CADD, M-CAP, PrimateAI-3D, FoldX (Broad accounts)
+ggym data download --bundle all --internal  # + CADD, M-CAP, PrimateAI-3D, REVEL, FoldX (Broad accounts)
 ggym data download --url /path/or/url       # from a mirror or a local folder with the archives
 ```
 
 Without the internal part every analysis runs on the methods and features installed: `all` means the 14 open
-methods, the CHIVES feature preset drops FoldX, and the manuscript figures leave CADD, M-CAP, PrimateAI-3D (and
+methods, the CHIVES feature preset drops FoldX, and the manuscript figures leave CADD, M-CAP, PrimateAI-3D, REVEL (and
 FoldX) out with a caption saying so. `ggym data info` tells which part is installed. The sources and licenses
 of every value are in [`src/geneticsgym/data/LICENSES.md`](src/geneticsgym/data/LICENSES.md).
 
@@ -120,7 +120,8 @@ on any command, or `ggym config set data_dir /big/disk/ggym`. Downloads are chec
 ### Built-in methods
 
 AlphaMissense (`AM`), popEVE, MPC (`mpc`), MisFit-S / MisFit-D, gMVP, M-CAP, PrimateAI-3D (`PAI3D`), CPT, ESM-1b,
-ESM-1v, EVE, GPN-MSA, CADD, PolyPhen-2, SIFT and phyloP (CADD, M-CAP and PrimateAI-3D come with the internal part).
+ESM-1v, EVE, GPN-MSA, CADD, PolyPhen-2, SIFT, phyloP and REVEL (CADD, M-CAP, PrimateAI-3D and REVEL come with the
+internal part).
 `ggym methods list` shows the installed ones and their training flags.
 All bundled scores are oriented so that **higher = more deleterious**.
 
@@ -186,7 +187,7 @@ Common options of every analysis command:
 | `--data DIR` | data folder |
 | `-q, --quiet` | no progress messages |
 
-Methods can be given as files, registered names or built-in names (`AM`, `AlphaMissense`, ...). `all` means the 17
+Methods can be given as files, registered names or built-in names (`AM`, `AlphaMissense`, ...). `all` means the 18
 published methods, `default` the default comparators (AM, popEVE, MPC, MisFit-S; change with
 `ggym config set default_vs AM,cadd`), `-X` removes a method (`all,-sift`).
 
@@ -221,7 +222,7 @@ Head-to-head (default): every pair of methods is compared on the variants **both
 test in each direction; methods are ranked by Copeland score (significant wins minus losses).
 
 ```bash
-ggym compare my_scores.parquet all -d dd                        # vs the 17 published methods
+ggym compare my_scores.parquet all -d dd                        # vs the 18 published methods
 ggym compare my_scores.parquet AM popEVE -d dd,clinvar_balanced -m enrichment@0.95,auroc
 ggym compare all -d gnomad -m depletion@0.95                    # full bundle
 ggym compare my_scores.parquet all --merge inner -m auroc       # rank by value on a common set
@@ -267,7 +268,7 @@ Gene statistics of a user method come from its `ensg` column, or from the full b
 ```bash
 ggym explain my_scores.parquet                                  # vs all published methods, 2,000 genes
 ggym explain my_scores.parquet --vs AM,popEVE -f rsasa,foldx_ddg,plddt --genes 5000
-ggym explain my_scores.parquet --shapley --shapley-features rsasa,foldx_ddg,plddt,blosum62   # needs [chives]
+ggym explain my_scores.parquet --shapley --shapley-features rsasa,foldx_ddg,plddt,delta_hydropathy   # needs [chives]
 ```
 
 Outputs:
@@ -279,8 +280,8 @@ Outputs:
 - `shapley.tsv` (with `--shapley`): exact Shapley attribution of each method's within-gene depletion to the features,
   from Poisson gradient-boosting fits on every coalition. The cost doubles with each feature (5 features = 32 fits).
 
-Default features: relative solvent accessibility, FoldX ΔΔG, pLDDT, MobiDB disorder, Δ hydropathy, BLOSUM62,
-Δ molar mass, reference hydropathy and molar mass.
+Default features: relative solvent accessibility, FoldX ΔΔG, pLDDT, MobiDB disorder, Δ hydropathy, Δ molar mass,
+reference hydropathy and molar mass. `-f fig4` selects the 44 residue and site features of the manuscript's Fig. 4d.
 
 ### 4.5 `ggym report` — one HTML page
 
@@ -440,7 +441,7 @@ machine and the resolved budget; every `run.json` records the budget used.
 |---|---|---|
 | `bench` / `compare` / `decompose` on `core` benchmarks, built-in methods | < 2 GB | seconds |
 | first use of a genome-wide user file (~80 M rows) | 4–6 GB | 1–3 min, once (cached) |
-| `compare` of a user method vs all 17 on labelled benchmarks | ~10 GB | ~10 s after caching |
+| `compare` of a user method vs all 18 on labelled benchmarks | ~10 GB | ~10 s after caching |
 | gnomAD depletion benchmark (`-d gnomad`) | 8–16 GB | ~1 min per few methods |
 | `explain` (2,000 genes) | 8–16 GB | minutes |
 | `chives train` (oof, 3 folds) | 16–32 GB | 10–30 min |
@@ -527,10 +528,10 @@ Drawn from the tool's tables, the figures whose numbers are identical to the man
 Figs. 2, 4, 5, 8) match it up to the placement of a few labels; the others differ where the numbers do (gnomAD models
 and bootstraps are refitted on other random draws; see `scratch/v03/validate.py` for the comparison, number by number).
 
-The gnomAD analyses use the inner merge (the variants scored by all 17 methods). The manuscript's tables were
+The gnomAD analyses use the inner merge (the variants scored by all 18 methods). The manuscript's tables were
 computed by research scripts; `ggym paper` computes them from the bundles. The manuscript's numbers need the
 internal part (`ggym data download --bundle all --internal`); on the open part alone, every figure is drawn without
-CADD, M-CAP, PrimateAI-3D and FoldX, and the inner merge is the variants scored by the 14 open methods.
+CADD, M-CAP, PrimateAI-3D, REVEL and FoldX, and the inner merge is the variants scored by the 14 open methods.
 
 ## 11. Worked example: an ad-hoc method
 
@@ -571,7 +572,7 @@ method registry), `GGYM_THREADS`, `GGYM_MAX_MEMORY`, `GGYM_DATA_URL` (download m
 
 | Message / symptom | Fix |
 |---|---|
-| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.10.2/` |
+| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.11.0/` |
 | `... needs the full data bundle` | `ggym data download --bundle full` |
 | `cadd is in the internal part of the data` (or `mcap`, `PAI3D`) | `ggym data download --internal` (Broad accounts) |
 | `Access denied to gs://genetics-gym-internal/...` | log in with your Broad account: `gcloud auth login`, check `gcloud auth list` |

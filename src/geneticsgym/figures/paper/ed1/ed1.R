@@ -46,18 +46,19 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 NO_GNOMAD <- "--no-gnomad" %in% commandArgs(TRUE)
 SUFFIX <- if (NO_GNOMAD) "_no_gnomad" else ""
 
 # Literature `method` names (in extracted_benchmarks_long_normalized.csv) for
-# the 17 scores we assess in our code (resources/constants.py / Fig 1D label
+# the scores we assess in our code (resources/constants.py / Fig 1D label
 # map). CADD 1.6 and CADD 1.7 are collapsed to a single CADD method; MisFit
 # covers both MisFit-D and MisFit-S; popEVE/EVE/ESM-1v are separate methods.
 ASSESSED_LIT_METHODS <- c(
   "AlphaMissense", "ESM-1b", "ESM-1v", "EVE", "popEVE",
   "CPT-1", "GPN-MSA", "MisFit", "gMVP", "M-CAP",
   "PrimateAI-3D", "CADD 1.6", "CADD 1.7", "MPC",
-  "PolyPhen2 HumVar and HumDiv models", "SIFT", "phyloP"
+  "PolyPhen2 HumVar and HumDiv models", "SIFT", "phyloP", "REVEL"
 )
 # Collapse method-name variants to a single canonical method.
 ASSESSED_CANON <- c("CADD 1.6" = "CADD", "CADD 1.7" = "CADD")
@@ -227,8 +228,9 @@ panel_C <- function(ms) {
 # with the denominator = number of assessed methods present)
 # --------------------------------------------------------------------------- #
 panel_A <- function() {
-  long <- read_csv(file.path(DATA, "extracted_benchmarks_long_normalized.csv"),
-                   show_col_types = FALSE) %>%
+  long_all <- read_csv(file.path(DATA, "extracted_benchmarks_long_normalized.csv"),
+                       show_col_types = FALSE)
+  long <- long_all %>%
     filter(method %in% ASSESSED_LIT_METHODS) %>%
     mutate(method = recode(method, !!!ASSESSED_CANON))
 
@@ -237,17 +239,17 @@ panel_A <- function() {
 
   plot_group <- c("ProteinGym" = "Protein Gym / MAVE", "MAVE_DMS" = "Protein Gym / MAVE")
   TOP_N <- 8
-  ONEOFF <- "One-off / custom"
+  ONEOFF <- "Custom"
 
   base0 <- long %>%
     filter(!benchmark_source_norm %in% c("(unattached)", "")) %>%
     mutate(src = recode(benchmark_source_norm, !!!plot_group))
 
-  # one-off = benchmark used a single time across the assessed subset: any
-  # custom benchmark (bespoke, by construction unique) plus any named source
-  # used by exactly one assessed method.
-  singleton_named <- base0 %>%
-    filter(benchmark_source_norm != "custom") %>%
+  # custom = any unmatched benchmark (bespoke, by construction unique) plus any
+  # named source used by exactly one paper of the whole survey (as in Fig. 1a
+  # and the Methods), not of the assessed subset.
+  singleton_named <- long_all %>%
+    filter(!benchmark_source_norm %in% c("(unattached)", "", "custom")) %>%
     distinct(method, benchmark_source_norm) %>%
     count(benchmark_source_norm, name = "nm") %>%
     filter(nm == 1) %>%
@@ -257,7 +259,7 @@ panel_A <- function() {
     mutate(is_oneoff = benchmark_source_norm == "custom" |
                        benchmark_source_norm %in% singleton_named)
 
-  # top-N most-reused NAMED sources (one-off excluded from the ranking)
+  # top-N most-reused NAMED sources (custom excluded from the ranking)
   top_labels <- base %>%
     filter(!is_oneoff) %>%
     distinct(method, src) %>%
@@ -266,7 +268,7 @@ panel_A <- function() {
     slice_head(n = TOP_N) %>%
     pull(src)
 
-  # display group: One-off/custom, else a top-N named source, else dropped
+  # display group: Custom, else a top-N named source, else dropped
   base <- base %>%
     mutate(disp = case_when(
       is_oneoff          ~ ONEOFF,
@@ -300,7 +302,7 @@ panel_A <- function() {
     mutate(pct = 100 * n / n_methods) %>%
     ungroup()
 
-  # One-off/custom pinned first (top of chart), then top-N by decreasing share
+  # Custom pinned first (top of chart), then top-N by decreasing share
   ord <- typed %>%
     filter(disp != ONEOFF) %>%
     group_by(disp) %>%

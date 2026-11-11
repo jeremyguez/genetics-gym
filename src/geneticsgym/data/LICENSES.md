@@ -15,6 +15,7 @@ licenses do not allow open redistribution. It is available to Broad Institute ac
 | CADD (Schubach et al. 2024) | Free for non-commercial use; commercial use needs a license from the University of Washington ([cadd.gs.washington.edu](https://cadd.gs.washington.edu/download)) |
 | M-CAP (Jagadeesh et al. 2016) | CC BY-NC 4.0 |
 | PrimateAI-3D (Gao et al. 2023) | Illumina academic license, held for this project by Konrad Karczewski. We are bound by a reuse restriction: contact Konrad Karczewski <konradk@broadinstitute.org> with any questions about reuse |
+| REVEL (Ioannidis et al. 2016) | Free for non-commercial use; other uses need the authors' agreement ([sites.google.com/site/revelgenomics](https://sites.google.com/site/revelgenomics/downloads)). The authors' copy on [Zenodo 7072866](https://zenodo.org/records/7072866) is under ODbL 1.0 |
 | FoldX ΔΔG | Values computed with FoldX under its academic license ([foldxsuite.crg.eu](https://foldxsuite.crg.eu/foldx4-academic-licence)) |
 
 ## Open part

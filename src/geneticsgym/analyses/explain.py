@@ -32,9 +32,9 @@ from geneticsgym.metrics.depletion import depletion, topq_weights
 from geneticsgym.metrics.kernels import gene_lexsort
 from geneticsgym.metrics.spec import parse_metrics
 
-DEFAULT_FEATURES = ["rsasa", "foldx_ddg", "plddt", "mobidb_score", "delta_hydropathy", "blosum62",
+DEFAULT_FEATURES = ["rsasa", "foldx_ddg", "plddt", "mobidb_score", "delta_hydropathy",
                     "delta_molar_mass", "hydropathy", "molar_mass"]
-FIG4_EXCLUDED = {"mu_snp", "blosum45", "blosum62", "blosum80", "hydropathy", "molar_mass", "initiator_methionine"}
+FIG4_EXCLUDED = {"mu_snp", "blosum45", "blosum62", "blosum80", "initiator_methionine"}
 HIGHLIGHT = ["rsasa", "foldx_ddg"]
 MIN_GENE_ROWS = 10
 
@@ -287,7 +287,7 @@ def _corr_task(pair: tuple[int, int]) -> tuple[int, int, float, int]:
 
 
 def resolve_features(features: list[str] | None, available: set[str]) -> list[str]:
-    """Explicit list, or a preset: default (nine residue descriptors), fig4 (the manuscript's 42), all."""
+    """Explicit list, or a preset: default (eight residue descriptors), fig4 (the manuscript's 44), all."""
     if not features or features == ["default"]:
         return [f for f in DEFAULT_FEATURES if f in available]
     if features == ["fig4"]:

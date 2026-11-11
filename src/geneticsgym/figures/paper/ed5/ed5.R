@@ -12,10 +12,12 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 source(file.path(here, "benchmark_panels.R"))
 
-plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = 11)
-final <- wrap_plots(plots, ncol = 4, guides = "collect") & theme(legend.position = "right")
+plots <- bench_panels(read_benchmarks(DATA), "outer", base_size = 13)
+final <- guide_area() / wrap_plots(plots, ncol = 4) + plot_layout(guides = "collect", heights = c(0.05, 1)) &
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, "extended_data_figure5.png"), final, width = 13, height = 6.5, dpi = 150)

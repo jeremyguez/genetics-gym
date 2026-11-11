@@ -171,8 +171,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = _add(sub, "explain", help="which features a method tracks, and which it misses (full bundle)")
     p.add_argument("methods", nargs="*")
-    p.add_argument("-f", "--features", help="features, or a preset: default (the nine residue-level descriptors), "
-                   "fig4 (the 42 of the manuscript's Fig. 4d), all")
+    p.add_argument("-f", "--features", help="features, or a preset: default (the eight residue-level descriptors), "
+                   "fig4 (the 44 of the manuscript's Fig. 4d), all")
     p.add_argument("--vs", default="all")
     p.add_argument("--genes", type=int, default=2000, help="genes sampled for tracking (default 2000; 0 = all)")
     p.add_argument("--utility-datasets", default=None,
@@ -180,8 +180,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "(within-gene top 5%% enrichment), e.g. clinvar_balanced")
     p.add_argument("--shapley", action="store_true", help="also run the Shapley attribution of depletion")
     p.add_argument("--shapley-only", action="store_true", help="only the Shapley attribution")
-    p.add_argument("--shapley-features", help="features for Shapley (default: the nine residue-level descriptors, "
-                   "511 model fits; cost doubles per feature)")
+    p.add_argument("--shapley-features", help="features for Shapley (default: the seven residue features of the "
+                   "manuscript's Fig. 4f and phyloP, 255 model fits; cost doubles per feature)")
     p.add_argument("--fit-cap", type=int, default=4_000_000, help="training rows per Shapley model fit")
     p.add_argument("--eval-cap", type=int, default=4_000_000,
                    help="rows, disjoint from the training rows, on which Shapley depletion is evaluated (0 = all)")
@@ -281,6 +281,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--per-variant", choices=["none", "max"], default="none",
                    help="max: the steps of bench, compare and multiverse count each variant once (the others run "
                    "unchanged, reused from the none run when done); writes to OUT/<version>-per-variant-max")
+    p.add_argument("--q", type=float, default=0.95, dest="topq",
+                   help="score quantile of the top-of-the-ranking metrics (default 0.95, the top 5%%); another value "
+                   "writes to OUT/<version>-top<N> and reuses the steps that do not depend on it from the 0.95 run")
     p.add_argument("--data")
     p.add_argument("-t", "--threads", type=int)
     p.add_argument("--max-memory")
@@ -341,7 +344,8 @@ def build_parser() -> argparse.ArgumentParser:
     dl.add_argument("--url", help="base URL or local folder holding the bundle archives")
     dl.add_argument("--data")
     dl.add_argument("--internal", action="store_true",
-                    help="also add CADD, M-CAP, FoldX and PrimateAI-3D (Broad Institute accounts, `gcloud auth login`)")
+                    help="also add CADD, M-CAP, REVEL, FoldX and PrimateAI-3D (Broad Institute accounts, "
+                    "`gcloud auth login`)")
     dl.add_argument("--internal-url", help="gs:// URL or local folder holding the internal archives")
     dl.add_argument("--pai3d-contacted", action="store_true", default=None,
                     help="you contacted Konrad Karczewski about reusing PrimateAI-3D (skips the question)")
@@ -353,6 +357,8 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--proteingym", help="ProteinGym DMS table (chrom, pos, ref, alt, ensg, DMS_score, assay_id)")
     b.add_argument("--features")
     b.add_argument("--genes")
+    b.add_argument("--extra-score", action="append", default=[], metavar="NAME=PATH",
+                   help="a built-in method absent from --scores, one score per variant (e.g. REVEL=revel.parquet)")
     b.add_argument("--out", required=True)
     b.add_argument("--keep-workdir", action="store_true")
     b.add_argument("-t", "--threads", type=int)
@@ -536,12 +542,13 @@ def _dispatch(args, budget, ap) -> int:
             figs = [(f, x) for f, x in figs if not FIGURES[f].heavy]
         idx = paper.run(args.out, version=args.version, panels=paper.steps_for(figs), heavy=not args.no_heavy,
                         figures=not args.no_figures, data=args.data, force=args.force, quick=args.quick,
-                        jobs=args.jobs, per_variant=args.per_variant)
+                        jobs=args.jobs, per_variant=args.per_variant, q=args.topq)
         failed = idx.filter(~pl.col("status").str.starts_with("done")) if idx.height else idx
-        folder = paper.root_dir(args.out, args.version, args.quick, args.per_variant)
+        folder = paper.root_dir(args.out, args.version, args.quick, args.per_variant, args.topq)
         print(f"\n{idx.height} steps, {failed.height} failed; index: {folder / 'index.tsv'}")
         if not args.no_draw:
-            drawn = paper.draw(args.out, args.version, figs, quick=args.quick, per_variant=args.per_variant)
+            drawn = paper.draw(args.out, args.version, figs, quick=args.quick, per_variant=args.per_variant,
+                               q=args.topq)
             print(f"{len([d for d in drawn if d.suffix == '.png'])} figure(s) drawn in {folder / 'figures'}")
         return 1 if failed.height else 0
     elif cmd == "figures":
@@ -726,7 +733,8 @@ def _data_cmd(args, ap) -> int:
               Path(args.features) if args.features else None, Path(args.genes) if args.genes else None,
               keep_workdir=args.keep_workdir, gnomad_v2=Path(args.gnomad_v2) if args.gnomad_v2 else None,
               clinvar=Path(args.clinvar) if args.clinvar else None,
-              proteingym=Path(args.proteingym) if args.proteingym else None)
+              proteingym=Path(args.proteingym) if args.proteingym else None,
+              extra=dict(e.split("=", 1) for e in args.extra_score))
     elif args.data_cmd == "add-counts":
         from pathlib import Path
 

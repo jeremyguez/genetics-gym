@@ -31,6 +31,7 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
           error = function(e) ".")
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
+source(file.path(here, "methods_meta.R"))
 
 # --------------------------------------------------------------------------- #
 # Panel A: identical to Extended Data Figure 1 panel C, gnomAD combos kept
@@ -160,7 +161,7 @@ panel_B <- function() {
                       name = "Row outperforms column", drop = FALSE) +
     coord_fixed() +
     labs(x = NULL, y = NULL,
-         title = "gnomAD: head-to-head wins, enrichment @ top 5%") +
+         title = sprintf("gnomAD: head-to-head wins, enrichment @ top %s", TOP_PCT)) +
     theme_classic(base_size = 18) +
     theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 15, colour = "black"),
           axis.text.y = element_text(size = 15, colour = "black"),

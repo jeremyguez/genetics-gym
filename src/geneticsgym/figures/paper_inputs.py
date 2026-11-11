@@ -6,6 +6,7 @@ columns, labels and row order of the tables the manuscript was drawn from.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import polars as pl
@@ -32,7 +33,6 @@ BENCH_PANELS = {"dd": ("DDD", "enrichment@0.95", "Enrichment"),
                 "dd_oe": ("DDD (observed / expected)", "oe@0.95", "Relative observed / expected")}
 FIG2_BENCHMARKS = ["dd", "schema", "clinvar", "clinvar_balanced", "fine_mapped"]
 ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "genebass", "gnomad_chr20", "dd_oe"]
-POPFREQ_YES = {"AlphaMissense", "MisFit-D", "MisFit-S", "M-CAP", "MPC", "gMVP", "PrimateAI-3D", "popEVE"}
 TRACKING_NAME = {"AM": "AM_score", "cadd": "cadd_score", "cpt": "cpt_score", "esm1b": "esm1b", "ESM_1v": "ESM_1v",
                  "EVE": "EVE", "gmvp": "gmvp_score", "gpn_msa": "gpn_msa_score", "mcap": "mcap_score",
                  "MisFit_D": "MisFit_D_score", "MisFit_S": "MisFit_S_score", "mpc": "mpc_score", "phylop": "phylop",
@@ -46,18 +46,29 @@ TRACKING_FEATURES = ["Aromatic", "Charged", "Nonpolar_Neutral", "Polar_Neutral",
                      "peptide", "phosphorylation", "plddt", "propeptide", "region", "repeat", "rsasa", "signal",
                      "ss_helix", "ss_loop_coil", "ss_undefined", "topological_domain", "transit_peptide",
                      "transmembrane", "ubiquitination", "zinc_finger"]
-SHAPLEY_FEATURES = ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "blosum62", "delta_molar_mass", "hydropathy",
+SHAPLEY_FEATURES = ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "delta_molar_mass", "hydropathy",
                     "molar_mass", "phylop"]
 ALONE_FEATURES = ["rsasa", "foldx_ddg", "plddt", "delta_hydropathy", "delta_molar_mass"]
 HOUSE = ["featmodel", "featmodel10", "vsmmodel", "featmodel_vsm"]
 # the order in which the manuscript's pipeline listed the methods (row order of its per-method tables)
 PIPELINE = ["AlphaMissense", "ESM-1v", "ESM-1b", "EVE", "popEVE", "CPT", "GPN-MSA", "MisFit-D", "MisFit-S", "gMVP",
-            "M-CAP", "PrimateAI-3D", "CADD", "MPC", "PolyPhen-2", "SIFT", "phyloP"]
+            "M-CAP", "PrimateAI-3D", "CADD", "MPC", "PolyPhen-2", "SIFT", "phyloP", "REVEL"]
 
 
 def _pipeline(df: pl.DataFrame, col: str = "model") -> pl.DataFrame:
     rank = {m: i for i, m in enumerate(PIPELINE)}
     return df.sort(pl.col(col).replace_strict(rank, default=len(rank), return_dtype=pl.Int64), maintain_order=True)
+
+
+def _q(root: Path) -> str:
+    """Quantile of the run's top-of-the-ranking metrics, as spelled in their names (``0.95``)."""
+    meta = root / "paper.json"
+    return f"{json.loads(meta.read_text()).get('q', 0.95) if meta.exists() else 0.95:g}"
+
+
+def _at(root: Path, metric: str) -> str:
+    """``enrichment@0.95`` -> the same metric at the run's quantile."""
+    return metric.replace("@0.95", f"@{_q(root)}")
 
 
 def _t(root: Path, panel: str, step: str, table: str) -> pl.DataFrame:
@@ -98,6 +109,12 @@ def _winmatrix(pairs: pl.DataFrame, ranking: pl.DataFrame, dataset: str, labels:
     key = [min(pos.get(r["row_label"], 99), pos.get(r["col_label"], 99)) * 100
            + max(pos.get(r["row_label"], 99), pos.get(r["col_label"], 99)) for r in rows]
     return pl.DataFrame([r for _, r in sorted(zip(key, rows), key=lambda t: t[0])])
+
+
+def _popfreq(root: Path, panel: str, step: str) -> set[str]:
+    """Labels of the methods trained or tuned on human allele frequency."""
+    m = _t(root, panel, step, "methods")
+    return set(m.filter(pl.col("population_af"))["label"])
 
 
 def _labels(root: Path, panel: str = "fig2", step: str = "enrichment") -> dict[str, str]:
@@ -149,12 +166,12 @@ def _benchmarks(root: Path, data: Path, steps: dict[str, str], datasets: list[st
     for merge, step in steps.items():
         res = _t(root, "fig2", step, "results")
         for ds in datasets:
-            parts.append(res.filter((pl.col("dataset") == ds) & (pl.col("metric") == BENCH_PANELS[ds][1]))
+            parts.append(res.filter((pl.col("dataset") == ds) & (pl.col("metric") == _at(root, BENCH_PANELS[ds][1])))
                          .select(pl.lit(merge).alias("merge"), "dataset", "method", "label", "value", "ci_low",
                                  "ci_high"))
     tab = pl.concat(parts)
     first = next(iter(steps))
-    ddd = _metric_value(_t(root, "fig2", steps[first], "results"), "dd", BENCH_PANELS["dd"][1])
+    ddd = _metric_value(_t(root, "fig2", steps[first], "results"), "dd", _at(root, BENCH_PANELS["dd"][1]))
     _w(tab, data, "benchmarks.tsv")
     _w(pl.DataFrame({"dataset": datasets, "title": [BENCH_PANELS[d][0] for d in datasets],
                      "ylab": [BENCH_PANELS[d][2] for d in datasets]}), data, "panels.tsv")
@@ -189,12 +206,14 @@ def fig1(root: Path, data: Path) -> None:
 def fig2(root: Path, data: Path) -> None:
     res = _t(root, "fig2", "enrichment", "results")
     _benchmarks(root, data, {"outer": "benchmarks_outer"}, FIG2_BENCHMARKS)
-    x = _metric_value(res, "clinvar_balanced", "enrichment@0.95").select("method", "label", pl.col("value").alias("x"))
-    y = _metric_value(res, "dd", "enrichment@0.95").select("method", pl.col("value").alias("y"))
+    enr = _at(root, "enrichment@0.95")
+    x = _metric_value(res, "clinvar_balanced", enr).select("method", "label", pl.col("value").alias("x"))
+    y = _metric_value(res, "dd", enr).select("method", pl.col("value").alias("y"))
     c = x.join(y, on="method").sort("x", descending=True)
+    af = _popfreq(root, "fig2", "enrichment")
     _w(c.select(pl.col("method").alias("score"), pl.col("label").alias("score_label"), pl.col("x").alias("x_value"),
                 pl.col("y").alias("y_value"),
-                pl.when(pl.col("label").is_in(POPFREQ_YES)).then(pl.lit("Trained on allele freq."))
+                pl.when(pl.col("label").is_in(af)).then(pl.lit("Trained on allele freq."))
                 .otherwise(pl.lit("Not trained on allele freq.")).alias("popfreq")),
        data, "panelC_clinvar_ddd_enrichment5.tsv")
 
@@ -207,8 +226,8 @@ def fig3(root: Path, data: Path) -> None:
 
 def fig4(root: Path, data: Path) -> None:
     dep = _t(root, "fig4", "depletion", "results").pivot(on="metric", index="method", values="value")
-    _w(dep.select(pl.col("method").alias("vsm"), pl.col("depletion_wg@0.95").alias("wg"),
-                  pl.col("depletion@0.95").alias("gw")), data, "crude.tsv")
+    _w(dep.select(pl.col("method").alias("vsm"), pl.col(_at(root, "depletion_wg@0.95")).alias("wg"),
+                  pl.col(_at(root, "depletion@0.95")).alias("gw")), data, "crude.tsv")
     p = _t(root, "fig4", "partition", "depletion_partition")
     _w(p.select(pl.col("method").alias("model"), pl.col("total").alias("crude"), "gene_cut",
                 *[c for k in ("both", "gene_only", "within_only", "neither")
@@ -217,20 +236,23 @@ def fig4(root: Path, data: Path) -> None:
     perf = _t(root, "fig4", "features", "performance")
     _w(perf.select(pl.lit("within_gene").alias("level"), pl.lit("is_pos_clinvar").alias("eval"),
                    pl.lit("none").alias("filter"), pl.col("method").alias("score"), pl.lit("enrichment").alias("stat"),
-                   pl.lit(0.95).alias("threshold"), pl.col("enrichment_wg_clinvar_balanced").alias("value")),
+                   pl.lit(float(_q(root))).alias("threshold"), pl.col("enrichment_wg_clinvar_balanced").alias("value")),
        data, "clinvar_wg_metrics.tsv")
     tr = _t(root, "fig4", "features", "tracking")
     spelled = {f.lower(): f for f in TRACKING_FEATURES}
     wide = (tr.with_columns(pl.col("feature").str.to_lowercase().replace_strict(spelled, default=None))
             .drop_nulls("feature").pivot(on="feature", index="method", values="tracking_signed"))
     cols = [f for f in TRACKING_FEATURES if f in wide.columns]
-    _w(wide.select(pl.lit("mean over genes").alias("gene"), pl.col("method").replace_strict(TRACKING_NAME).alias("vsm"),
+    _w(wide.select(pl.lit("mean over genes").alias("gene"),
+                   pl.col("method").replace_strict(TRACKING_NAME, default=pl.col("method")).alias("vsm"),
                    *cols), data, "mech_vsm_gene_corr.tsv")
     _shapley_csv(root).write_csv(data / "shapley.csv")
 
 
 def fig5(root: Path, data: Path) -> None:
-    ev = _t(root, "fig5", "evaluation", "results")
+    # metric names at 0.95 whatever the run's quantile: the tables below keep the manuscript's columns
+    ev = (_t(root, "fig5", "evaluation", "results")
+          .with_columns(pl.col("metric").str.replace(f"@{_q(root)}$", "@0.95", literal=False)))
     g = ev.filter(pl.col("dataset") == "gnomad").pivot(on="metric", index="method",
                                                        values=["value", "expected_share"])
     dep = g.select(pl.col("method").alias("score"),
@@ -288,7 +310,7 @@ def ed3(root: Path, data: Path) -> None:
 def ed4(root: Path, data: Path) -> None:
     res = _t(root, "ed4", "ddd_rate_ratio_auc", "results")
     for metric, name in (("rate_ratio@0.95", "ddd_rate_ratio_at_0p95.tsv"), ("auroc", "ddd_auc.tsv")):
-        t = _metric_value(res, "dd", metric).select(pl.col("label").alias("model"), "value",
+        t = _metric_value(res, "dd", _at(root, metric)).select(pl.col("label").alias("model"), "value",
                                                     pl.col("ci_low").alias("ci_lower"),
                                                     pl.col("ci_high").alias("ci_upper"))
         _w(t.sort("value", descending=True), data, name)
@@ -330,10 +352,10 @@ def supp2(root: Path, data: Path) -> None:
 
 def supp4(root: Path, data: Path) -> None:
     res = _t(root, "fig2", "enrichment", "results")
-    _w(_coverage_metrics(res, "clinvar", "enrichment@0.95"), data, "clinvar_coverage_metrics.tsv")
+    _w(_coverage_metrics(res, "clinvar", _at(root, "enrichment@0.95")), data, "clinvar_coverage_metrics.tsv")
     _w(_coverage_metrics(_t(root, "ed4", "ddd_rate_ratio_auc", "results"), "dd", "auroc"), data,
        "ddd_coverage_metrics.tsv")
-    d = _metric_value(res, "dd", "enrichment@0.95")
+    d = _metric_value(res, "dd", _at(root, "enrichment@0.95"))
     tot = d["n_pos"].max() + d["n_neg"].max()
     _w(d.select(pl.col("method").alias("score"), pl.col("label").alias("model"), pl.col("value").alias("enrichment"),
                 ((pl.col("n_pos") + pl.col("n_neg")) / tot).alias("coverage")).sort("enrichment", descending=True),
