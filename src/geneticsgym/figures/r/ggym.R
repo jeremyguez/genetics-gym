@@ -93,7 +93,7 @@ m_clinical <- function(methods, x) {
   factor(out, levels = names(CLINICAL_COLS))
 }
 popfreq_scale <- function(aes = "colour") {
-  scale_discrete_manual(aes, values = POPFREQ_COLS, name = "Trained/tuned on\nhuman allele freq.",
+  scale_discrete_manual(aes, values = POPFREQ_COLS, name = "Learns from\npopulation depletion",
                         drop = TRUE)
 }
 face_of <- function(methods, x) ifelse(m_user(methods, x), "bold", "plain")

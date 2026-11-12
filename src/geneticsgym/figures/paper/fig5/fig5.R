@@ -12,7 +12,7 @@
 # v2+UKB counts (featmodel_score.py, OE_STEM=gnomad_v2_ukb); panel A measures
 # them on gnomAD new (house_depletion_v2ukb_on_new.py), whose variants are absent
 # from v2 and UKB; B and C are the independent benchmarks with the same scores
-# (bench_enrich.py / bench_clinvar_wg.py, FIG5_TAG=_v2ukb_ins).  "Both" is the
+# (bench_enrich.py / bench_clinvar_wg.py, FIG5_TAG=_v2ukb_ins).  CHIVES is the
 # seed-0 fit (fig5_variant.py, tag nodms).  D is the ensemble ablation fitted on
 # v2+UKB and measured on gnomAD new (panelD5_v2ukb_on_new.py).
 # =====================================================================
@@ -38,7 +38,7 @@ rep_tsv <- file.path(DATA, "panelD5_ensemble_reps.tsv")
 stopifnot(file.exists(ens_tsv))
 variant <- "nodms"
 dms_tag <- "dms"
-dms_label <- "Both + DMS"
+dms_label <- "CHIVES + DMS"
 variants <- "nodms"
 var_tsv <- function(f, v) sub("[.]tsv$", sprintf("_%s.tsv", v), f)
 stopifnot(file.exists(dep_tsv), file.exists(enr_tsv), file.exists(cv_tsv))
@@ -65,18 +65,17 @@ pretty_vsm_key <- meta_labels(c(
   esm1b = "ESM-1b", gmvp = "gMVP", gpn_msa = "GPN-MSA", mcap = "M-CAP",
   mpc = "MPC", phylop = "PhyloP", polyphen = "PolyPhen", popEVE = "popEVE",
   sift = "SIFT"))
-# The four rungs plotted, and only those: the ladder is
-#   features -> features + LoF -> methods -> features + methods.
+# The three rungs plotted, and only those: the ladder is
+#   features -> features + LoF -> features + methods (CHIVES).
 # "LoF" is LOEUF and s_het, both estimated from loss-of-function counts, so the
 # variant sets are disjoint from the missense depletion being predicted.  LoF is
-# added to the descriptors alone and never on top of "Both": on gnomAD it is a
+# added to the descriptors alone and never on top of CHIVES: on gnomAD it is a
 # wash there (+0.002 genome-wide, -0.006 within-gene) and on ClinVar it costs a
 # third of the LR+, so that rung reports nothing the first two do not.
 # The results tables carry it, and the 15-descriptor pair, either way.
 pretty_house <- c(
   featmodel_oof = "Features only", featmodel10_oof = "Features + LoF",
-  vsmmodel_oof = "Methods",
-  featmodel_vsm_oof = if (variant == "dms") dms_label else "Both")
+  featmodel_vsm_oof = if (variant == "dms") dms_label else "CHIVES")
 if (variant == "both") pretty_house <- c(pretty_house, featmodel_vsm_dms_oof = dms_label)
 N_PTS <- N_METHODS + length(pretty_house)
 POPFREQ_YES <- popfreq_labels(pretty_vsm_key)
@@ -114,7 +113,7 @@ sc_theme <- theme_classic(base_size = BS) +
 
 # Published methods and house models share one scale but not one mark: a filled
 # circle for the field, a filled diamond for a model, so a reader can find the
-# four models without reading a single label.
+# three models without reading a single label.
 scat <- function(dt, xlab, ylab, note, logx = FALSE, legend_pos = c(0.99, 0.02),
                  logy = FALSE, ytop = 0.18) {
   # -Inf/Inf placement cannot be used here: under a log scale it is transformed
@@ -129,7 +128,7 @@ scat <- function(dt, xlab, ylab, note, logx = FALSE, legend_pos = c(0.99, 0.02),
       size = LBL, max.overlaps = Inf, min.segment.length = 0.2,
       box.padding = 0.3, seed = 1, show.legend = FALSE) +
     scale_colour_manual(values = pop_cols, drop = FALSE,
-                        name = "Trained/tuned on\nhuman allele freq.") +
+                        name = "Learns from\npopulation depletion") +
     annotate("text", x = ax, y = ay, hjust = 0, vjust = 1, size = NOTE,
              colour = "grey15", lineheight = 1.05, label = note) +
     labs(x = xlab, y = ylab) + sc_theme +

@@ -8,7 +8,7 @@
 #   A  Rate ratio @ top 5% of scores (DDD), 95% CI, baseline = 1
 #   B  AUC ROC (DDD), 95% DeLong CI, baseline = 0.5
 #   C  Mean rank across 10 benchmarks - Enrichment @ top 5% (forest, 95% CI)
-#   D  h2h (Copeland) rank, ClinVar vs DDD, enrichment @ top 5%
+#   D  Enrichment @ top 5%, balanced ClinVar (within gene) vs DDD
 #
 # Usage:    Rscript make_extended_data_figure4.R [--no-gnomad]
 # Requires: ggplot2, ggrepel, patchwork, readr.
@@ -54,7 +54,7 @@ POPFREQ_YES <- POPFREQ_LABELS
 classify_popfreq <- function(model)
   factor(ifelse(model %in% POPFREQ_YES, "Yes", "No"), levels = c("Yes", "No"))
 popfreq_scale <- scale_colour_manual(
-  name = "Trained/tuned on human allele freq.", drop = FALSE,
+  name = "Learns from population depletion", drop = FALSE,
   values = c("Yes" = "#D55E00", "No" = "#0072B2"))
 
 # ----------------------------------------------------------------- A meanrank
@@ -107,25 +107,24 @@ forest_dot <- function(df, y_lab, tag, baseline) {
           axis.text.x = element_text(angle = 0, hjust = 0.5)) + tag_theme
 }
 
-# ------------------------------------------------------------- D rank scatter
-# Per-method head-to-head (Copeland) rank under enrichment @ top 5%: ClinVar (x)
-# vs DDD (y). Axes reversed so the best method (rank 1) sits top-right.
+# ---------------------------------------------------------- D enrichment scatter
+# Per-method enrichment @ top 5%: balanced ClinVar, top 5% within each gene (x)
+# vs DDD (y).
 panel_D <- function() {
-  df <- read_tsv(file.path(DATA, "panelD_clinvar_ddd_h2h_ranks.tsv"), show_col_types = FALSE)
+  df <- read_tsv(file.path(DATA, "panelD_clinvar_wg_ddd_enrichment.tsv"), show_col_types = FALSE)
   df$popfreq <- classify_popfreq(as.character(df$score_label))
-  n <- nrow(df); brk <- c(1, 5, 10, 15, n)
-  ggplot(df, aes(x = clinvar_rank, y = ddd_rank)) +
+  ggplot(df, aes(x = x_value, y = y_value)) +
+    geom_hline(yintercept = 1, linetype = "dashed", colour = "grey60", linewidth = 0.4) +
+    geom_vline(xintercept = 1, linetype = "dashed", colour = "grey60", linewidth = 0.4) +
     geom_point(aes(colour = popfreq), size = 2.6) +
     geom_text_repel(aes(label = score_label), size = 3.6, colour = "grey20",
-                    box.padding = 0.45, point.padding = 0.3, min.segment.length = 0,
-                    segment.colour = "grey60", segment.size = 0.25,
-                    max.overlaps = Inf, force = 4, seed = 1) +
+                    box.padding = 0.5, point.padding = 0.3, min.segment.length = 0,
+                    segment.colour = "grey60", segment.size = 0.25, max.overlaps = Inf,
+                    force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
     popfreq_scale +
-    scale_x_reverse(breaks = brk) +
-    scale_y_reverse(breaks = brk) +
     labs(title = NULL, tag = "D",
-         x = sprintf("Head-to-head rank (ClinVar balanced, enrichment @ top %s)", TOP_PCT),
-         y = sprintf("Head-to-head rank (DDD, enrichment @ top %s)", TOP_PCT)) +
+         x = sprintf("Within-gene enrichment @ top %s (balanced ClinVar)", TOP_PCT),
+         y = sprintf("Enrichment @ top %s (DDD)", TOP_PCT)) +
     theme_gg_eval(base_size = BS) + theme(aspect.ratio = NULL) + tag_theme
 }
 

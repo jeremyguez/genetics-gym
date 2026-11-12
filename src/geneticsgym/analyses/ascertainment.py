@@ -10,9 +10,9 @@
                     from 10,000 resamplings of the genes
 * gene_baselines_paired  per dataset, publication-count over LOEUF enrichment, paired on the same resamplings
                     (95% CI, two-sided P)
-* method_attention  per method: Spearman and partial Spearman (given LOEUF) across genes between its
-                    gene-mean score and the publication count, and its enrichment on ClinVar divided by
-                    that on balanced ClinVar
+* method_attention  per method: Spearman and partial Spearman across genes between its gene-mean score and
+                    the publication count (given LOEUF) and LOEUF (given the publication count), and its
+                    enrichment on ClinVar divided by its within-gene enrichment on balanced ClinVar
 """
 
 from __future__ import annotations
@@ -171,11 +171,13 @@ def method_attention(mdatas: list[MethodData], bundle: Bundle, g: pl.DataFrame, 
         d = base.with_columns(pl.Series("m", mean[base["gene"].to_numpy()])).drop_nulls(["LOEUF"]).filter(
             pl.col("m").is_not_nan())
         x = d["m"].to_numpy()
+        pubs, loeuf = d["pubs_focused"].to_numpy().astype(float), d["LOEUF"].to_numpy().astype(float)
         rows.append({"method": md.name, "model": md.method.label,
-                     "rho_pubs": float(spearmanr(x, d["pubs_focused"]).statistic),
-                     "partial_rho_pubs_given_loeuf": partial_spearman(x, d["pubs_focused"].to_numpy().astype(float),
-                                                                      d["LOEUF"].to_numpy().astype(float)),
-                     "rho_loeuf": float(spearmanr(x, d["LOEUF"]).statistic), "gain": gain.get(md.name, np.nan)})
+                     "rho_pubs": float(spearmanr(x, pubs).statistic),
+                     "partial_rho_pubs_given_loeuf": partial_spearman(x, pubs, loeuf),
+                     "rho_loeuf": float(spearmanr(x, loeuf).statistic),
+                     "partial_rho_loeuf_given_pubs": partial_spearman(x, loeuf, pubs),
+                     "gain": gain.get(md.name, np.nan)})
     return pl.DataFrame(rows).sort("partial_rho_pubs_given_loeuf")
 
 
@@ -201,9 +203,10 @@ def run(mdatas: list[MethodData], bundle: Bundle, clinvar: str = "clinvar", bala
     res.tables["concentration"] = concentration(g, labels)
     res.tables["heatmap"] = heatmap(g, {d: labels[d] for d in (clinvar, "dd") if d in labels})
     res.tables["gene_baselines"], res.tables["gene_baselines_paired"] = bootstrap_baselines(g, labels)
-    info("ascertainment: ClinVar / balanced ClinVar enrichment of each method")
-    enr = bench.run(mdatas, resolve(f"{clinvar},{balanced}", bundle), parse_metrics([f"enrichment@{q}"]), bundle,
-                    merge="outer", n_boot=0).tables["results"]
+    info("ascertainment: ClinVar / balanced ClinVar (within-gene) enrichment of each method")
+    enr = pl.concat([bench.run(mdatas, resolve(ds, bundle), parse_metrics([metric]), bundle, merge="outer",
+                               n_boot=0).tables["results"].select("dataset", "method", "value")
+                     for ds, metric in ((clinvar, f"enrichment@{q}"), (balanced, f"enrichment_wg@{q}"))])
     by = {(r["dataset"], r["method"]): r["value"] for r in enr.iter_rows(named=True)}
     gain = {md.name: by[(clinvar, md.name)] / by[(balanced, md.name)] for md in mdatas
             if (clinvar, md.name) in by and (balanced, md.name) in by}
@@ -217,5 +220,6 @@ def run(mdatas: list[MethodData], bundle: Bundle, clinvar: str = "clinvar", bala
                    + "\n\n== Publications over LOEUF (paired gene bootstrap)\n"
                    + text_table(res.tables["gene_baselines_paired"])
                    + "\n\n== Gene attention of each method\n"
-                   + text_table(res.tables["method_attention"].select("model", "partial_rho_pubs_given_loeuf", "gain")))
+                   + text_table(res.tables["method_attention"].select("model", "partial_rho_pubs_given_loeuf",
+                                                                       "partial_rho_loeuf_given_pubs", "gain")))
     return res

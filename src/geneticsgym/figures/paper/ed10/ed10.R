@@ -46,7 +46,7 @@ ann <- function(lab) annotate("text", x = -Inf, y = Inf, hjust = -0.08, vjust = 
 yr <- function(y, ylab, tag, logy = FALSE) {
   p <- ggplot(perf, aes(year, .data[[y]], colour = pop)) + geom_point(size = 3) +
     geom_text_repel(aes(label = label), size = 3.7, max.overlaps = Inf, seed = 1, show.legend = FALSE) +
-    scale_colour_manual(values = pop_cols, name = "Trained/tuned on\nhuman allele freq.") +
+    scale_colour_manual(values = pop_cols, name = "Learns from\npopulation depletion") +
     scale_x_continuous(breaks = seq(2010, 2025, 5), expand = expansion(mult = c(0.08, 0.08))) +
     ann(corlab(perf$year, perf[[y]])) +
     labs(x = "Publication year of the score version", y = ylab, tag = tag) + th

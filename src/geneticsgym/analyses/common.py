@@ -66,7 +66,7 @@ def leakage_note(method: Method, dataset: Dataset) -> str:
         if method.clinical_labels == "other_clinical":
             return "trained on other clinical labels that overlap ClinVar"
     if d == "gnomad" and method.population_af:
-        return "trained or tuned on human allele frequencies"
+        return "learns from population depletion"
     if d == "dd" and method.ddd_gene_labels:
         return "uses DDD-derived gene labels"
     if d == "genebass" and method.population_af:

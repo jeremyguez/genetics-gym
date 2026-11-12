@@ -41,15 +41,17 @@ def metrics_for(ds: Dataset, metrics: list[Metric] | None) -> list[Metric]:
 def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
         merge: str = "outer", n_boot: int = 200, focus: list[str] | None = None, rank_boot: int = 0,
         seed: int = 0, analytic: bool = True, per_variant: str = "none",
-        cutoff_scope: str | None = None) -> Result:
-    """``cutoff_scope`` (genome | dataset) replaces every dataset's own scope; None keeps them."""
+        cutoff_scope: str | None = None, rank_boot_within: list[str] | None = None) -> Result:
+    """``cutoff_scope`` (genome | dataset) replaces every dataset's own scope; None keeps them.
+    ``rank_boot_within``: datasets ranked by their within-gene enrichment in the rank bootstrap."""
     if merge not in ("outer", "inner"):
         raise ValueError("bench supports --merge outer or inner (use `ggym compare` for head-to-head).")
     pv = pervariant.check(per_variant)
     res = Result(kind="bench", params={"methods": [m.name for m in mdatas], "datasets": [d.name for d in datasets],
                                        "metrics": [m.key for m in metrics] if metrics is not None else "default",
                                        "merge": merge, "n_boot": n_boot,
-                                       "rank_boot": rank_boot, "seed": seed,
+                                       "rank_boot": rank_boot, "rank_boot_within": rank_boot_within or [],
+                                       "seed": seed,
                                        "analytic": analytic, "per_variant": pv,
                                        "cutoff_scope": {d.name: scope_of(d, cutoff_scope) for d in datasets}})
     resolver = CutoffResolver(mdatas, bundle, pv)
@@ -76,7 +78,8 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
         table = _add_leakage(table, mdatas, datasets)
     res.tables["results"] = table
     if rank_boot:
-        rb = rank_bootstrap(mdatas, datasets, metrics, bundle, resolver, merge, rank_boot, seed, pv, cutoff_scope)
+        rb = rank_bootstrap(mdatas, datasets, metrics, bundle, resolver, merge, rank_boot, seed, pv, cutoff_scope,
+                            rank_boot_within)
         if rb is not None:
             res.tables["rank_bootstrap"] = rb
     resolver.release()
@@ -158,17 +161,22 @@ def _evaluate_frame(df: pl.DataFrame, ds: Dataset, mdatas: list[MethodData], ms:
 
 def rank_bootstrap(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric] | None, bundle: Bundle,
                    resolver: CutoffResolver, merge: str, n_rep: int, seed: int = 0,
-                   per_variant: str = "none", cutoff_scope: str | None = None) -> pl.DataFrame | None:
+                   per_variant: str = "none", cutoff_scope: str | None = None,
+                   within: list[str] | None = None) -> pl.DataFrame | None:
     """Median and mean rank over the binary datasets, with 95% intervals from paired variant-level bootstraps.
 
     Each replicate gives every variant of a dataset a Poisson(1) weight shared by all methods and re-ranks
     the methods by enrichment at their fixed cutoff (genome-wide, or within the dataset for benchmarks with
     ``cutoff_scope: dataset``; not re-estimated in the replicates) (ties at their average rank, infinite
-    enrichment first, undefined last). Variants with the same label, selected and scored by the same
-    methods, are merged: a group of c variants draws one Poisson(c) weight, the distribution of the sum
-    of their c weights. ``rank`` is the observed statistic, ``boot_median`` / ``boot_mean`` and
-    ``rank_lo`` / ``rank_hi`` summarise its replicates (Extended Data Fig. 4c plots ``boot_median``).
+    enrichment first, undefined last). The datasets of ``within`` select instead the top of each method's
+    within-gene percentile (the ``enrichment_wg`` selection). Variants with the same label, selected and
+    scored by the same methods, are merged: a group of c variants draws one Poisson(c) weight, the
+    distribution of the sum of their c weights. ``rank`` is the observed statistic, ``boot_median`` /
+    ``boot_mean`` and ``rank_lo`` / ``rank_hi`` summarise its replicates (Extended Data Fig. 4c plots
+    ``boot_median``).
     """
+    from geneticsgym.metrics.depletion import in_top_percentile
+
     if metrics is None:
         from geneticsgym.metrics.spec import parse_metrics
 
@@ -177,24 +185,38 @@ def rank_bootstrap(mdatas: list[MethodData], datasets: list[Dataset], metrics: l
     binary = [d for d in datasets if d.kind == "binary" and not (d.is_builtin and d.bundle == "full")]
     if metric is None or len(binary) < 1:
         return None
+    within = set(within or [])
+    unknown = within - {d.name for d in binary}
+    if unknown:
+        raise ValueError(f"rank_boot_within: {', '.join(sorted(unknown))} not among the binary datasets")
     q = metric.param or 0.95
     names = [md.name for md in mdatas]
     k = len(names)
     info(f"bench: rank bootstrap, {n_rep} paired replicates over {len(binary)} dataset(s)")
 
     def one(ds: Dataset, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-        if per_variant == "max":
+        wg = ds.name in within
+        # within-gene selections stay on the (variant, gene) rows with per_variant=max, as in ``frames``
+        if per_variant == "max" and not wg:
             df = pervariant.variant_frame(ds, mdatas, bundle, names, merge)
+        elif merge == "inner":
+            df = inner_frame(ds, mdatas, bundle, names, need_gene=wg)
         else:
-            df = inner_frame(ds, mdatas, bundle, names) if merge == "inner" else build_frame(ds, mdatas, bundle)
+            df = build_frame(ds, mdatas, bundle, need_gene=wg)
         y = df["y"].to_numpy().astype(bool)
         sel = np.zeros((df.height, k), dtype=bool)
         cov = np.zeros_like(sel)
-        within = scope_of(ds, cutoff_scope) == "dataset"
+        in_dataset = scope_of(ds, cutoff_scope) == "dataset"
         for j, md in enumerate(mdatas):
             s = arrays(df, md.name)
             ok = np.isfinite(s)
-            if within:
+            if wg:
+                w = arrays(df, md.name, "w")
+                ok &= np.isfinite(w)
+                cov[:, j] = ok
+                sel[:, j] = ok & in_top_percentile(w, q)
+                continue
+            if in_dataset:
                 cut = dataset_cutoff(s[ok], q)
             else:
                 cut = resolver.inner(md.name, q, names) if merge == "inner" else resolver.outer(md.name, q)
@@ -226,7 +248,7 @@ def rank_bootstrap(mdatas: list[MethodData], datasets: list[Dataset], metrics: l
             "dataset": stat, "metric": metric.key, "method": names, "label": [md.method.label for md in mdatas],
             "rank": f(obs_ranks, axis=0), "boot_median": np.median(agg, axis=0), "boot_mean": agg.mean(axis=0),
             "rank_lo": np.percentile(agg, 2.5, axis=0), "rank_hi": np.percentile(agg, 97.5, axis=0),
-            "n_datasets": len(binary), "n_rep": n_rep}).sort("rank"))
+            "n_datasets": len(binary), "n_rep": n_rep, "within_gene": ",".join(sorted(within))}).sort("rank"))
     return pl.concat(out)
 
 

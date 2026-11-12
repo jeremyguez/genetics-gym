@@ -8,6 +8,8 @@
 #   Panel B  head-to-head win matrix on gnomAD (enrichment @ top 5%, paired
 #            one-sided test). Same construction as the Extended Data Figure 3
 #            matrices, which show the 9 established benchmarks only.
+#   Panel C  enrichment @ top 5% of every method on gnomAD (chr20), outer merge, in the style of
+#            Figure 2a-e.
 #
 # Self-contained: reads ONLY from ./data/ (copies of
 #   ExtendedDataFigure1/data/h2h_multiverse_ranks_long.tsv and the gnomAD rows of
@@ -174,19 +176,27 @@ panel_B <- function() {
 }
 
 # --------------------------------------------------------------------------- #
-# Assemble: A | B
+# Panel C: enrichment @ top 5% on gnomAD, in the style of Figure 2a-e
+# --------------------------------------------------------------------------- #
+source(file.path(here, "benchmark_panels.R"))
+
+# --------------------------------------------------------------------------- #
+# Assemble: A | B over C
 # --------------------------------------------------------------------------- #
 tagit <- function(p, t) p + labs(tag = t) +
   theme(plot.tag = element_text(face = "bold", size = 28))
+pC <- tagit(bench_panels(read_benchmarks(DATA), "outer", base_size = 18)[[1]], "C") +
+  labs(title = NULL) + theme(legend.position = "right")
 # wrap_elements(): B has coord_fixed(), so aligning the two panels would shrink A
-final <- (wrap_elements(full = tagit(panel_A(ms_load()), "A")) |
-          wrap_elements(full = tagit(panel_B(), "B"))) +
-  plot_layout(widths = c(1.15, 1))
+final <- ((wrap_elements(full = tagit(panel_A(ms_load()), "A")) |
+           wrap_elements(full = tagit(panel_B(), "B"))) +
+          plot_layout(widths = c(1.15, 1))) / wrap_elements(full = pC) +
+  plot_layout(heights = c(9, 5))
 
 out_stem <- "extended_data_figure_gnomad"
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, paste0(out_stem, ".png")), final,
-       width = 19, height = 9, dpi = 200, bg = "white")
+       width = 19, height = 14, dpi = 200, bg = "white")
 ggsave(file.path(here, paste0(out_stem, ".pdf")), final,
-       width = 19, height = 9)
+       width = 19, height = 14)
 cat(sprintf("Wrote %s.png and .pdf\n", out_stem))

@@ -85,7 +85,7 @@ def bench_panels(results: pl.DataFrame, methods: dict, outdir: Path, formats: li
         handles = [Patch(color=POPFREQ["Yes"], label="Yes"), Patch(color=POPFREQ["No"], label="No")]
         if any(_is_user(methods, n) for n in names):
             handles.append(Patch(color=USER, label="Your method"))
-        ax.legend(handles=handles, title="Trained/tuned on\nhuman allele freq.", loc="center left",
+        ax.legend(handles=handles, title="Learns from\npopulation depletion", loc="center left",
                   bbox_to_anchor=(1.02, 0.5), fontsize=7, title_fontsize=7, frameon=False)
         if any(leak):
             ax.annotate("† possible label leakage (see leakage.tsv)", xy=(0, 0), xycoords="axes fraction",

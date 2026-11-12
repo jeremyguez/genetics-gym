@@ -2,7 +2,8 @@
 # ClinVar ascertainment bias (exploratory, not part of the manuscript).
 #   A  concentration of cases across genes, per dataset
 #   B  mean cases per gene by constraint x publication quintile, ClinVar vs DDD
-#   C  methods whose gene-mean score tracks publications gain most on full ClinVar
+#   C  methods whose gene-mean score tracks publications lose most on balanced ClinVar scored within gene
+#   D  the same for constraint
 # (the enrichment of gene-level-only scores, formerly panel C, is Figure 1d)
 # Reads data/*.tsv (build_panels.py) and method_attention.tsv (method_attention.py).
 
@@ -64,23 +65,35 @@ pB <- ggplot(hm, aes(factor(pub_q), factor(loeuf_q), fill = rel)) +
 
 # C --------------------------------------------------------------------------
 ma <- rd("data/method_attention.tsv") |>
-  mutate(popfreq = ifelse(model %in% POPFREQ_YES, "Yes", "No"))
-rho_d <- cor(ma$partial_rho_pubs_given_loeuf, ma$gain, method = "spearman")
-pC <- ggplot(ma, aes(partial_rho_pubs_given_loeuf, gain, colour = popfreq)) +
-  geom_hline(yintercept = 1, linetype = "dashed", colour = "grey70") +
-  geom_point(size = 2) +
-  geom_text_repel(aes(label = model), size = 2.4, colour = "black", seed = 1,
-                  max.overlaps = Inf, segment.colour = "grey70") +
-  scale_y_log10() +
-  scale_colour_manual(values = c(No = "#1f77b4", Yes = "#d95f02"),
-                      name = "Trained/tuned on human allele freq.") +
-  labs(x = "Gene-mean score vs publications\n(partial Spearman, controlling for LOEUF)",
-       y = "Enrichment, ClinVar / ClinVar balanced (log)",
-       subtitle = sprintf("Spearman rho = %.2f", rho_d)) +
-  theme_ed + theme(legend.position = "bottom", aspect.ratio = 1)
+  mutate(popfreq = ifelse(model %in% POPFREQ_YES, "Yes", "No"),
+         constraint = -partial_rho_loeuf_given_pubs)
+# Spearman correlation across methods of x with the loss, and its partial version controlling for the other tracking
+partial_rho <- function(x, y, z) {
+  res <- function(v) residuals(lm(rank(v) ~ rank(z)))
+  cor(res(x), res(y))
+}
+attention_panel <- function(x, other, other_name, xlab) {
+  rho <- cor(ma[[x]], ma$gain, method = "spearman")
+  prho <- partial_rho(ma[[x]], ma$gain, ma[[other]])
+  ggplot(ma, aes(.data[[x]], gain, colour = popfreq)) +
+    geom_hline(yintercept = 1, linetype = "dashed", colour = "grey70") +
+    geom_point(size = 2) +
+    geom_text_repel(aes(label = model), size = 2.4, colour = "black", seed = 1,
+                    max.overlaps = Inf, segment.colour = "grey70") +
+    scale_y_log10() +
+    scale_colour_manual(values = c(No = "#1f77b4", Yes = "#d95f02"),
+                        name = "Learns from population depletion") +
+    labs(x = xlab, y = "Enrichment, ClinVar / balanced ClinVar within gene (log)",
+         subtitle = sprintf("Spearman rho = %.2f; %.2f controlling for %s tracking", rho, prho, other_name)) +
+    theme_ed + theme(legend.position = "bottom", aspect.ratio = 1)
+}
+# C: tracking publications at equal constraint; D: tracking constraint (low LOEUF) at equal publications
+pC <- attention_panel("partial_rho_pubs_given_loeuf", "constraint", "constraint",
+                      "Gene-mean score vs publications\n(partial Spearman, controlling for LOEUF)")
+pD <- attention_panel("constraint", "partial_rho_pubs_given_loeuf", "publication",
+                      "Gene-mean score vs constraint (-LOEUF)\n(partial Spearman, controlling for publications)")
 
-fig <- (pA | pB) / ((plot_spacer() | pC | plot_spacer()) + plot_layout(widths = c(0.5, 1, 0.5))) +
-  plot_annotation(tag_levels = "A")
+fig <- (pA | pB) / (pC | pD) + plot_annotation(tag_levels = "A")
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, "clinvar_bias.png"), fig, width = 12, height = 10, dpi = 200)
 ggsave(file.path(here, "clinvar_bias.pdf"), fig, width = 12, height = 10)

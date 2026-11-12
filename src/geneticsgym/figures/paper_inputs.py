@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
 DATASET_LABEL = {"dd": "DDD", "asd": "ASD", "chd": "CHD", "asc": "ASC", "clinvar": "ClinVar", "schema": "SCHEMA",
@@ -20,7 +21,8 @@ GRID_ORDER = {"dd": 0, "asd": 1, "chd": 2, "asc": 3, "clinvar": 4, "schema": 5, 
               "fine_mapped": 8, "gnomad_chr20": 9}
 # benchmark panels in the style of the preprint: dataset -> (title, metric, y axis)
 BENCH_PANELS = {"dd": ("DDD", "enrichment@0.95", "Enrichment"),
-                "clinvar_balanced": ("ClinVar (balanced)", "enrichment@0.95", "Enrichment"),
+                "clinvar_balanced": ("ClinVar (balanced), within gene", "enrichment_wg@0.95",
+                                     "Within-gene enrichment"),
                 "schema": ("SCHEMA", "enrichment@0.95", "Enrichment"),
                 "fine_mapped": ("Fine-mapped GWAS", "enrichment@0.95", "Enrichment"),
                 "asd": ("ASD", "enrichment@0.95", "Enrichment"),
@@ -31,8 +33,17 @@ BENCH_PANELS = {"dd": ("DDD", "enrichment@0.95", "Enrichment"),
                 "genebass": ("Genebass", "enrichment@0.95", "Enrichment"),
                 "gnomad_chr20": ("gnomAD (chr20)", "enrichment@0.95", "Enrichment"),
                 "dd_oe": ("DDD (observed / expected)", "oe@0.95", "Relative observed / expected")}
+# fig2 step holding a benchmark when it is not the merge's own step ({merge} filled in)
+BENCH_STEP = {"clinvar_balanced": "balanced_wg_{merge}"}
 FIG2_BENCHMARKS = ["dd", "schema", "clinvar", "clinvar_balanced", "fine_mapped"]
-ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "genebass", "gnomad_chr20", "dd_oe"]
+# Fig. 2f: datasets of the publication-year-adjusted comparison, with their type
+YEAR_TEST_DATASETS = {"dd": "De novo", "asd": "De novo", "chd": "De novo", "asc": "Case–control",
+                      "schema": "Case–control", "epi25": "Case–control", "clinvar": "Clinical",
+                      "clinvar_balanced": "Clinical", "genebass": "Common variants",
+                      "fine_mapped": "Common variants"}
+# phyloP's score version (Zoonomia, 2023) postdates the method by far: left out of the year-adjusted comparison
+YEAR_TEST_EXCLUDE = {"phylop"}
+ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "genebass", "dd_oe"]
 TRACKING_NAME = {"AM": "AM_score", "cadd": "cadd_score", "cpt": "cpt_score", "esm1b": "esm1b", "ESM_1v": "ESM_1v",
                  "EVE": "EVE", "gmvp": "gmvp_score", "gpn_msa": "gpn_msa_score", "mcap": "mcap_score",
                  "MisFit_D": "MisFit_D_score", "MisFit_S": "MisFit_S_score", "mpc": "mpc_score", "phylop": "phylop",
@@ -112,7 +123,7 @@ def _winmatrix(pairs: pl.DataFrame, ranking: pl.DataFrame, dataset: str, labels:
 
 
 def _popfreq(root: Path, panel: str, step: str) -> set[str]:
-    """Labels of the methods trained or tuned on human allele frequency."""
+    """Labels of the methods that learn from population depletion."""
     m = _t(root, panel, step, "methods")
     return set(m.filter(pl.col("population_af"))["label"])
 
@@ -164,8 +175,8 @@ def _benchmarks(root: Path, data: Path, steps: dict[str, str], datasets: list[st
     their DDD enrichment in the first."""
     parts = []
     for merge, step in steps.items():
-        res = _t(root, "fig2", step, "results")
         for ds in datasets:
+            res = _t(root, "fig2", BENCH_STEP.get(ds, step).format(merge=merge), "results")
             parts.append(res.filter((pl.col("dataset") == ds) & (pl.col("metric") == _at(root, BENCH_PANELS[ds][1])))
                          .select(pl.lit(merge).alias("merge"), "dataset", "method", "label", "value", "ci_low",
                                  "ci_high"))
@@ -203,19 +214,50 @@ def fig1(root: Path, data: Path) -> None:
     _w(_t(root, "ed3", "ascertainment", "gene_baselines"), data, "gene_baselines.tsv")
 
 
+def year_adjusted_effect(value: np.ndarray, group: np.ndarray, year: np.ndarray, n_perm: int = 100_000,
+                         seed: int = 0) -> dict:
+    """Ranks gained by ``group`` (rank 1 = lowest value), adjusted for the rank of ``year``: the group's
+    coefficient in the OLS of the ranks on (group, year rank), its 95% CI, and a two-sided Freedman-Lane P value
+    (residuals of the ranks ~ year rank permuted ``n_perm`` times)."""
+    from scipy.stats import rankdata, t as student
+
+    r = rankdata(value)
+    X = np.column_stack([np.ones_like(r), group.astype(float), rankdata(year)])
+    n, k = X.shape
+    xtx_inv = np.linalg.inv(X.T @ X)
+
+    def coef_t(Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        beta = xtx_inv @ X.T @ Y
+        s2 = ((Y - X @ beta) ** 2).sum(0) / (n - k)
+        return beta[1], beta[1] / np.sqrt(s2 * xtx_inv[1, 1])
+
+    b, t_obs = coef_t(r[:, None])
+    se = b[0] / t_obs[0]
+    Z = X[:, [0, 2]]
+    fit = Z @ np.linalg.lstsq(Z, r, rcond=None)[0]
+    rng = np.random.default_rng(seed)
+    resid = r - fit
+    t_null = np.concatenate([coef_t(fit[:, None] + rng.permuted(np.tile(resid[:, None], (1, m)), axis=0))[1]
+                             for m in np.diff(np.r_[0:n_perm:10_000, n_perm])])
+    half = student.ppf(0.975, n - k) * se
+    return {"effect": float(b[0]), "ci_low": float(b[0] - half), "ci_high": float(b[0] + half),
+            "p_value": float((np.sum(np.abs(t_null) >= abs(t_obs[0])) + 1) / (n_perm + 1)), "n_methods": n}
+
+
 def fig2(root: Path, data: Path) -> None:
-    res = _t(root, "fig2", "enrichment", "results")
     _benchmarks(root, data, {"outer": "benchmarks_outer"}, FIG2_BENCHMARKS)
-    enr = _at(root, "enrichment@0.95")
-    x = _metric_value(res, "clinvar_balanced", enr).select("method", "label", pl.col("value").alias("x"))
-    y = _metric_value(res, "dd", enr).select("method", pl.col("value").alias("y"))
-    c = x.join(y, on="method").sort("x", descending=True)
-    af = _popfreq(root, "fig2", "enrichment")
-    _w(c.select(pl.col("method").alias("score"), pl.col("label").alias("score_label"), pl.col("x").alias("x_value"),
-                pl.col("y").alias("y_value"),
-                pl.when(pl.col("label").is_in(af)).then(pl.lit("Trained on allele freq."))
-                .otherwise(pl.lit("Not trained on allele freq.")).alias("popfreq")),
-       data, "panelC_clinvar_ddd_enrichment5.tsv")
+    meta = _t(root, "fig2", "benchmarks_outer", "methods").filter(~pl.col("name").is_in(YEAR_TEST_EXCLUDE))
+    rows = []
+    for ds, kind in YEAR_TEST_DATASETS.items():
+        step = BENCH_STEP.get(ds, "benchmarks_{merge}").format(merge="outer")
+        metric = _at(root, BENCH_PANELS[ds][1])
+        t = (_metric_value(_t(root, "fig2", step, "results"), ds, metric).select("method", "value")
+             .join(meta.select(pl.col("name").alias("method"), "population_af", "year"), on="method")
+             .drop_nulls().filter(pl.col("value").is_not_nan()))
+        e = year_adjusted_effect(t["value"].to_numpy(), t["population_af"].to_numpy(), t["year"].to_numpy())
+        title = {"clinvar_balanced": "Bal. ClinVar", "fine_mapped": "FM GWAS"}.get(ds) or DATASET_LABEL[ds]
+        rows.append({"dataset": ds, "title": title, "type": kind, **e})
+    _w(pl.DataFrame(rows), data, "panelF_popfreq_year.tsv")
 
 
 def fig3(root: Path, data: Path) -> None:
@@ -303,8 +345,8 @@ def ed3(root: Path, data: Path) -> None:
     for t in ("concentration", "heatmap", "gene_baselines"):
         _w(_t(root, "ed3", "ascertainment", t), data, f"{t}.tsv")
     ma = _t(root, "ed3", "ascertainment", "method_attention")
-    _w(ma.select("model", "rho_pubs", "partial_rho_pubs_given_loeuf", "rho_loeuf", "gain"), data,
-       "method_attention.tsv")
+    _w(ma.select("model", "rho_pubs", "partial_rho_pubs_given_loeuf", "rho_loeuf", "partial_rho_loeuf_given_pubs",
+                 "gain"), data, "method_attention.tsv")
 
 
 def ed4(root: Path, data: Path) -> None:
@@ -317,21 +359,22 @@ def ed4(root: Path, data: Path) -> None:
     rb = _t(root, "ed4", "rank_bootstrap", "rank_bootstrap").filter(pl.col("dataset") == "mean")
     _w(rb.select(pl.col("label").alias("model"), pl.col("rank").alias("mean_rank"), "boot_mean", "boot_median",
                  "rank_lo", "rank_hi").sort("mean_rank"), data, "panelA_meanrank_bootstrap_no_gnomad.tsv")
-    h = _t(root, "fig2", "h2h", "ranking")
-    cv = h.filter(pl.col("dataset") == "clinvar_balanced").select("method", "label",
-                                                                   pl.col("rank").alias("clinvar_rank"))
-    dd = h.filter(pl.col("dataset") == "dd").select("method", pl.col("rank").alias("ddd_rank"))
-    _w(cv.join(dd, on="method").select("method", pl.col("label").alias("score_label"), "clinvar_rank", "ddd_rank")
-       .sort("ddd_rank"), data, "panelD_clinvar_ddd_h2h_ranks.tsv")
+    cv = _metric_value(_t(root, "fig2", "balanced_wg_outer", "results"), "clinvar_balanced",
+                       _at(root, "enrichment_wg@0.95")).select("method", "label", pl.col("value").alias("x_value"))
+    dd = _metric_value(_t(root, "fig2", "benchmarks_outer", "results"), "dd",
+                       _at(root, "enrichment@0.95")).select("method", pl.col("value").alias("y_value"))
+    _w(cv.join(dd, on="method").select("method", pl.col("label").alias("score_label"), "x_value", "y_value")
+       .sort("y_value", descending=True), data, "panelD_clinvar_wg_ddd_enrichment.tsv")
 
 
 def _grid(root: Path, clinvar: str, datasets: list[str]) -> pl.DataFrame:
+    """Win matrices of ``datasets``; balanced ClinVar from its within-gene head-to-head."""
     labels = _labels(root, "fig2", "h2h")
-    pairs, ranking = _t(root, "fig2", "h2h", "pairs"), _t(root, "fig2", "h2h", "ranking")
     parts = []
     for ds in datasets:
         key = "clinvar" if ds == clinvar else ds
-        m = _winmatrix(pairs, ranking, ds, labels)
+        step = "h2h_wg" if ds == "clinvar_balanced" else "h2h"
+        m = _winmatrix(_t(root, "fig2", step, "pairs"), _t(root, "fig2", step, "ranking"), ds, labels)
         parts.append(m.select(pl.lit(DATASET_LABEL[key]).alias("bench"),
                               pl.lit(GRID_ORDER[key]).alias("bench_order"), pl.all()))
     return pl.concat(parts)
@@ -339,10 +382,6 @@ def _grid(root: Path, clinvar: str, datasets: list[str]) -> pl.DataFrame:
 
 def ed5(root: Path, data: Path) -> None:
     _benchmarks(root, data, {"outer": "benchmarks_outer"}, ED5_BENCHMARKS)
-
-
-def supp1(root: Path, data: Path) -> None:
-    _benchmarks(root, data, {"outer": "benchmarks_all_methods"}, FIG2_BENCHMARKS + ED5_BENCHMARKS)
 
 
 def supp2(root: Path, data: Path) -> None:
@@ -405,6 +444,7 @@ def ed9(root: Path, data: Path) -> None:
     m = _winmatrix(_t(root, "fig2", "h2h", "pairs"), _t(root, "fig2", "h2h", "ranking"), "gnomad_chr20", labels)
     _w(m.select(pl.lit("gnomAD").alias("bench"), pl.lit(9).alias("bench_order"), pl.all()), data,
        "winmatrix_gnomad.tsv")
+    _benchmarks(root, data, {"outer": "benchmarks_outer"}, ["gnomad_chr20"])
 
 
 def ed10(root: Path, data: Path) -> None:

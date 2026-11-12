@@ -22,7 +22,7 @@ meta_labels <- function(spelling = character()) {
   extra <- setdiff(META$name, names(spelling))
   c(spelling, setNames(META$label[match(extra, META$name)], extra))
 }
-# labels (under a spelling) of the methods trained or tuned on allele frequency
+# labels (under a spelling) of the methods that learn from population depletion
 popfreq_labels <- function(labels = meta_labels()) unname(labels[intersect(POPFREQ_IDS, names(labels))])
 POPFREQ_LABELS <- popfreq_labels()
 

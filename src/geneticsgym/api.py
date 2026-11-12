@@ -162,7 +162,7 @@ def _bench_specs(t: pl.DataFrame, datasets, extra: dict) -> list[dict]:
 def bench(methods=None, datasets="core", metrics=None, vs="default", merge="outer", out=None, figures=True,
           n_boot=200, direction="higher", training=None, formats=None, data=None, rank_boot=0, seed=0,
           stat_lower_is_better=False, stat_needs_cutoffs=False, analytic=True, per_variant="none",
-          cutoff_scope=None) -> Result:
+          cutoff_scope=None, rank_boot_within=None) -> Result:
     from geneticsgym.analyses import bench as B
 
     bundle = get_bundle(data)
@@ -172,8 +172,9 @@ def bench(methods=None, datasets="core", metrics=None, vs="default", merge="oute
     kw = {"lower_is_better": stat_lower_is_better, "needs_cutoffs": stat_needs_cutoffs}
     mets = parse_metrics(metrics, **kw) if metrics else None
     mdatas = [method_data(m, bundle) for m in ms]
+    within = rank_boot_within.split(",") if isinstance(rank_boot_within, str) else rank_boot_within
     res = B.run(mdatas, dss, mets, bundle, merge=merge, n_boot=n_boot, focus=focus, rank_boot=rank_boot, seed=seed,
-                analytic=analytic, per_variant=per_variant, cutoff_scope=cutoff_scope)
+                analytic=analytic, per_variant=per_variant, cutoff_scope=cutoff_scope, rank_boot_within=within)
     specs = _bench_specs(res.tables["results"], dss, res.tables)
     return _finish(res, out, "_".join(focus)[:40], bundle, figures, ms, specs, formats)
 

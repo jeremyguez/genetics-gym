@@ -22,6 +22,9 @@ Sources:
   --extra-score NAME=PATH
                a built-in method absent from --scores (e.g. REVEL): one score per variant (chrom, pos, ref, alt,
                score), copied to every gene row of the variant; its per-gene means are computed over the universe.
+  --gnomad-af  gnomAD v2.1.1 exome allele counts per variant (chrom, pos, ref, alt, AC, AN, AF; PASS sites lifted
+               to GRCh38): kept as the universe columns ``gnomad_v2_ac/an/af`` (not CHIVES features), and used to
+               score the common variants of the methods in ``COMMON_IS_BENIGN``.
 
 Each source is first split by chromosome in one streaming pass (bounded memory),
 then each chromosome is joined and written as one universe partition.
@@ -54,6 +57,13 @@ KEYS = ["chrom", "pos", "ref", "alt"]
 ROWKEY = KEYS + ["ensg"]
 BUILTIN = ["AM", "popEVE", "mpc", "MisFit_S", "MisFit_D", "gmvp", "mcap", "PAI3D", "cpt", "esm1b",
            "ESM_1v", "EVE", "gpn_msa", "cadd", "polyphen", "sift", "phylop"]
+# Methods that score rare variants only, whose authors read a common variant as likely benign: with --gnomad-af, a
+# missing score of a variant above the allele-frequency threshold in gnomAD v2 exomes gets a value below every scored
+# variant (M-CAP: no score above 1% allele frequency in ExAC or 1000 Genomes), and the gene means are recomputed on
+# the filled scores
+COMMON_IS_BENIGN = {"mcap": (0.0, 0.01)}
+GNOMAD_AF = {"gnomad_v2_ac": "AC", "gnomad_v2_an": "AN", "gnomad_v2_af": "AF"}
+GNOMAD_AF_TYPES = {"gnomad_v2_ac": pl.Int32, "gnomad_v2_an": pl.Int32, "gnomad_v2_af": pl.Float32}
 LABELS = {"dd": "is_pos_dd", "chd": "is_pos_chd", "asd": "is_pos_asd", "schema": "is_pos_schema",
           "epi25": "is_pos_epi25", "asc": "is_pos_asc", "clinvar": "is_pos_clinvar",
           "genebass": "is_pos_genebass", "fine_mapped": "is_pos_fine_mapped", "gnomad_chr20": "is_pos_gnomad"}
@@ -259,8 +269,9 @@ def add_counts(data: Path, scores: Path, counts: dict[str, str] | None = None, w
 def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path | None = None,
           genes: Path | None = None, workdir: Path | None = None, keep_workdir: bool = False,
           gnomad_v2: Path | None = None, clinvar: Path | None = None, proteingym: Path | None = None,
-          extra: dict[str, Path] | None = None) -> Path:
+          extra: dict[str, Path] | None = None, gnomad_af: Path | None = None) -> Path:
     extra = {k: Path(v) for k, v in (extra or {}).items()}
+    filled = COMMON_IS_BENIGN if gnomad_af else {}
     unknown = [k for k in extra if k in BUILTIN]
     if unknown:
         raise ValueError(f"{', '.join(unknown)} already come from the --scores table")
@@ -289,6 +300,11 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     if gnomad_v2:
         info("Splitting the gnomAD v2 cohort table by chromosome")
         split_by_chrom(Path(gnomad_v2), ROWKEY + list(OE_V2.values()), work / "v2")
+    if gnomad_af:
+        info("Splitting the gnomAD v2 allele frequencies by chromosome")
+        split_by_chrom(Path(gnomad_af), KEYS + list(GNOMAD_AF), work / "af",
+                       rename={v: k for k, v in GNOMAD_AF.items()})
+    n_filled = dict.fromkeys(filled, 0)
     count_map = ({**OE_V2, **{V1_NAMES[k]: v for k, v in OE.items()}} if gnomad_v2 else dict(OE)) | DENOVO_OE
     written_counts: set[str] = set()
     clin = None
@@ -361,6 +377,19 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
             f = f.unique(subset=ROWKEY, keep="first")
             df = df.join(f, on=ROWKEY, how="left")
         df = df.join(gene_tbl.select("ensg", "gene"), on="ensg", how="left")
+        if gnomad_af:
+            a = work / "af" / f"{c}.parquet"
+            if a.exists():
+                a = (pl.read_parquet(a).with_columns(pl.col("pos").cast(pl.Int32),
+                                                     *[pl.col(k).cast(t) for k, t in GNOMAD_AF_TYPES.items()])
+                     .unique(subset=KEYS, keep="first"))
+                df = df.join(a, on=KEYS, how="left")
+            else:
+                df = df.with_columns([pl.lit(None, t).alias(k) for k, t in GNOMAD_AF_TYPES.items()])
+            for m, (v, af) in filled.items():
+                common = pl.col(m).is_null() & (pl.col("gnomad_v2_af") > af)
+                n_filled[m] += int(df.select(common.sum()).item())
+                df = df.with_columns(pl.when(common).then(pl.lit(v)).otherwise(pl.col(m)).alias(m))
         df = df.sort(["pos", "ref", "alt", "gene"]).with_row_index("uid", offset=offset)
         n = df.height
 
@@ -368,7 +397,8 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
             [pl.col(k) for k in ("chrom", "pos", "ref", "alt", "gene")]
             + [pl.col(m).cast(pl.Float32) for m in methods + LEGACY_SCORES if m in df.columns]
             + [pl.col(src).cast(pl.Float32).alias(dst) for dst, src in count_map.items() if src in df.columns]
-            + [pl.col(f2).cast(pl.Float32) for f2 in feat_cols if f2 in df.columns])
+            + [pl.col(f2).cast(pl.Float32) for f2 in feat_cols if f2 in df.columns]
+            + [pl.col(k) for k in GNOMAD_AF if k in df.columns])
         written_counts.update(dst for dst, src in count_map.items() if src in df.columns)
         fname = f"{i:02d}_{c}.parquet"
         uni.write_parquet(full_dir / "universe" / fname, compression="zstd", row_group_size=500_000)
@@ -386,11 +416,13 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
                 ["uid", "chrom", "pos", "ref", "alt", "ensg", "gene"]
                 + [e.alias(f"y__{k}") for k, e in ycols.items()]
                 + [pl.col(m).cast(pl.Float32) for m in methods]
-                + [pl.col(f"{m}_mean").cast(pl.Float32).alias(f"{m}__gmean") for m in BUILTIN]
+                + [pl.col(f"{m}_mean").cast(pl.Float32).alias(f"{m}__gmean") for m in BUILTIN
+                   if m not in filled]
             )
         )
         offset += n
-        info(f"  {c}: {n:,} universe rows, {labelled.height:,} labelled ({time.time() - t0:.0f}s)")
+        info(f"  {c}: {n:,} universe rows, {labelled.height:,} labelled"
+             + "".join(f", {m} common filled {k:,}" for m, k in n_filled.items()) + f" ({time.time() - t0:.0f}s)")
         del df, uni, labelled
         gc.collect()
     n_rows = offset
@@ -426,7 +458,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
         wpct_cols[f"{m}__wpct"] = wp[uid].astype(np.float32)
         arrays[m] = s
         valid[m] = ok
-        if m in extra:
+        if m in extra or m in filled:
             g = gene_mean(s, genes_u).astype(np.float32)
             gmean_cols[f"{m}__gmean"] = g[uid]
             for q, v in cutoffs_from_values(g[np.isfinite(g)], CUTOFF_GRID).items():
@@ -435,7 +467,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
         info(f"  {m}: cutoffs + within-gene percentiles ({time.time() - t0:.0f}s)")
 
     # gene-mean cutoffs from the per-gene means broadcast to every row of the gene
-    gm_rows = _gene_mean_cutoffs(parts, work, full_dir)
+    gm_rows = _gene_mean_cutoffs(parts, work, full_dir, skip=set(filled))
     rows.extend(gm_rows)
 
     # inner (all methods scored) cutoffs
@@ -502,7 +534,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
                "gnomad_v2": str(gnomad_v2) if gnomad_v2 else None, "clinvar": str(clinvar) if clinvar else None,
                "proteingym": str(proteingym) if proteingym else None,
                "features": str(features) if features else None, "genes": str(genes) if genes else None,
-               "extra": {k: str(v) for k, v in extra.items()}}
+               "extra": {k: str(v) for k, v in extra.items()}, "gnomad_af": str(gnomad_af) if gnomad_af else None}
     core_manifest = {"bundle": "core", "data_version": config.DATA_VERSION, "built_with": __version__,
                      "built_at": time.strftime("%Y-%m-%d %H:%M:%S"), "methods": methods,
                      "datasets": counts, "n_benchmark_rows": bench.height, "sources": sources}
@@ -516,6 +548,9 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
                      "built_at": core_manifest["built_at"], "n_rows": n_rows, "partitions": parts,
                      "methods": methods, "features": feat_cols,
                      "counts": [k for k in count_map if k in written_counts],
+                     "allele_frequency": list(GNOMAD_AF) if gnomad_af else [],
+                     "common_filled": {m: {"value": v, "af_above": af, "n": n_filled[m]}
+                                       for m, (v, af) in filled.items()},
                      "legacy_scores": LEGACY_SCORES if rename else [], "sources": sources}
     (full_dir / "manifest.json").write_text(json.dumps(full_manifest, indent=2))
     for d in (core_dir, full_dir):
@@ -526,9 +561,11 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     return out
 
 
-def _gene_mean_cutoffs(parts: list[dict], work: Path, full_dir: Path) -> list[dict]:
+def _gene_mean_cutoffs(parts: list[dict], work: Path, full_dir: Path, skip: set[str] = frozenset()) -> list[dict]:
     rows = []
     for m in BUILTIN:
+        if m in skip:
+            continue
         vals = []
         for p in parts:
             vals.append(pl.read_parquet(work / "scores" / f"{p['chrom']}.parquet", columns=[f"{m}_mean"])

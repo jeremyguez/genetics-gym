@@ -100,6 +100,35 @@ def test_build_with_an_extra_score(sources, tmp_path):
     assert "REVEL" in pl.read_parquet_schema(parts["internal"] / "core" / "benchmarks.parquet")
 
 
+def test_build_with_gnomad_af(sources, tmp_path):
+    """gnomAD v2 AC / AN / AF are kept per variant; M-CAP's missing scores become 0 above 1% only."""
+    from geneticsgym.data.build import KEYS, build
+    from geneticsgym.metrics.depletion import gene_mean
+
+    src = pl.read_parquet(sources["scores"], columns=KEYS).unique(KEYS, keep="first")
+    rng = np.random.default_rng(0)
+    af = src.select(KEYS).with_columns(pl.lit(100_000).alias("AN"),
+                                       pl.Series("AC", rng.integers(0, 5_000, src.height)))
+    af = af.with_columns((pl.col("AC") / pl.col("AN")).alias("AF")).head(src.height * 2 // 3)
+    af.write_parquet(tmp_path / "af.parquet")
+    kw = dict(oe=sources["oe"], features=sources["features"])
+    base = gg.data.bundle.Bundle(build(sources["scores"], tmp_path / "base", **kw))
+    out = build(sources["scores"], tmp_path / "data", gnomad_af=tmp_path / "af.parquet", **kw)
+    b = gg.data.bundle.Bundle(out)
+    assert not {"gnomad_v2_ac", "gnomad_v2_an", "gnomad_v2_af"} & set(b.full_manifest["features"])
+    uni = b.scan_universe().select(*KEYS, "gene", "mcap", "gnomad_v2_ac", "gnomad_v2_an", "gnomad_v2_af").collect()
+    before = base.scan_universe().select("mcap").collect()["mcap"]
+    common = before.is_null() & (uni["gnomad_v2_af"] > 0.01).fill_null(False)
+    assert common.sum() > 0 and (uni.filter(common)["mcap"] == 0).all()
+    rest = uni["mcap"].filter(~common)
+    assert rest.equals(before.filter(~common))
+    assert b.full_manifest["common_filled"]["mcap"]["n"] == common.sum()
+    assert uni["gnomad_v2_af"].is_not_null().sum() > 0 and uni["gnomad_v2_ac"].dtype == pl.Int32
+    g = gene_mean(uni["mcap"].to_numpy(), uni["gene"].fill_null(-1).to_numpy())
+    bench = pl.read_parquet(out / "core" / "benchmarks.parquet", columns=["uid", "mcap__gmean"])
+    assert np.allclose(bench["mcap__gmean"].to_numpy(), g[bench["uid"].to_numpy()], equal_nan=True)
+
+
 def test_add_counts_matches_a_full_build(bundle_root, sources, tmp_path):
     import shutil
 
@@ -302,6 +331,41 @@ def test_rank_bootstrap_ranks_by_the_cutoffs_of_the_scope(bundle_root, scope, tm
         for b in value:
             if value[a] > value[b]:
                 assert rank[a] < rank[b]
+
+
+def test_rank_bootstrap_within_gene_ranks_by_the_within_gene_enrichment(bundle_root, tmp_path):
+    res = gg.bench(["AM", "popEVE", "sift", "cadd"], datasets=["dd"], metrics=["enrichment@0.95", "enrichment_wg@0.95"],
+                   vs="none", rank_boot=20, rank_boot_within=["dd"], out=tmp_path, figures=False)
+    wg = res["results"].filter(pl.col("metric") == "enrichment_wg@0.95")
+    value = dict(zip(wg["method"], wg["value"]))
+    rb = res["rank_bootstrap"].filter(pl.col("dataset") == "median")
+    assert rb["within_gene"].to_list() == ["dd"] * rb.height
+    rank = dict(zip(rb["method"], rb["rank"]))
+    for a in value:
+        for b in value:
+            if value[a] > value[b]:
+                assert rank[a] < rank[b]
+    with pytest.raises(ValueError):
+        gg.bench(["AM", "popEVE"], datasets=["dd"], metrics=["enrichment@0.95"], vs="none", rank_boot=5,
+                 rank_boot_within=["schema"], out=tmp_path / "bad", figures=False)
+
+
+def test_year_adjusted_effect_matches_ols_and_detects_a_group_advantage():
+    from scipy.stats import rankdata
+
+    from geneticsgym.figures.paper_inputs import year_adjusted_effect
+
+    rng = np.random.default_rng(1)
+    group = np.r_[np.ones(8), np.zeros(10)].astype(bool)
+    year = rng.integers(2010, 2024, group.size)
+    value = 3.0 * group + 0.1 * rng.normal(size=group.size)
+    e = year_adjusted_effect(value, group, year, n_perm=2000)
+    X = np.column_stack([np.ones(group.size), group, rankdata(year)])
+    beta = np.linalg.lstsq(X, rankdata(value), rcond=None)[0]
+    assert e["effect"] == pytest.approx(beta[1]) and e["ci_low"] < e["effect"] < e["ci_high"]
+    assert e["effect"] > 0 and e["p_value"] < 0.01 and e["n_methods"] == group.size
+    null = year_adjusted_effect(rng.normal(size=group.size), group, year, n_perm=2000)
+    assert null["p_value"] > e["p_value"]
 
 
 def test_multiverse_default_metrics_follow_the_dataset_kind(bundle_root, tmp_path):

@@ -93,22 +93,22 @@ def _fig1(v):
                                                                    out=out, **kw)}
 
 
-OLD_STYLE_METHODS = ["popEVE", "MisFit_S", "mpc", "AM", "ESM_1v", "PAI3D"]
-
-
 def _fig2(v):
     import geneticsgym as gg
 
     ms = paper_methods()
     ds = _core9(v, "clinvar") + f",{v['clinvar_bal']},{v['chr20']}"
-    old_style = {f"benchmarks_{merge}": partial(gg.bench, OLD_STYLE_METHODS, datasets=ds + ",dd_oe,asd_oe,chd_oe",
-                                                metrics=_m(v, "enrichment", "rate_ratio", "oe"), vs="none",
-                                                merge=merge)
-                 for merge in ("outer", "inner")}
-    old_style["benchmarks_all_methods"] = partial(gg.bench, ms, datasets=ds + ",dd_oe,asd_oe,chd_oe",
-                                                  metrics=_m(v, "enrichment", "rate_ratio", "oe"), vs="none",
-                                                  merge="outer")
-    return {**old_style,
+    benchmarks = {f"benchmarks_{merge}": partial(gg.bench, ms, datasets=ds + ",dd_oe,asd_oe,chd_oe",
+                                                 metrics=_m(v, "enrichment", "rate_ratio", "oe"), vs="none",
+                                                 merge=merge)
+                  for merge in ("outer", "inner")}
+    # balanced ClinVar is read at the top of each method's within-gene percentile (Fig. 2d, Supplementary Figs 2, 3)
+    balanced_wg = {f"balanced_wg_{merge}": partial(gg.bench, ms, datasets=v["clinvar_bal"],
+                                                   metrics=_m(v, "enrichment_wg"), vs="none", merge=merge)
+                   for merge in ("outer", "inner")}
+    return {**benchmarks, **balanced_wg,
+            "h2h_wg": lambda out, **kw: gg.compare(ms, datasets=v["clinvar_bal"], metrics=_m(v, "enrichment_wg"),
+                                                   out=out, **kw),
             "enrichment": lambda out, **kw: gg.bench(ms, datasets=ds, metrics=_m(v, "enrichment"), vs="none",
                                                      out=out, **kw),
             "h2h": lambda out, **kw: gg.compare(ms, datasets=ds, metrics=_m(v, "enrichment"), out=out, **kw),
@@ -141,7 +141,7 @@ def _ed4(v):
                                                              vs="none", out=out, **kw),
             "rank_bootstrap": lambda out, **kw: gg.bench(ms, datasets=_core9(v, "clinvar_bal"),
                                                          metrics=_m(v, "enrichment"), vs="none", rank_boot=1000,
-                                                         out=out, **kw)}
+                                                         rank_boot_within=[v["clinvar_bal"]], out=out, **kw)}
 
 
 def _ed6(v):
@@ -227,7 +227,7 @@ PANELS = [
           per_variant=("multiverse", "multiverse_balanced"), q_free=("multiverse", "multiverse_balanced")),
     Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2,
           per_variant=("enrichment", "h2h", "rank_outer", "rank_inner", "benchmarks_outer", "benchmarks_inner",
-                       "benchmarks_all_methods")),
+                       "balanced_wg_outer", "balanced_wg_inner", "h2h_wg")),
     Panel("fig3", "Fig. 3, ED8: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
     Panel("ed3", "ED3: gene-level ascertainment of ClinVar (publications, LOEUF; full bundle)", True, _ed3),
     Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4,

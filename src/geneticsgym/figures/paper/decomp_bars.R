@@ -1,7 +1,7 @@
 # 100% stacked bars of the exact between/within decomposition of the FPR or TPR at the top-5% cutoff, shared by
 # Figure 3c,d and Extended Data Figure 6c,d: each bar is one method's rate split into its four parts, as shares
 # of that rate, with the rate itself printed at the end of the bar. A dot before each bar marks whether the
-# method was trained or tuned on human allele frequency.
+# method learns from population depletion.
 
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(ggplot2); library(scales)
@@ -33,7 +33,7 @@ decomp_bars <- function(dec, metric_, xlab, tag, order) {
     scale_fill_manual(values = DECOMP_COLS, breaks = DECOMP_LEVELS, labels = DECOMP_LABELS,
                       name = "Decomposition", guide = guide_legend(nrow = 1, order = 1)) +
     scale_colour_manual(values = c("Yes" = "#D55E00", "No" = "#0072B2"), drop = FALSE,
-                        name = "Trained/tuned on human allele freq.", guide = guide_legend(order = 2)) +
+                        name = "Learns from population depletion", guide = guide_legend(order = 2)) +
     scale_x_continuous(limits = c(-0.06, 1.17), breaks = seq(0, 1, 0.25), expand = expansion(mult = c(0, 0)),
                        labels = label_percent(accuracy = 1)) +
     labs(x = xlab, y = NULL, tag = tag) +

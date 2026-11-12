@@ -166,3 +166,26 @@ def test_paper_figure_targets_and_inputs(bundle_root, tmp_path):
     assert {"model", "metric", "n_total", "both", "gene_only", "within_only", "neither"} == set(dec.columns)
     lv = pl.read_csv(tmp_path / "fig3" / "enrich_levels_cd.tsv", separator="\t")
     assert list(lv.columns) == ["model", "variant", "gene_mean", "within_gene", "clinvar_training"]
+
+
+def test_paper_balanced_clinvar_inputs_are_within_gene(bundle_root, tmp_path):
+    from geneticsgym import paper
+    from geneticsgym.figures import paper_figures as PF
+    from geneticsgym.figures import paper_inputs as PI
+
+    idx = paper.run(tmp_path, version="current", panels=["fig2", "ed3", "ed4"], figures=False,
+                    data=bundle_root.parent, jobs=1)
+    assert idx["status"].to_list() == ["done"] * idx.height
+    root = tmp_path / "current"
+    rb = pl.read_csv(root / "ed4" / "rank_bootstrap" / "rank_bootstrap.tsv", separator="\t")
+    assert set(rb["within_gene"]) == {"clinvar_balanced"}
+    for fid in ("fig2", "ed3", "supp2"):
+        (tmp_path / fid).mkdir()
+        PI.build(PF.FIGURES[fid], root, tmp_path / fid)
+    f = pl.read_csv(tmp_path / "fig2" / "panelF_popfreq_year.tsv", separator="\t")
+    assert set(f["dataset"]) <= set(PI.YEAR_TEST_DATASETS) and f["p_value"].is_between(0, 1).all()
+    wg = pl.read_csv(root / "fig2" / "balanced_wg_outer" / "results.tsv", separator="\t")
+    b = pl.read_csv(tmp_path / "fig2" / "benchmarks.tsv", separator="\t").filter(pl.col("dataset") == "clinvar_balanced")
+    assert dict(zip(b["method"], b["value"])) == pytest.approx(dict(zip(wg["method"], wg["value"])))
+    ma = pl.read_csv(tmp_path / "ed3" / "method_attention.tsv", separator="\t")
+    assert "partial_rho_loeuf_given_pubs" in ma.columns

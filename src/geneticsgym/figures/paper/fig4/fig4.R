@@ -5,7 +5,7 @@
 # depletion wording in every panel (defined in the legend).
 #
 #   A  per-method  : within-gene depletion vs genome-wide depletion, coloured by
-#                    whether the method was trained/tuned on human allele freq.
+#                    whether the method learns from population depletion.
 #   B  per-method  : exact partition of the GENOME-WIDE depletion into
 #                    between-gene / within-gene / both / neither cells
 #   C  per-method  : |association with rSASA| vs within-gene depletion
@@ -169,7 +169,7 @@ pA <- ggplot(dtA, aes(wg, gw, colour = pop)) +
   geom_point(size = 3) +
   ggrepel::geom_text_repel(aes(label = label), size = 3.5, max.overlaps = 30,
                            seed = 1, show.legend = FALSE) +
-  scale_colour_manual(values = pop_cols, name = "Trained/tuned on\nhuman allele freq.") +
+  scale_colour_manual(values = pop_cols, name = "Learns from\npopulation depletion") +
   annotate("text", x = -Inf, y = Inf, hjust = -0.12, vjust = 1.25, size = 5,
            colour = "grey15", lineheight = 1.05,
            label = sprintf("Spearman %.2f\nmean gap  %.2f vs %.2f", rhoA,

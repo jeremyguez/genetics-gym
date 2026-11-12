@@ -105,6 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rank-boot", type=int, default=0,
                    help="also rank methods on every binary dataset by enrichment and give the median rank with a "
                    "95%% interval over this many paired variant-level bootstraps (e.g. 1000)")
+    p.add_argument("--rank-boot-within", default=None,
+                   help="comma-separated datasets ranked by within-gene enrichment in --rank-boot "
+                   "(e.g. clinvar_balanced)")
     p.add_argument("--seed", type=int, default=0)
     _per_variant_opt(p)
     _cutoff_scope_opt(p)
@@ -359,6 +362,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--genes")
     b.add_argument("--extra-score", action="append", default=[], metavar="NAME=PATH",
                    help="a built-in method absent from --scores, one score per variant (e.g. REVEL=revel.parquet)")
+    b.add_argument("--gnomad-af", help="gnomAD v2 exome AC / AN / AF per variant (chrom, pos, ref, alt, AC, AN, AF)")
     b.add_argument("--out", required=True)
     b.add_argument("--keep-workdir", action="store_true")
     b.add_argument("-t", "--threads", type=int)
@@ -429,7 +433,8 @@ def _stat_kw(args) -> dict:
 
 BUILDERS = {
     "bench": lambda a: dict(methods=a.methods or None, datasets=a.datasets, metrics=a.metrics, vs=a.vs,
-                            merge=a.merge, n_boot=a.boot, rank_boot=a.rank_boot, seed=a.seed,
+                            merge=a.merge, n_boot=a.boot, rank_boot=a.rank_boot,
+                            rank_boot_within=a.rank_boot_within, seed=a.seed,
                             analytic=not a.bootstrap_only, per_variant=_pv(a), cutoff_scope=a.cutoff_scope,
                             **_method_kw(a), **_stat_kw(a), **_common_kw(a)),
     "compare": lambda a: dict(methods=a.methods, datasets=a.datasets, metrics=a.metrics, merge=a.merge,
@@ -646,7 +651,7 @@ def _methods_cmd(args, ap) -> int:
         rows = [("name", m.name), ("label", m.label), ("source", "published" if m.is_builtin else m.path),
                 ("column", m.column), ("direction", "higher = deleterious" if m.direction == "higher"
                                        else "lower = deleterious"),
-                ("uses human allele frequencies", m.population_af), ("clinical labels", m.clinical_labels),
+                ("learns from population depletion", m.population_af), ("clinical labels", m.clinical_labels),
                 ("DDD gene labels", m.ddd_gene_labels), ("training sources", ", ".join(m.training)),
                 ("citation", m.citation or meta.get("citation", "")),
                 ("license", meta.get("license", "")), ("description", m.description or meta.get("description", ""))]
@@ -734,7 +739,8 @@ def _data_cmd(args, ap) -> int:
               keep_workdir=args.keep_workdir, gnomad_v2=Path(args.gnomad_v2) if args.gnomad_v2 else None,
               clinvar=Path(args.clinvar) if args.clinvar else None,
               proteingym=Path(args.proteingym) if args.proteingym else None,
-              extra=dict(e.split("=", 1) for e in args.extra_score))
+              extra=dict(e.split("=", 1) for e in args.extra_score),
+              gnomad_af=Path(args.gnomad_af) if args.gnomad_af else None)
     elif args.data_cmd == "add-counts":
         from pathlib import Path
 

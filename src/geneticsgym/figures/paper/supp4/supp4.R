@@ -35,7 +35,7 @@ panel_C <- function() {
                     min.segment.length = 0, segment.colour = "grey60",
                     segment.size = 0.25, max.overlaps = Inf,
                     force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
-    scale_colour_manual(name = "Trained/tuned on human allele freq.", drop = FALSE,
+    scale_colour_manual(name = "Learns from population depletion", drop = FALSE,
                         values = c("Yes" = "#D55E00", "No" = "#0072B2")) +
     scale_x_continuous(labels = percent_format(accuracy = 1), expand = expansion(mult = c(0.05, 0.05))) +
     scale_y_continuous(expand = expansion(mult = c(0.05, 0.05))) +

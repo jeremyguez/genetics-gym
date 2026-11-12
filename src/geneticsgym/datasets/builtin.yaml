@@ -109,7 +109,7 @@ datasets:
     description: Possible missense variants of chromosome 20 with an expected count in the gnomAD new v2 cohort,
       positive when no rare allele is observed in its samples
     citation: See the GeneticsGym manuscript (Extended Data Fig. 9)
-    leakage: Methods trained or tuned on human allele frequencies have seen these observations.
+    leakage: Methods that learn from population depletion have seen these observations.
   gnomad_chr20_v1:
     label: gnomAD v1 (chr20)
     kind: binary
@@ -118,7 +118,7 @@ datasets:
     description: Possible missense variants of chromosome 20 never observed in gnomAD (positives) vs observed ones
       (the v1 site-level definition of manuscript v2.2)
     citation: See the GeneticsGym manuscript (Extended Data Fig. 9)
-    leakage: Methods trained or tuned on human allele frequencies have seen these observations.
+    leakage: Methods that learn from population depletion have seen these observations.
   proteingym:
     label: ProteinGym
     kind: continuous
