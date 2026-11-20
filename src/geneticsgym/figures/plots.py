@@ -615,7 +615,7 @@ def axis_sensitivity(sens: pl.DataFrame, outdir: Path, formats: list[str], name:
 
 def pcoa_biplot(combos: pl.DataFrame, mvec: pl.DataFrame, axes: pl.DataFrame, methods: dict, outdir: Path,
                 formats: list[str], name: str) -> list[Path]:
-    """Analysis choices embedded by their method rankings, with method directions (ED 1b / ED 9a style)."""
+    """Analysis choices embedded by their method rankings, with method directions (ED 1b / ED 8a style)."""
     fig, ax = plt.subplots(figsize=(5.2, 4.6))
     colour_by = ("dataset_label" if "dataset_label" in combos.columns else "dataset") \
         if combos.select("dataset").n_unique() > 1 else "metric"

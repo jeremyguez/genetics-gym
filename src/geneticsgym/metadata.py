@@ -33,8 +33,8 @@ FEATURE_LABELS = {
     "mu_snp": "Mutation rate", "ss_helix": "Helix", "ss_loop_coil": "Loop / coil", "transmembrane": "Transmembrane",
 }
 # columns of methods.tsv described by the package, with their value when builtin.yaml omits them
-METHOD_DEFAULTS = {"label": None, "population_af": False, "clinical_labels": "none", "ddd_gene_labels": False,
-                   "year": None}
+METHOD_DEFAULTS = {"label": None, "population_af": False, "gene_constraint": False, "clinical_labels": "none",
+                   "ddd_gene_labels": False, "year": None}
 
 
 @cache

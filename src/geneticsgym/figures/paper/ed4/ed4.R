@@ -54,7 +54,7 @@ POPFREQ_YES <- POPFREQ_LABELS
 classify_popfreq <- function(model)
   factor(ifelse(model %in% POPFREQ_YES, "Yes", "No"), levels = c("Yes", "No"))
 popfreq_scale <- scale_colour_manual(
-  name = "Learns from population depletion", drop = FALSE,
+  name = "Incorporates gene-level population constraint", drop = FALSE,
   values = c("Yes" = "#D55E00", "No" = "#0072B2"))
 
 # ----------------------------------------------------------------- A meanrank

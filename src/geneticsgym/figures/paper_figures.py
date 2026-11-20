@@ -54,7 +54,7 @@ FIGURES = {f.id: f for f in [
     Figure("fig2", "Method performance across benchmarks", "figure2",
            (("fig2", "benchmarks_outer"), ("fig2", "balanced_wg_outer")),
            {**{c: (f"plots[[{i + 1}]]", 5, 4.5) for i, c in enumerate("abcde")}, "f": ("pF", 6, 5)}),
-    Figure("fig3", "Between- and within-gene contributions (DDD)", "figure3", (("fig3", "ddd"),),
+    Figure("fig3", "Between- and within-gene contributions (DDD)", "figure3", (("fig3", "ddd"), ("ed6", "clinvar")),
            _grid("pA pB pC pD", 5.75, 5.25)),
     Figure("fig4", "gnomAD depletion and its mechanistic basis", "figure",
            (("fig4", "depletion"), ("fig4", "partition"), ("fig4", "features"), ("fig4", "shapley")),
@@ -79,38 +79,37 @@ FIGURES = {f.id: f for f in [
     Figure("ed5", "Method performance on the other benchmarks", "extended_data_figure5",
            (("fig2", "benchmarks_outer"),), {chr(ord("a") + i): (f"plots[[{i + 1}]]", 4.5, 4.5) for i in range(6)}),
     Figure("ed6", "Between- and within-gene contributions on ClinVar", "extended_data_figure5",
-           (("ed6", "clinvar"),), _grid("pA pB pC pD pE pF", 5.75, 5)),
+           (("ed6", "clinvar"), ("fig3", "ddd")), _grid("pA pB pC pD pE pF", 5.75, 5)),
     Figure("ed7", "ProteinGym concordance with DDD and ClinVar", "extended_data_figure6",
-           (("ed7", "proteingym"), ("ed7", "clinvar"), ("ed7", "ddd")), _grid("pA pB pC pD", 5.5, 5.3),
-           static=("model_clinvar_leakage.tsv",), dpi=200),
-    Figure("ed8", "What drives DDD true- and false-positive rates", "extended_data_figure7", (("fig3", "ddd"),),
-           _grid("pA pB pC pD", 6.25, 4.75)),
-    Figure("ed9", "The gnomAD dataset alongside the nine established datasets", "extended_data_figure_gnomad",
+           (("ed7", "proteingym"), ("ed7", "clinvar"), ("ed7", "ddd")), _grid("pA pB pC pD", 5.5, 5.3), dpi=200),
+    Figure("ed8", "The gnomAD dataset alongside the nine established datasets", "extended_data_figure_gnomad",
            (("ed9", "ten_datasets"), ("fig2", "h2h"), ("fig2", "benchmarks_outer")),
            {"a": ('tagit(panel_A(ms_load()), "A")', 10.2, 9), "b": ('tagit(panel_B(), "B")', 8.8, 9),
             "c": ("pC", 19, 6)}, dpi=200),
-    Figure("supp2", "Inner versus outer merge", "supplementary_figure_inner_outer",
+    Figure("ed9", "Publication year, features used alone and amino-acid contributions", "figure",
+           (("fig4", "features"), ("fig4", "shapley")), _grid("pa pb pc pd", 7.5, 7.75), dpi=170, heavy=True),
+    Figure("supp1", "Variant-level coverage of the methods", "supplementary_figure_coverage",
+           (("fig2", "enrichment"), ("ed4", "ddd_rate_ratio_auc")), _grid("pA pB pC", 8, 8)),
+    Figure("supp2", "What drives DDD true- and false-positive rates", "extended_data_figure7", (("fig3", "ddd"),),
+           _grid("pA pB pC pD", 6.25, 4.75)),
+    Figure("supp3", "Inner versus outer merge", "supplementary_figure_inner_outer",
            (("fig2", "benchmarks_outer"), ("fig2", "benchmarks_inner"), ("fig2", "balanced_wg_outer"),
             ("fig2", "balanced_wg_inner")),
            {**{chr(ord("a") + i): (f"plots[[{i + 1}]]", 4.5, 4.5) for i in range(11)}, "l": ("pM", 12, 4)}),
-    Figure("supp3", "Head-to-head win matrices across datasets", "supplementary_figure_h2h_no_gnomad",
+    Figure("supp4", "Head-to-head win matrices across datasets", "supplementary_figure_h2h_no_gnomad",
            (("fig2", "h2h"), ("fig2", "h2h_wg")), {chr(ord("a") + i): (f"plots[[{i + 1}]]", 6, 6.3) for i in range(10)},
            ("--no-gnomad",)),
-    Figure("supp4", "Variant-level coverage of the methods", "supplementary_figure_coverage",
-           (("fig2", "enrichment"), ("ed4", "ddd_rate_ratio_auc")), _grid("pA pB pC", 8, 8)),
-    Figure("ed10", "Publication year, features used alone and amino-acid contributions", "figure",
-           (("fig4", "features"), ("fig4", "shapley")), _grid("pa pb pc pd", 7.5, 7.75), dpi=170, heavy=True),
 ]}
 ALIASES = {"fig": "fig", "figure": "fig", "ed": "ed", "edf": "ed", "extended": "ed", "supp": "supp",
            "sfig": "supp"}
-FEATURE_FIGURES = {"fig4", "fig5", "ed10"}
+FEATURE_FIGURES = {"fig4", "fig5", "ed9"}
 
 
 def parse(token: str) -> tuple[str, str | None]:
-    """``fig1`` -> ("fig1", None); ``fig1a`` -> ("fig1", "a"); ``ED5b`` / ``edf5b`` -> ("ed5", "b"); ``supp2m``."""
+    """``fig1`` -> ("fig1", None); ``fig1a`` -> ("fig1", "a"); ``ED5b`` / ``edf5b`` -> ("ed5", "b"); ``supp3l``."""
     m = re.fullmatch(r"(fig|figure|ed|edf|extended|supp|sfig)\.?\s*(\d+)([a-z])?", token.strip().lower())
     if not m:
-        raise ValueError(f"not a figure: {token!r} (e.g. fig1, fig4b, ed5, ed9a)")
+        raise ValueError(f"not a figure: {token!r} (e.g. fig1, fig4b, ed5, ed8a)")
     fid = f"{ALIASES[m.group(1)]}{int(m.group(2))}"
     if fid not in FIGURES:
         raise ValueError(f"no {fid}; figures: {', '.join(FIGURES)}")

@@ -151,18 +151,18 @@ def test_paper_figure_targets_and_inputs(bundle_root, tmp_path):
     assert PF.parse("fig4b") == ("fig4", "b") and PF.parse("ED5") == ("ed5", None) and PF.parse("edf9a") == ("ed9", "a")
     with pytest.raises(ValueError):
         PF.parse("fig3z")
-    figs = paper.targets(["fig3", "ed8a"])
-    assert paper.steps_for(figs) == ["fig3"]
+    figs = paper.targets(["fig3", "supp2a"])
+    assert paper.steps_for(figs) == ["fig3", "ed6"]
     idx = paper.run(tmp_path, version="current", panels=paper.steps_for(figs), figures=False,
                     data=bundle_root.parent, jobs=1)
     assert idx["status"].to_list() == ["done"] * idx.height
     root = tmp_path / "current"
-    for fid in ("fig3", "ed8"):
+    for fid in ("fig3", "supp2"):
         data = tmp_path / fid
         data.mkdir()
         PI.build(PF.FIGURES[fid], root, data)
         assert sorted(p.name for p in data.iterdir())
-    dec = pl.read_csv(tmp_path / "ed8" / "num_denom_decomp.tsv", separator="\t")
+    dec = pl.read_csv(tmp_path / "supp2" / "num_denom_decomp.tsv", separator="\t")
     assert {"model", "metric", "n_total", "both", "gene_only", "within_only", "neither"} == set(dec.columns)
     lv = pl.read_csv(tmp_path / "fig3" / "enrich_levels_cd.tsv", separator="\t")
     assert list(lv.columns) == ["model", "variant", "gene_mean", "within_gene", "clinvar_training"]
@@ -179,7 +179,7 @@ def test_paper_balanced_clinvar_inputs_are_within_gene(bundle_root, tmp_path):
     root = tmp_path / "current"
     rb = pl.read_csv(root / "ed4" / "rank_bootstrap" / "rank_bootstrap.tsv", separator="\t")
     assert set(rb["within_gene"]) == {"clinvar_balanced"}
-    for fid in ("fig2", "ed3", "supp2"):
+    for fid in ("fig2", "ed3", "supp3"):
         (tmp_path / fid).mkdir()
         PI.build(PF.FIGURES[fid], root, tmp_path / fid)
     f = pl.read_csv(tmp_path / "fig2" / "panelF_popfreq_year.tsv", separator="\t")

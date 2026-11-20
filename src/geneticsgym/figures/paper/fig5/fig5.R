@@ -128,7 +128,7 @@ scat <- function(dt, xlab, ylab, note, logx = FALSE, legend_pos = c(0.99, 0.02),
       size = LBL, max.overlaps = Inf, min.segment.length = 0.2,
       box.padding = 0.3, seed = 1, show.legend = FALSE) +
     scale_colour_manual(values = pop_cols, drop = FALSE,
-                        name = "Learns from\npopulation depletion") +
+                        name = "Incorporates gene-level\npopulation constraint") +
     annotate("text", x = ax, y = ay, hjust = 0, vjust = 1, size = NOTE,
              colour = "grey15", lineheight = 1.05, label = note) +
     labs(x = xlab, y = ylab) + sc_theme +

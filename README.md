@@ -509,7 +509,7 @@ ggym paper --per-variant max   # bench / compare / multiverse steps counting eac
 
 Figures are written to `ggym_paper/<version>/figures/` (`fig1.png`, `fig4b.pdf`, …); each step keeps its own run
 folder beside them, and finished steps are reused. `--version v2.2` reproduces manuscript v2.2 instead of the current
-datasets. Fig. 4, Fig. 5, Extended Data Figs. 3 and 10 need the full bundle. `--per-variant max` writes to
+datasets. Fig. 4, Fig. 5, Extended Data Figs. 3 and 9 need the full bundle. `--per-variant max` writes to
 `ggym_paper/<version>-per-variant-max/`: the `bench`, `compare` and `multiverse` steps (and the steps reading them)
 count each variant once; the gene-level steps (decompositions, feature tracking, Shapley, CHIVES fits) run unchanged,
 and are linked from the `none` run when it has them.
@@ -525,7 +525,7 @@ export GGYM_RSCRIPT='docker run --rm -u $(id -u):$(id -g) -e HOME={dir} -v {dir}
 Fed the manuscript's own input tables in that image, 12 of the 15 figures come out pixel-identical to the published
 ones; the other three (Fig. 3, Extended Data Figs. 6 and 7) placed their labels at random, and now use a fixed seed.
 Drawn from the tool's tables, the figures whose numbers are identical to the manuscript's (Fig. 2, 3, Extended Data
-Figs. 2, 4, 5, 8) match it up to the placement of a few labels; the others differ where the numbers do (gnomAD models
+Figs. 2, 4, 5, Supplementary Fig. 2) match it up to the placement of a few labels; the others differ where the numbers do (gnomAD models
 and bootstraps are refitted on other random draws; see `scratch/v03/validate.py` for the comparison, number by number).
 
 The gnomAD analyses use the inner merge (the variants scored by all 18 methods). The manuscript's tables were

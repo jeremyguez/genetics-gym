@@ -3,7 +3,7 @@
 # benchmarks. Cross-model scatters relating each method's ProteinGym
 # |Spearman rho| (outer) to its DDD (A,B) and ClinVar (C,D) Spearman rho (outer),
 # at the variant level (A,C) and the within-gene level (B,D). Points coloured by
-# ClinVar training-label leakage.
+# use of clinical labels (methods table, clinical_labels).
 #
 # Reads ONLY from ./data/ (copied alongside this script) and re-plots every panel
 # from flat tables. Independent of the rest of the repo: it runs on its own as
@@ -34,10 +34,10 @@ train_labs <- c(clinvar = "ClinVar", other_clinical = "Other clinical",
                 none = "No clinical labels")
 tr_factor <- function(x) factor(x, levels = c("clinvar", "other_clinical", "none"))
 
-leak <- read_tsv(file.path(DATA, "model_clinvar_leakage.tsv"),
-                 show_col_types = FALSE) |> select(model, clinvar_training)
+leak <- read_tsv(file.path(DATA, "methods.tsv"), show_col_types = FALSE) |>
+  select(model = label, clinvar_training = clinical_labels)
 
-# Cross-model Pearson r annotated top-left; points coloured by ClinVar leakage.
+# Cross-model Pearson r annotated top-left; points coloured by use of clinical labels.
 scatter <- function(df, xvar, yvar, xlab, ylab, tag) {
   r <- cor(df[[yvar]], df[[xvar]], method = "pearson")
   xlo <- min(df[[xvar]]); xhi <- max(df[[xvar]]); xpad <- 0.04 * (xhi - xlo)

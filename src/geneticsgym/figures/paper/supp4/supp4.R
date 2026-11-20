@@ -1,16 +1,21 @@
 #!/usr/bin/env Rscript
-# Supplementary figure: variant-level coverage of the methods (formerly Figure 1d, Extended Data Figure 1d and
-# Figure 2d).
-#   A  ClinVar coverage per method, cases and controls (% of the best-covered method)
-#   B  same for DDD
-#   C  DDD enrichment at the top 5% versus coverage, coloured by allele-frequency training
+# Supplementary figure (formerly Extended Data Figure 5, with Figure 2b's DDD matrix): head-to-head win
+# matrices of the benchmarks.
 #
-# Reads ONLY from ./data/ (copied alongside this script).
-# Requires: ggplot2, ggrepel, patchwork, readr, dplyr, scales.
-# Outputs:  supplementary_figure_coverage.{png,pdf} beside this script.
+# Reads ONLY from ./data/winmatrix_grid.tsv and winmatrix_grid_full.tsv and rebuilds a grid of head-to-head
+# "win matrices", one per benchmark.
+#
+# Each matrix: rows/cols are the 17 methods ordered by the Copeland leaderboard
+# (rank 1 = best, top-left). Upper triangle only; cell = the row method's
+# outcome vs the column method on enrichment @ top 5% (paired one-sided test).
+#
+# Usage:    Rscript supp4.R [--no-gnomad]
+# Requires: ggplot2, patchwork, readr.
+# Outputs:  supplementary_figure_h2h.{png,pdf} beside this script
+#           (supplementary_figure_h2h_no_gnomad.* with --no-gnomad).
 
 suppressPackageStartupMessages({
-  library(readr); library(dplyr); library(ggplot2); library(ggrepel); library(patchwork); library(scales)
+  library(readr); library(ggplot2); library(patchwork)
 })
 
 here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
@@ -19,40 +24,80 @@ here <- tryCatch(dirname(normalizePath(sub("^--file=", "",
 if (length(here) == 0 || here == "") here <- "."
 DATA <- file.path(here, "data")
 source(file.path(here, "methods_meta.R"))
-source(file.path(here, "coverage_panels.R"))
 
-POPFREQ_YES <- POPFREQ_LABELS
-
-panel_C <- function() {
-  df <- read_tsv(file.path(DATA, "panelD_ddd_enrichment_coverage.tsv"), show_col_types = FALSE) |>
-    mutate(popfreq = factor(ifelse(model %in% POPFREQ_YES, "Yes", "No"), levels = c("Yes", "No")))
-  ggplot(df, aes(x = coverage, y = enrichment)) +
-    geom_hline(yintercept = 1, linetype = "dashed", colour = "grey60", linewidth = 0.4) +
-    geom_vline(xintercept = 1, linetype = "dashed", colour = "grey60", linewidth = 0.4) +
-    geom_point(aes(colour = popfreq), size = 3.2) +
-    geom_text_repel(aes(label = model), size = 5, colour = "grey20",
-                    box.padding = 0.55, point.padding = 0.3,
-                    min.segment.length = 0, segment.colour = "grey60",
-                    segment.size = 0.25, max.overlaps = Inf,
-                    force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
-    scale_colour_manual(name = "Learns from population depletion", drop = FALSE,
-                        values = c("Yes" = "#D55E00", "No" = "#0072B2")) +
-    scale_x_continuous(labels = percent_format(accuracy = 1), expand = expansion(mult = c(0.05, 0.05))) +
-    scale_y_continuous(expand = expansion(mult = c(0.05, 0.05))) +
-    labs(x = "Benchmark coverage (% of best-covered method)", y = sprintf("Enrichment @ top %s of scores (DDD)", TOP_PCT)) +
-    theme_classic(base_size = 19) +
-    theme(axis.text = element_text(size = 16), legend.position = "bottom")
+theme_gg_eval <- function(base_size = 11) {
+  theme_classic(base_size = base_size) +
+    theme(
+      axis.line  = element_line(colour = "black", linewidth = 0.4),
+      axis.ticks = element_line(colour = "black", linewidth = 0.4),
+      axis.text  = element_text(colour = "black"),
+      plot.title = element_text(face = "plain", size = base_size, hjust = 0.5)
+    )
 }
 
-tagit <- function(p, t) p + labs(tag = t) + theme(plot.tag = element_text(face = "bold", size = 28))
-pA <- tagit(coverage_panel(file.path(DATA, "clinvar_coverage_metrics.tsv"), "ClinVar"), "A")
-pB <- tagit(coverage_panel(file.path(DATA, "ddd_coverage_metrics.tsv"), "DDD"), "B")
-pC <- tagit(panel_C(), "C")
-final <- wrap_elements(full = (pA | pB)) /
-         wrap_elements(full = (plot_spacer() | pC | plot_spacer()) + plot_layout(widths = c(0.3, 1, 0.3)))
+TIER_COLS <- c("***" = "#08519C", "**" = "#4292C6", "*" = "#C6DBEF", "ns" = "grey80")
+TIER_LEVELS <- c("***", "**", "*", "ns")
 
+df <- read_tsv(file.path(DATA, "winmatrix_grid.tsv"), show_col_types = FALSE,
+               na = character())
+df$tier[df$tier == ""] <- NA
+# Balanced ClinVar (this directory's run) goes last (panel I); full ClinVar comes from Paper/.
+is_bal <- df$bench == "ClinVar"
+df$bench[is_bal] <- "ClinVar balanced"
+df$bench_order[is_bal] <- 9.5
+full <- read_tsv(file.path(DATA, "winmatrix_grid_full.tsv"),
+                 show_col_types = FALSE, na = character())
+full <- full[full$bench == "ClinVar", ]
+full$tier[full$tier == ""] <- NA
+df <- rbind(df, full)
+NO_GNOMAD <- "--no-gnomad" %in% commandArgs(TRUE)
+if (NO_GNOMAD) df <- df[!grepl("^gnomAD", df$bench), ]
+SUFFIX <- if (NO_GNOMAD) "_no_gnomad" else ""
+
+one_matrix <- function(bench) {
+  d <- df[df$bench == bench, ]
+  ord <- unique(rbind(
+    data.frame(label = d$row_label, rank = d$row_rank),
+    data.frame(label = d$col_label, rank = d$col_rank)))
+  ord <- ord[order(ord$rank), ]
+  lev <- ord$label
+  d$row_label <- factor(d$row_label, levels = rev(lev))
+  d$col_label <- factor(d$col_label, levels = lev)
+  d$tier <- factor(d$tier, levels = TIER_LEVELS)
+  ggplot(d, aes(x = col_label, y = row_label, fill = tier)) +
+    # show.legend = TRUE keeps a key for tiers absent from this panel, so every
+    # panel yields the same legend and guides = "collect" merges them into one.
+    geom_tile(colour = "white", linewidth = 0.3, show.legend = TRUE) +
+    scale_fill_manual(values = TIER_COLS, na.value = "white",
+                      breaks = TIER_LEVELS,
+                      labels = c("p < 0.001", "p < 0.01", "p < 0.05", "n.s."),
+                      name = "Row outperforms column", drop = FALSE) +
+    coord_fixed() +
+    labs(x = NULL, y = NULL, title = bench) +
+    theme_gg_eval(base_size = 12) +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 10),
+          axis.text.y = element_text(size = 10),
+          plot.title = element_text(size = 14),
+          axis.line = element_blank(), axis.ticks = element_blank())
+}
+
+benches <- unique(df[order(df$bench_order), ]$bench)
+plots <- lapply(benches, one_matrix)
+
+fig <- wrap_plots(plots, ncol = 4, guides = "collect") +
+  plot_annotation(
+    tag_levels = "A",
+    title = sprintf("Head-to-head win matrices \u2014 enrichment @ top %s (alpha = 0.05)", TOP_PCT),
+    theme = theme(plot.title = element_text(hjust = 0.5, size = 16),
+                  plot.tag = element_text(face = "bold", size = 16))
+  ) & theme(legend.position = "bottom",
+            legend.title = element_text(size = 13),
+            legend.text = element_text(size = 12))
+
+out_stem <- paste0("supplementary_figure_h2h", SUFFIX)
 source(file.path(here, "ggym_panel.R")); ggym_panel()
-ggsave(file.path(here, "supplementary_figure_coverage.png"), final, width = 16, height = 16, dpi = 150,
-       bg = "white")
-ggsave(file.path(here, "supplementary_figure_coverage.pdf"), final, width = 16, height = 16)
-cat("Wrote supplementary_figure_coverage.png and .pdf\n")
+ggsave(file.path(here, paste0(out_stem, ".png")), fig,
+       width = 23, height = 18, dpi = 150)
+ggsave(file.path(here, paste0(out_stem, ".pdf")), fig,
+       width = 23, height = 18, device = cairo_pdf)
+cat(sprintf("Wrote %s.png and .pdf\n", out_stem))

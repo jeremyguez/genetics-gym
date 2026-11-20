@@ -1,20 +1,23 @@
 #!/usr/bin/env Rscript
-# Extended Data Figure 5 (ClinVar version of Figure 3): a self-contained 2x2
-# composite (panels A-D). Figure 3 itself shows the DDD version; this is the
+# Extended Data Figure 6 (ClinVar version of Figure 3, plus the DDD FPR): a self-contained 3x2
+# composite (panels A-F). Figure 3 itself shows the DDD version; this is the
 # ClinVar counterpart, identical construction with the ClinVar eval column.
 #
 # Reads ONLY from ./data/ (copied alongside this script), re-plots every panel
 # from those flat tables, and assembles them with patchwork in the layout
 #   A B
 #   C D
+#   E F
 # Independent of the rest of the repo: it runs on its own as long as ./data/ is
 # present. See extended_data_figure5_repro.md for the exact provenance of every data file and
 # the commands that regenerate them from the raw evaluation table.
 #
 #   A  between-gene enrichment (gene mean)  vs  ClinVar variant enrichment@5%   (outer, VSM2)
 #   B  within-gene enrichment               vs  ClinVar variant enrichment@5%   (outer, VSM2)
-#   C  ClinVar TPR : exact between/within decomposition, as shares of the TPR (all methods except SIFT)
-#   D  ClinVar FPR : same for the FPR, in the order of C
+#   C  within-gene enrichment               vs  balanced ClinVar variant enrichment@5%
+#   D  DDD FPR : exact between/within decomposition, as shares of the FPR, in the order of Figure 3c
+#   E  ClinVar TPR : same decomposition, as shares of the TPR (all methods except SIFT)
+#   F  ClinVar FPR : same for the FPR, in the order of E
 #
 # The ProteinGym-vs-ClinVar Spearman scatters (former panels A/B) moved to
 # Extended Data Figure 6.
@@ -42,7 +45,7 @@ train_labs <- c(clinvar = "ClinVar", other_clinical = "Other clinical",
 tr_factor <- function(x) factor(x, levels = c("clinvar", "other_clinical", "none"))
 
 # Generic coloured scatter (panels A,B): cross-model Pearson r annotated top-left,
-# points coloured by ClinVar training-label leakage.
+# points coloured by use of clinical labels.
 scatter <- function(df, xvar, yvar, xlab, ylab, tag) {
   constant_x <- diff(range(df[[xvar]])) < 1e-9
   r <- if (constant_x) NA else cor(df[[yvar]], df[[xvar]], method = "pearson")
@@ -83,47 +86,48 @@ pB <- scatter(cd, "within_gene", "variant",
               sprintf("Within-gene enrichment @%s", TOP_PCT),
               sprintf("ClinVar variant enrichment @%s (outer)", TOP_PCT), "B")
 
-# ------------------------------------------------------------------ E,F panels
+# ------------------------------------------------------------------ C panel
 bal <- read_tsv(file.path(DATA, "enrich_levels_balanced.tsv"), show_col_types = FALSE) |>
   mutate(clinvar_training = tr_factor(clinvar_training))
-pE <- scatter(bal, "gene_mean", "variant",
-              sprintf("Between-gene enrichment @%s (gene mean)", TOP_PCT),
-              sprintf("Balanced ClinVar variant enrichment @%s", TOP_PCT), "E")
-pF <- scatter(bal, "within_gene", "variant",
+pC <- scatter(bal, "within_gene", "variant",
               sprintf("Within-gene enrichment @%s", TOP_PCT),
-              sprintf("Balanced ClinVar variant enrichment @%s", TOP_PCT), "F")
+              sprintf("Balanced ClinVar variant enrichment @%s", TOP_PCT), "C")
 
-# ------------------------------------------------------------------ C,D panels
-# All evaluated methods except SIFT, as in Figure 3c,d.
+# ------------------------------------------------------------------ D,E,F panels
+# All evaluated methods except SIFT, as in Figure 3c. D is the DDD FPR, in the order of Figure 3c.
 source(file.path(here, "decomp_bars.R"))
-dec <- read_tsv(file.path(DATA, "fpr_exact_gw_decomp.tsv"), show_col_types = FALSE) |>
-  filter(model != "SIFT")
+read_dec <- function(f) read_tsv(file.path(DATA, f), show_col_types = FALSE) |> filter(model != "SIFT")
+dec_ddd <- read_dec("fpr_exact_gw_decomp_ddd.tsv")
+dec <- read_dec("fpr_exact_gw_decomp.tsv")
 ord <- tpr_share_order(dec)
-pC <- decomp_bars(dec, "TPR", sprintf("Share of the TPR @ top %s (TPR at right)", TOP_PCT), "C", ord)
-pD <- decomp_bars(dec, "FPR", sprintf("Share of the FPR @ top %s (FPR at right)", TOP_PCT), "D", ord)
+pD <- decomp_bars(dec_ddd, "FPR", sprintf("Share of the DDD FPR @ top %s (FPR at right)", TOP_PCT), "D",
+                  tpr_share_order(dec_ddd))
+pE <- decomp_bars(dec, "TPR", sprintf("Share of the ClinVar TPR @ top %s (TPR at right)", TOP_PCT), "E", ord)
+pF <- decomp_bars(dec, "FPR", sprintf("Share of the ClinVar FPR @ top %s (FPR at right)", TOP_PCT), "F", ord)
 
 # ----------------------------------------------------------------- assemble
-# Top row: enrichment scatters (A,B) with the shared "Training labels" legend.
-# Bottom row: decomposition bars (C,D) with the decomposition legend. Wrapping
+# Top row: ClinVar enrichment scatters (A,B) with the shared "Training labels" legend.
+# Middle row: balanced ClinVar scatter (C) and DDD FPR bars (D), legends shown elsewhere.
+# Bottom row: ClinVar decomposition bars (E,F) with the decomposition legend. Wrapping
 # each block with wrap_elements() isolates their internal axis layouts, so the
-# wide model labels of C/D no longer shove the A y-axis title against the border.
+# wide model labels of the bars no longer shove the scatters' y-axis titles against the border.
 scat <- (pA | pB) +
   plot_layout(guides = "collect") &
   theme(legend.position = "top", legend.justification = "center",
         legend.text = element_text(size = 12), legend.title = element_text(size = 13),
         plot.margin = margin(4, 4, 4, 6))
 
-bar <- (pC | pD) +
+mid <- (pC | pD) &
+  theme(legend.position = "none", plot.margin = margin(4, 4, 4, 6))
+
+bar <- (pE | pF) +
   plot_layout(guides = "collect") &
   theme(legend.position = "bottom", legend.box = "vertical",
         legend.text = element_text(size = 12), legend.title = element_text(size = 13),
         plot.margin = margin(4, 4, 4, 6))
 
-scat_bal <- (pE | pF) + plot_layout(guides = "collect") &
-  theme(legend.position = "none", plot.margin = margin(4, 4, 4, 6))
-
-final <- wrap_elements(full = scat) / wrap_elements(full = bar) / wrap_elements(full = scat_bal) +
-  plot_layout(heights = c(1, 1, 0.9))
+final <- wrap_elements(full = scat) / wrap_elements(full = mid) / wrap_elements(full = bar) +
+  plot_layout(heights = c(1, 0.9, 1))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, "extended_data_figure5.png"), final, width = 11.5, height = 15, dpi = 150)

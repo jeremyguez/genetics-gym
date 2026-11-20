@@ -82,7 +82,7 @@ attention_panel <- function(x, other, other_name, xlab) {
                     max.overlaps = Inf, segment.colour = "grey70") +
     scale_y_log10() +
     scale_colour_manual(values = c(No = "#1f77b4", Yes = "#d95f02"),
-                        name = "Learns from population depletion") +
+                        name = "Incorporates gene-level population constraint") +
     labs(x = xlab, y = "Enrichment, ClinVar / balanced ClinVar within gene (log)",
          subtitle = sprintf("Spearman rho = %.2f; %.2f controlling for %s tracking", rho, prho, other_name)) +
     theme_ed + theme(legend.position = "bottom", aspect.ratio = 1)

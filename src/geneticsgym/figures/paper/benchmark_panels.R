@@ -24,7 +24,8 @@ read_benchmarks <- function(data) {
 }
 
 # One panel, methods named on the x axis by their short names. The six preprint methods alone keep the preprint's
-# colours; otherwise the methods are coloured by whether they learn from population depletion, as in Figure 2f.
+# colours; otherwise the methods are coloured by whether they incorporate gene-level population constraint, as in
+# Figure 2f.
 bench_panel <- function(d, title, ylab, tag, order, base_size = 10) {
   six <- all(order %in% names(SIX_COLOURS))
   d <- d |> mutate(label = factor(label, levels = order),
@@ -44,7 +45,7 @@ bench_panel <- function(d, title, ylab, tag, order, base_size = 10) {
       theme(axis.text.x = element_text(colour = "black", size = base_size - 2, margin = margin(t = 7)),
             axis.ticks.x = element_blank(), legend.text = element_text(size = base_size))
   } else {
-    p + scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Learns from population depletion",
+    p + scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Incorporates gene-level\npopulation constraint",
                             drop = FALSE) +
       theme(axis.text.x = element_text(angle = 40, hjust = 1, vjust = 1, size = base_size - 2.5))
   }

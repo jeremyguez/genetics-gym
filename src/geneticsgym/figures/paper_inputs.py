@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from geneticsgym.metadata import current_methods_table
+
 DATASET_LABEL = {"dd": "DDD", "asd": "ASD", "chd": "CHD", "asc": "ASC", "clinvar": "ClinVar", "schema": "SCHEMA",
                  "epi25": "Epi25", "genebass": "Genebass", "fine_mapped": "Fine-mapped GWAS", "gnomad_chr20": "gnomAD"}
 DATASET_ORDER = {d: i for i, d in enumerate(DATASET_LABEL, 1)}
@@ -43,6 +45,9 @@ YEAR_TEST_DATASETS = {"dd": "De novo", "asd": "De novo", "chd": "De novo", "asc"
                       "fine_mapped": "Common variants"}
 # phyloP's score version (Zoonomia, 2023) postdates the method by far: left out of the year-adjusted comparison
 YEAR_TEST_EXCLUDE = {"phylop"}
+# MisFit-D learns from allele counts within genes only (gene-level selection is MisFit-S's): hard to place in either
+# group of Fig. 2f, so left out of its test
+FIG2F_EXCLUDE = YEAR_TEST_EXCLUDE | {"MisFit_D"}
 ED5_BENCHMARKS = ["asd", "chd", "asc", "epi25", "genebass", "dd_oe"]
 TRACKING_NAME = {"AM": "AM_score", "cadd": "cadd_score", "cpt": "cpt_score", "esm1b": "esm1b", "ESM_1v": "ESM_1v",
                  "EVE": "EVE", "gmvp": "gmvp_score", "gpn_msa": "gpn_msa_score", "mcap": "mcap_score",
@@ -123,9 +128,9 @@ def _winmatrix(pairs: pl.DataFrame, ranking: pl.DataFrame, dataset: str, labels:
 
 
 def _popfreq(root: Path, panel: str, step: str) -> set[str]:
-    """Labels of the methods that learn from population depletion."""
-    m = _t(root, panel, step, "methods")
-    return set(m.filter(pl.col("population_af"))["label"])
+    """Labels of the methods that incorporate gene-level population constraint."""
+    m = current_methods_table(_t(root, panel, step, "methods"))
+    return set(m.filter(pl.col("gene_constraint"))["label"])
 
 
 def _labels(root: Path, panel: str = "fig2", step: str = "enrichment") -> dict[str, str]:
@@ -246,15 +251,16 @@ def year_adjusted_effect(value: np.ndarray, group: np.ndarray, year: np.ndarray,
 
 def fig2(root: Path, data: Path) -> None:
     _benchmarks(root, data, {"outer": "benchmarks_outer"}, FIG2_BENCHMARKS)
-    meta = _t(root, "fig2", "benchmarks_outer", "methods").filter(~pl.col("name").is_in(YEAR_TEST_EXCLUDE))
+    meta = current_methods_table(_t(root, "fig2", "benchmarks_outer", "methods")) \
+        .filter(~pl.col("name").is_in(FIG2F_EXCLUDE))
     rows = []
     for ds, kind in YEAR_TEST_DATASETS.items():
         step = BENCH_STEP.get(ds, "benchmarks_{merge}").format(merge="outer")
         metric = _at(root, BENCH_PANELS[ds][1])
         t = (_metric_value(_t(root, "fig2", step, "results"), ds, metric).select("method", "value")
-             .join(meta.select(pl.col("name").alias("method"), "population_af", "year"), on="method")
+             .join(meta.select(pl.col("name").alias("method"), "gene_constraint", "year"), on="method")
              .drop_nulls().filter(pl.col("value").is_not_nan()))
-        e = year_adjusted_effect(t["value"].to_numpy(), t["population_af"].to_numpy(), t["year"].to_numpy())
+        e = year_adjusted_effect(t["value"].to_numpy(), t["gene_constraint"].to_numpy(), t["year"].to_numpy())
         title = {"clinvar_balanced": "Bal. ClinVar", "fine_mapped": "FM GWAS"}.get(ds) or DATASET_LABEL[ds]
         rows.append({"dataset": ds, "title": title, "type": kind, **e})
     _w(pl.DataFrame(rows), data, "panelF_popfreq_year.tsv")
@@ -264,6 +270,8 @@ def fig3(root: Path, data: Path) -> None:
     clinical = _clinical(root, "fig3", "ddd")
     _w(_levels(_t(root, "fig3", "ddd", "levels"), "dd", clinical), data, "enrich_levels_cd.tsv")
     _w(_partition_fractions(_t(root, "fig3", "ddd", "partition"), "dd"), data, "fpr_exact_gw_decomp.tsv")
+    _w(_partition_fractions(_t(root, "ed6", "clinvar", "partition"), "clinvar"), data,
+       "fpr_exact_gw_decomp_clinvar.tsv")
 
 
 def fig4(root: Path, data: Path) -> None:
@@ -384,12 +392,12 @@ def ed5(root: Path, data: Path) -> None:
     _benchmarks(root, data, {"outer": "benchmarks_outer"}, ED5_BENCHMARKS)
 
 
-def supp2(root: Path, data: Path) -> None:
+def supp3(root: Path, data: Path) -> None:
     _benchmarks(root, data, {"outer": "benchmarks_outer", "inner": "benchmarks_inner"},
                 FIG2_BENCHMARKS + ED5_BENCHMARKS)
 
 
-def supp4(root: Path, data: Path) -> None:
+def supp1(root: Path, data: Path) -> None:
     res = _t(root, "fig2", "enrichment", "results")
     _w(_coverage_metrics(res, "clinvar", _at(root, "enrichment@0.95")), data, "clinvar_coverage_metrics.tsv")
     _w(_coverage_metrics(_t(root, "ed4", "ddd_rate_ratio_auc", "results"), "dd", "auroc"), data,
@@ -401,7 +409,7 @@ def supp4(root: Path, data: Path) -> None:
        data, "panelD_ddd_enrichment_coverage.tsv")
 
 
-def supp3(root: Path, data: Path) -> None:
+def supp4(root: Path, data: Path) -> None:
     others = ["asd", "chd", "asc", "schema", "epi25", "genebass", "fine_mapped", "gnomad_chr20"]
     _w(_grid(root, "clinvar_balanced", ["dd", "clinvar_balanced", *others]), data, "winmatrix_grid.tsv")
     _w(_grid(root, "clinvar", ["clinvar", *others]), data, "winmatrix_grid_full.tsv")
@@ -413,6 +421,7 @@ def ed6(root: Path, data: Path) -> None:
     _w(_levels(lv, "clinvar", clinical), data, "enrich_levels_cd.tsv")
     _w(_levels(lv, "clinvar_balanced", clinical), data, "enrich_levels_balanced.tsv")
     _w(_partition_fractions(_t(root, "ed6", "clinvar", "partition"), "clinvar"), data, "fpr_exact_gw_decomp.tsv")
+    _w(_partition_fractions(_t(root, "fig3", "ddd", "partition"), "dd"), data, "fpr_exact_gw_decomp_ddd.tsv")
 
 
 def ed7(root: Path, data: Path) -> None:
@@ -430,14 +439,14 @@ def ed7(root: Path, data: Path) -> None:
        data, "ddd_spearman.tsv")
 
 
-def ed8(root: Path, data: Path) -> None:
+def supp2(root: Path, data: Path) -> None:
     p = _t(root, "fig3", "ddd", "partition").filter(pl.col("dataset") == "dd")
     _w(p.select(pl.col("label").alias("model"), "metric", pl.col("n").alias("n_total"),
                 *[pl.col(f"n_{c}").alias(c) for c in ("both", "gene_only", "within_only", "neither")]),
        data, "num_denom_decomp.tsv")
 
 
-def ed9(root: Path, data: Path) -> None:
+def ed8(root: Path, data: Path) -> None:
     labels = _labels(root, "fig2", "h2h")
     _w(_ranks_long(_t(root, "ed9", "ten_datasets", "ranks"), _t(root, "ed9", "ten_datasets", "combos"), labels),
        data, "h2h_multiverse_ranks_long.tsv")
@@ -447,7 +456,7 @@ def ed9(root: Path, data: Path) -> None:
     _benchmarks(root, data, {"outer": "benchmarks_outer"}, ["gnomad_chr20"])
 
 
-def ed10(root: Path, data: Path) -> None:
+def ed9(root: Path, data: Path) -> None:
     _w(_gnomad_wg(root), data, "ygnomad.tsv")
     perf = _t(root, "fig4", "features", "performance")
     ut = _t(root, "fig4", "features", "utility").filter(pl.col("feature").is_in(ALONE_FEATURES))

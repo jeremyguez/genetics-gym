@@ -13,10 +13,10 @@
 #   B  within-gene enrichment               vs  DDD variant enrichment@5%   (outer, VSM2)
 #   C  DDD TPR : exact between/within decomposition, as shares of the TPR (all methods except SIFT),
 #      methods by their between-gene-only share
-#   D  DDD FPR : same for the FPR, in the order of C
+#   D  between-gene-only share of the TPR, DDD vs ClinVar (all evaluated methods)
 #
-# This is the DDD version; the ClinVar counterpart is Extended Data Figure 5.
-# The ProteinGym-vs-ClinVar/DDD Spearman scatters live in Extended Data Figure 6.
+# This is the DDD version; the ClinVar counterpart, and the DDD FPR, are in Extended Data Figure 6.
+# The ProteinGym-vs-ClinVar/DDD Spearman scatters live in Extended Data Figure 7.
 #
 # Usage:   Rscript make_figure3.R
 # Requires: ggplot2, patchwork, ggrepel, readr, dplyr, tidyr, scales.
@@ -41,7 +41,7 @@ train_labs <- c(clinvar = "ClinVar", other_clinical = "Other clinical",
 tr_factor <- function(x) factor(x, levels = c("clinvar", "other_clinical", "none"))
 
 # Generic coloured scatter (panels A,B): cross-model Pearson r annotated top-left,
-# points coloured by ClinVar training-label leakage.
+# points coloured by use of clinical labels.
 scatter <- function(df, xvar, yvar, xlab, ylab, tag) {
   r <- cor(df[[yvar]], df[[xvar]], method = "pearson")
   xlo <- min(df[[xvar]]); xhi <- max(df[[xvar]]); xpad <- 0.04 * (xhi - xlo)
@@ -76,7 +76,7 @@ pB <- scatter(cd, "within_gene", "variant",
               sprintf("Within-gene enrichment @%s", TOP_PCT),
               sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "B")
 
-# ------------------------------------------------------------------ C,D panels
+# ------------------------------------------------------------------ C panel
 # All evaluated methods except SIFT: SIFT's FPR (~14%, ~4x the next) is a pure
 # within-gene outlier, so it is dropped from these decomposition panels.
 source(file.path(here, "decomp_bars.R"))
@@ -84,11 +84,39 @@ dec <- read_tsv(file.path(DATA, "fpr_exact_gw_decomp.tsv"), show_col_types = FAL
   filter(model != "SIFT")
 ord <- tpr_share_order(dec)
 pC <- decomp_bars(dec, "TPR", sprintf("Share of the TPR @ top %s (TPR at right)", TOP_PCT), "C", ord)
-pD <- decomp_bars(dec, "FPR", sprintf("Share of the FPR @ top %s (FPR at right)", TOP_PCT), "D", ord)
+
+# ------------------------------------------------------------------ D panel
+# Between-gene-only share of the TPR, DDD vs ClinVar, all evaluated methods (SIFT included).
+tpr_share <- function(f) {
+  read_tsv(f, show_col_types = FALSE) |> filter(metric == "TPR") |>
+    transmute(model, share = 100 * gene_only / total)
+}
+sh <- inner_join(tpr_share(file.path(DATA, "fpr_exact_gw_decomp.tsv")),
+                 tpr_share(file.path(DATA, "fpr_exact_gw_decomp_clinvar.tsv")),
+                 by = "model", suffix = c("_ddd", "_clinvar"))
+sh <- mutate(sh, popfreq = factor(ifelse(model %in% DECOMP_POPFREQ, "Yes", "No"), levels = c("Yes", "No")))
+rho <- cor(sh$share_ddd, sh$share_clinvar, method = "spearman")
+lim <- c(0, 1.05 * max(sh$share_ddd, sh$share_clinvar))
+pD <- ggplot(sh, aes(share_ddd, share_clinvar)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "grey70", linewidth = 0.5) +
+  geom_point(aes(colour = popfreq), size = 2.4) +
+  scale_colour_manual(values = c("Yes" = "#D55E00", "No" = "#0072B2"), guide = "none") +
+  geom_text_repel(aes(label = model), size = 3.3, max.overlaps = 20, seed = 1,
+                  box.padding = 0.5, point.padding = 0.3, force = 2) +
+  annotate("text", x = -Inf, y = Inf, hjust = -0.1, vjust = 1.6,
+           label = sprintf("Spearman \u03c1 = %.2f", rho), size = 4, fontface = "bold") +
+  coord_cartesian(xlim = lim, ylim = lim) +
+  labs(x = sprintf("Between-gene-only share of the DDD TPR @%s (%%)", TOP_PCT),
+       y = sprintf("Between-gene-only share\nof the ClinVar TPR @%s (%%)", TOP_PCT), tag = "D") +
+  theme_classic(base_size = 11) +
+  theme(plot.tag = element_text(face = "bold", size = 13),
+        plot.tag.position = "topleft",
+        axis.title = element_text(size = 13.5),
+        axis.text = element_text(size = 11.5))
 
 # ----------------------------------------------------------------- assemble
 # Top row: enrichment scatters (A,B) with the shared "Training labels" legend.
-# Bottom row: decomposition bars (C,D) with the decomposition legend. Wrapping
+# Bottom row: decomposition bars (C) with the decomposition legend, and the D scatter. Wrapping
 # each block with wrap_elements() isolates their internal axis layouts, so the
 # wide model labels of C/D no longer shove the A y-axis title against the border.
 scat <- (pA | pB) +

@@ -102,7 +102,7 @@ def _fig2(v):
                                                  metrics=_m(v, "enrichment", "rate_ratio", "oe"), vs="none",
                                                  merge=merge)
                   for merge in ("outer", "inner")}
-    # balanced ClinVar is read at the top of each method's within-gene percentile (Fig. 2d, Supplementary Figs 2, 3)
+    # balanced ClinVar is read at the top of each method's within-gene percentile (Fig. 2d, Supplementary Figs 3, 4)
     balanced_wg = {f"balanced_wg_{merge}": partial(gg.bench, ms, datasets=v["clinvar_bal"],
                                                    metrics=_m(v, "enrichment_wg"), vs="none", merge=merge)
                    for merge in ("outer", "inner")}
@@ -228,14 +228,14 @@ PANELS = [
     Panel("fig2", "Fig. 2, ED2, ED4d, ED5: enrichment, head-to-head win matrices, ranks by merge", False, _fig2,
           per_variant=("enrichment", "h2h", "rank_outer", "rank_inner", "benchmarks_outer", "benchmarks_inner",
                        "balanced_wg_outer", "balanced_wg_inner", "h2h_wg")),
-    Panel("fig3", "Fig. 3, ED8: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
+    Panel("fig3", "Fig. 3, ED6d, Supp. Fig. 2: DDD between- vs within-gene decomposition, numerator / denominator", False, _fig3),
     Panel("ed3", "ED3: gene-level ascertainment of ClinVar (publications, LOEUF; full bundle)", True, _ed3),
     Panel("ed4", "ED4a-c: DDD rate ratio and AUROC, bootstrap median ranks", False, _ed4,
           per_variant=("ddd_rate_ratio_auc", "rank_bootstrap")),
     Panel("ed6", "ED6: ClinVar decomposition (full and balanced)", False, _ed6),
     Panel("ed7", "ED7: ProteinGym vs ClinVar, and the DDD Spearman (ED7a-b)", False, _ed7,
           per_variant=("proteingym", "clinvar", "ddd"), q_free=("proteingym", "clinvar", "ddd")),
-    Panel("ed9", "ED9: binary gnomAD chr20 multiverse, and the ten datasets together (from Fig. 1)", False, _ed9,
+    Panel("ed9", "ED8: binary gnomAD chr20 multiverse, and the ten datasets together (from Fig. 1)", False, _ed9,
           after={"ten_datasets": ("multiverse", "fig1/multiverse")}, per_variant=("multiverse",),
           q_free=("multiverse", "ten_datasets")),
     Panel("fig4", "Fig. 4 (inner): gnomAD depletion, partition, feature tracking, utility, Shapley 4M / 4M",
