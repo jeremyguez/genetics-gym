@@ -237,12 +237,27 @@ pB <- ggplot() +
 ccC <- intersect(rownames(X), names(y_gnomad))
 dtC <- data.table(vsm = ccC, x = abs(X[ccC, "rsasa"]), y = y_gnomad[ccC])
 dtC[, label := ifelse(vsm %in% names(pretty_vsm), pretty_vsm[vsm], vsm)]
-pC <- base_panel(dtC,
-                 "Within-gene tracking of relative solvent accessibility",
-                 sprintf("gnomAD depletion, top %s within gene", TOP_PCT),
-                 sprintf("Spearman %.2f\nPearson %.2f",
-                         cor(dtC$x, dtC$y, method = "spearman"),
-                         cor(dtC$x, dtC$y)), 3.8, 3.6)
+dtC[, pop := factor(ifelse(label %in% POPFREQ_YES, "Yes", "No"),
+                    levels = c("Yes", "No"))]
+pC <- ggplot(dtC, aes(x, y, colour = pop)) +
+  geom_point(size = 3) +
+  ggrepel::geom_text_repel(aes(label = label), size = 3.5, max.overlaps = 30,
+                           seed = 1, show.legend = FALSE) +
+  scale_colour_manual(values = pop_cols, name = "Incorporates gene-level\npopulation constraint") +
+  annotate("text", x = -Inf, y = Inf, hjust = -0.15, vjust = 1.25, size = 5,
+           colour = "grey15", lineheight = 1.05,
+           label = sprintf("Spearman %.2f\nPearson %.2f",
+                           cor(dtC$x, dtC$y, method = "spearman"),
+                           cor(dtC$x, dtC$y))) +
+  scale_y_continuous(expand = expansion(mult = c(0.06, 0.18))) +
+  labs(x = "Within-gene tracking of relative solvent accessibility",
+       y = sprintf("gnomAD depletion, top %s within gene", TOP_PCT)) +
+  scatter_theme +
+  theme(legend.position = c(0.99, 0.02), legend.justification = c(1, 0),
+        legend.title = element_text(size = BS - 5, face = "bold"),
+        legend.text = element_text(size = BS - 5),
+        legend.key.size = unit(0.35, "cm"),
+        legend.background = element_rect(fill = alpha("white", 0.7), colour = NA))
 
 dtD <- data.table(feature = featB, x = gx[featB], y = cy[featB],
                   label = relabel(featB))
