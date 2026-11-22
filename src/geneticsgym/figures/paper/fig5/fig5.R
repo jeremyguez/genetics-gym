@@ -66,15 +66,16 @@ pretty_vsm_key <- meta_labels(c(
   mpc = "MPC", phylop = "PhyloP", polyphen = "PolyPhen", popEVE = "popEVE",
   sift = "SIFT"))
 # The three rungs plotted, and only those: the ladder is
-#   features -> features + LoF -> features + methods (CHIVES).
-# "LoF" is LOEUF and s_het, both estimated from loss-of-function counts, so the
-# variant sets are disjoint from the missense depletion being predicted.  LoF is
-# added to the descriptors alone and never on top of CHIVES: on gnomAD it is a
-# wash there (+0.002 genome-wide, -0.006 within-gene) and on ClinVar it costs a
-# third of the LR+, so that rung reports nothing the first two do not.
+#   features -> features + LOEUF -> features + methods (CHIVES).
+# LOEUF (gnomAD v2.1.1, so no benchmark individual) is estimated from
+# loss-of-function counts, a variant set disjoint from the missense depletion
+# being predicted.  LOEUF is added to the descriptors alone and never on top of
+# CHIVES: on gnomAD it barely helps there (+0.004 to +0.008 genome-wide) and it
+# lowers the within-gene enrichment on balanced ClinVar, so that rung reports
+# nothing the first two do not.
 # The results tables carry it, and the 15-descriptor pair, either way.
 pretty_house <- c(
-  featmodel_oof = "Features only", featmodel10_oof = "Features + LoF",
+  featmodel_oof = "Features only", featmodel10_oof = "Features + LOEUF",
   featmodel_vsm_oof = if (variant == "dms") dms_label else "CHIVES")
 if (variant == "both") pretty_house <- c(pretty_house, featmodel_vsm_dms_oof = dms_label)
 N_PTS <- N_METHODS + length(pretty_house)

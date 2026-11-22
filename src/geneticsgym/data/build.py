@@ -18,7 +18,7 @@ Sources:
   --proteingym ProteinGym deep mutational scans mapped to the genome (chrom, pos, ref, alt, ensg,
                DMS_score, assay_id); rows without coordinates are dropped.
   --features   residue / site features per (variant, ensg).
-  --genes      TSV with ensg, LOEUF, SHET.
+  --genes      TSV with ensg, LOEUF (gnomAD v4), SHET, and optionally LOEUF_V2 (gnomAD v2.1.1).
   --extra-score NAME=PATH
                a built-in method absent from --scores (e.g. REVEL): one score per variant (chrom, pos, ref, alt,
                score), copied to every gene row of the variant; its per-gene means are computed over the universe.
@@ -342,7 +342,7 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
     if genes:
         with open(genes) as fh:
             header = fh.readline().rstrip("\n").split("\t")
-        gcols = [c for c in ("LOEUF", "SHET") if c in header]
+        gcols = [c for c in ("LOEUF", "LOEUF_V2", "SHET") if c in header]
         g = (pl.read_csv(genes, separator="\t", columns=["ensg"] + gcols, null_values=["NA", ""],
                          schema_overrides={c: pl.Float64 for c in gcols})
              .unique(subset="ensg", keep="first"))

@@ -89,7 +89,21 @@ def within_gene_rank(x: np.ndarray, gene: np.ndarray) -> np.ndarray:
     return out
 
 
-def build_columns(bundle: Bundle, feats: list[str], methods: list[MethodData], loeuf: bool, shet: bool,
+LOEUF_COLUMNS = {"v4": "loeuf", "v2": "loeuf_v2"}
+
+
+def loeuf_column(loeuf: bool | str) -> str | None:
+    """Gene-table column of a LOEUF option: ``True`` / ``"v4"`` the gnomAD v4 LOEUF, ``"v2"`` the gnomAD v2.1.1 one
+    (no individual of the gnomAD v4 benchmark), ``False`` none."""
+    if not loeuf:
+        return None
+    key = "v4" if loeuf is True else str(loeuf)
+    if key not in LOEUF_COLUMNS:
+        raise ValueError(f"loeuf must be one of {', '.join(LOEUF_COLUMNS)} (or true for v4)")
+    return LOEUF_COLUMNS[key]
+
+
+def build_columns(bundle: Bundle, feats: list[str], methods: list[MethodData], loeuf: bool | str, shet: bool,
                   gene: np.ndarray, feature_transform: str = "raw",
                   pool: np.ndarray | None = None) -> list[tuple[str, np.ndarray]]:
     """``pool`` (inner merge): within-gene ranks are taken over these rows only."""
@@ -107,14 +121,16 @@ def build_columns(bundle: Bundle, feats: list[str], methods: list[MethodData], l
         columns: list[tuple[str, np.ndarray]] = list(ex.map(feature, feats))
     for md in methods:
         columns.append((md.name, md.universe()))
-    gcols = [c for c, on in (("loeuf", loeuf), ("shet", shet)) if on]
+    gcols = [(c, src) for c, src in (("loeuf", loeuf_column(loeuf)), ("shet", "shet" if shet else None)) if src]
     if gcols:
         gt = bundle.genes
-        for c in gcols:
-            if c not in gt.columns:
-                raise ValueError(f"The data bundle has no gene-level {c}.")
+        for c, src in gcols:
+            if src not in gt.columns:
+                raise ValueError(f"The data bundle has no gene-level {src}"
+                                 + (" (the gnomAD v2.1.1 LOEUF needs data 2026.11.1 or later)."
+                                    if src == "loeuf_v2" else "."))
             per_gene = np.full(int(gt["gene"].max()) + 1, np.nan, dtype=np.float32)
-            per_gene[gt["gene"].to_numpy()] = gt[c].cast(pl.Float32).fill_null(np.nan).to_numpy()
+            per_gene[gt["gene"].to_numpy()] = gt[src].cast(pl.Float32).fill_null(np.nan).to_numpy()
             columns.append((c, np.where(gene >= 0, per_gene[np.maximum(gene, 0)], np.nan).astype(np.float32)))
     return columns
 

@@ -66,7 +66,7 @@ ggym data info          # installed bundles
 
 ## 2. Data bundles
 
-Data are versioned separately from the code (current data version: `2026.11.0`).
+Data are versioned separately from the code (current data version: `2026.11.1`).
 
 | Bundle | Size (open + internal) | Content | Needed for |
 |---|---|---|---|
@@ -311,7 +311,7 @@ ggym bench MyCHIVES -d gnomad,dd                                   # use it like
 |---|---|---|
 | `--methods` | `default` | method scores used as features (`none` for residue features only; files accepted) |
 | `--features` | `chives_v1` | `chives_v1` (8 residue features), `none` or a list |
-| `--loeuf`, `--shet` | off | add gene constraint |
+| `--loeuf`, `--shet` | off | add gene constraint; `--loeuf v2` takes the gnomAD v2.1.1 LOEUF (no individual of the gnomAD v4 benchmark) instead of the v4 one |
 | `--target` | `gnomad_v2_ukb` | training counts: gnomAD v2 + UK Biobank (disjoint from the gnomAD v4 benchmark) or `gnomad` (the benchmark counts, as in the manuscript; evaluation on `gnomad` is then in-sample) |
 | `--mode` | `oof` | `oof`: each gene scored by a model that never saw it (`--folds`, default 3); `insample`: one fit on all genes |
 | `--fit-cap` | 10,000,000 | training rows per fit (random subsample above that) |
@@ -574,7 +574,7 @@ method registry), `GGYM_THREADS`, `GGYM_MAX_MEMORY`, `GGYM_DATA_URL` (download m
 
 | Message / symptom | Fix |
 |---|---|
-| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.11.0/` |
+| `No GeneticsGym data found` | `ggym data download`, or point `GGYM_DATA` / `--data` to the folder holding `2026.11.1/` |
 | `... needs the full data bundle` | `ggym data download --bundle full` |
 | `cadd is in the internal part of the data` (or `mcap`, `PAI3D`) | `ggym data download --internal` (Broad accounts) |
 | `Access denied to gs://genetics-gym-internal/...` | log in with your Broad account: `gcloud auth login`, check `gcloud auth list` |

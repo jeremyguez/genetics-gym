@@ -214,7 +214,9 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--features", default="chives_v1", help="chives_v1 (8 features), none, or a list")
     t.add_argument("--feature-transform", choices=["raw", "within_gene_rank"], default="raw",
                    help="residue features on their scale (default) or as their rank within the gene")
-    t.add_argument("--loeuf", action="store_true", help="add gene LOEUF")
+    t.add_argument("--loeuf", nargs="?", const="v4", default=False, choices=["v4", "v2"],
+                   help="add gene LOEUF: gnomAD v4 (default) or v2 (gnomAD v2.1.1, no individual of the gnomAD v4 "
+                   "benchmark)")
     t.add_argument("--shet", action="store_true", help="add gene s_het")
     t.add_argument("--target", choices=["gnomad_old", "gnomad_v2_ukb", "gnomad", "gnomad_v1"], default="gnomad_old",
                    help="training counts: gnomAD old v2, the v4 samples of UK Biobank and gnomAD v2 (default, "

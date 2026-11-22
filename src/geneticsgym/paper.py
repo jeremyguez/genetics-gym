@@ -52,7 +52,7 @@ VERSIONS = {
 }
 CHIVES_SEED = 2
 CHIVES_MODELS = {"featmodel": {"methods": "none"},
-                 "featmodel10": {"methods": "none", "loeuf": True, "shet": True},
+                 "featmodel10": {"methods": "none", "loeuf": "v2"},
                  "vsmmodel": {"methods": "all", "features": "none"},
                  "featmodel_vsm": {"methods": "all"}}
 

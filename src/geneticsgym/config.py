@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-DATA_VERSION = "2026.11.0"
+DATA_VERSION = "2026.11.1"
 # open part: Zenodo record of this data version; internal part: bucket readable by Broad Institute accounts
 ZENODO_RECORD = "23072078"
 INTERNAL_BUCKET = "genetics-gym-internal"

@@ -147,7 +147,8 @@ def make_sources(out: Path, n_genes: int = 120, seed: int = 0, n_shared: int = 6
     feat.write_parquet(feat_path, row_group_size=4000)
 
     genes = pl.DataFrame({"ensg": [f"ENSG{i:011d}" for i in range(n_genes)],
-                          "LOEUF": 1.0 - 0.3 * gene_c, "SHET": 1 / (1 + np.exp(-gene_c))})
+                          "LOEUF": 1.0 - 0.3 * gene_c, "LOEUF_V2": 1.1 - 0.25 * gene_c,
+                          "SHET": 1 / (1 + np.exp(-gene_c))})
     genes_path = out / "genes.tsv"
     genes.write_csv(genes_path, separator="\t")
     return {"scores": scores, "oe": oe_path, "features": feat_path, "genes": genes_path,

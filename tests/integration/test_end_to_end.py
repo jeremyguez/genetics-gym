@@ -529,6 +529,23 @@ def test_chives_train_and_reuse(bundle_root, outdir):
     assert b["results"].height > 0
 
 
+def test_chives_loeuf_versions(bundle_root):
+    from geneticsgym.chives.train import build_columns
+
+    b = gg.data.bundle.Bundle(bundle_root)
+    assert "loeuf_v2" in b.genes.columns
+    gene = b.universe_column("gene", dtype=np.int32)
+    cols = {v: dict(build_columns(b, [], [], v, False, gene)) for v in (True, "v4", "v2")}
+    assert list(cols["v2"]) == ["loeuf"]
+    assert np.array_equal(cols[True]["loeuf"], cols["v4"]["loeuf"], equal_nan=True)
+    first = int(np.flatnonzero(gene >= 0)[0])
+    g = b.genes.filter(pl.col("gene") == gene[first])
+    assert cols["v4"]["loeuf"][first] == pytest.approx(g["loeuf"][0])
+    assert cols["v2"]["loeuf"][first] == pytest.approx(g["loeuf_v2"][0])
+    with pytest.raises(ValueError):
+        build_columns(b, [], [], "v3", False, gene)
+
+
 # ------------------------------------------------------------------ report + CLI
 def test_report(bundle_root, user_file, outdir):
     res = gg.report([str(user_file)], vs=["AM"], datasets=["dd", "clinvar_balanced"], out=outdir,
