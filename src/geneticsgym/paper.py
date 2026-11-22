@@ -205,21 +205,35 @@ def _fig5(v):
                            **{**cfg, **({"methods": ms} if cfg.get("methods") == "all" else {})})
              for name, cfg in CHIVES_MODELS.items()}
     steps["evaluation"] = partial(_fig5_evaluation, v)
+    if v["target"] == "gnomad_old":
+        steps["unseen"] = partial(_fig5_unseen, v)
     steps["lomo"] = partial(gg.chives_lomo, ms, target=v["target"], merge="inner", seeds=(0, 1, 2),
                             fit_cap=z["fit_cap"], depletion_dataset=v["gnomad"], q=v["q"])
     return steps
+
+
+def _chives_scores(out) -> list[str]:
+    root = Path(out).parent
+    return [f"{name}={root / name / f'{name}_scores.parquet'}:score" for name in CHIVES_MODELS]
 
 
 def _fig5_evaluation(v, out, **kw):
     """The four house models and the published methods, evaluated once on the inner rows."""
     import geneticsgym as gg
 
-    ms = paper_methods()
-    root = Path(out).parent
-    models = [f"{name}={root / name / f'{name}_scores.parquet'}:score" for name in CHIVES_MODELS]
     evals = [v["gnomad"], "dd", "chd", "schema", v["clinvar_bal"]]
-    return gg.bench(models, datasets=evals, vs=ms, merge="inner", out=out,
+    return gg.bench(_chives_scores(out), datasets=evals, vs=paper_methods(), merge="inner", out=out,
                     metrics=_m(v, "enrichment", "depletion", "depletion_wg", "enrichment_wg").split(","), **kw)
+
+
+def _fig5_unseen(v, out, **kw):
+    """Supplementary Note 3.8: SCHEMA and Epi25 in full and on their variants unseen in the old cohort (the CHIVES
+    training cohort, which overlaps their controls more than their cases)."""
+    import geneticsgym as gg
+
+    evals = ["schema", "schema_unseen", "epi25", "epi25_unseen"]
+    return gg.bench(_chives_scores(out), datasets=evals, vs=paper_methods(), merge="inner", out=out,
+                    metrics=_m(v, "enrichment").split(","), **kw)
 
 
 PANELS = [
@@ -240,8 +254,10 @@ PANELS = [
           q_free=("multiverse", "ten_datasets")),
     Panel("fig4", "Fig. 4 (inner): gnomAD depletion, partition, feature tracking, utility, Shapley 4M / 4M",
           True, _fig4, per_variant=("depletion",)),
-    Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the published methods, leave-one-method-out", True, _fig5,
-          after={"evaluation": tuple(CHIVES_MODELS)}, per_variant=("evaluation",), q_free=tuple(CHIVES_MODELS)),
+    Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the published methods, leave-one-method-out, "
+          "SCHEMA / Epi25 on variants unseen in the old cohort (Supp. Note 3.8)", True, _fig5,
+          after={"evaluation": tuple(CHIVES_MODELS), "unseen": tuple(CHIVES_MODELS)},
+          per_variant=("evaluation", "unseen"), q_free=tuple(CHIVES_MODELS)),
 ]
 # Threads a step can use (an int, or a share of the budget below 1) and its start priority: the longest
 # steps start first, the short ones fill the threads left. Unlisted steps: 8 threads, priority 0.

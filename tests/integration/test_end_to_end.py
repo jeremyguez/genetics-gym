@@ -249,6 +249,9 @@ def test_paper_quick_fig5_evaluates_models_once(bundle_root, tmp_path):
     ev = pl.read_csv(tmp_path / "current-quick" / "fig5" / "evaluation" / "results.tsv", separator="\t")
     assert set(paper.CHIVES_MODELS) <= set(ev["method"])
     assert ev["merge"].unique().to_list() == ["inner"]
+    un = pl.read_csv(tmp_path / "current-quick" / "fig5" / "unseen" / "results.tsv", separator="\t")
+    assert set(un["dataset"]) == {"schema", "schema_unseen", "epi25", "epi25_unseen"}
+    assert set(paper.CHIVES_MODELS) <= set(un["method"])
 
 
 def test_cli_info_commands(bundle_root, capsys):
