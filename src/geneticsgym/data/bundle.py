@@ -149,6 +149,11 @@ class Bundle:
         return out
 
     @cached_property
+    def unseen_old(self) -> np.ndarray:
+        """Universe rows not observed in the gnomAD old cohort (``train_obs`` = 0), in universe row order."""
+        return self.universe_column("train_obs") == 0
+
+    @cached_property
     def identity(self) -> str:
         """Short hash of the bundle location and build times; keys every cache derived from the bundle."""
         import hashlib

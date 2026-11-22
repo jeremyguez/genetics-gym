@@ -107,6 +107,7 @@ on any command, or `ggym config set data_dir /big/disk/ggym`. Downloads are chec
 | `asd` | binary | de novo missense in autism vs controls |
 | `schema` | binary | rare missense in schizophrenia cases vs controls |
 | `epi25` | binary | rare missense in epilepsy cases vs controls |
+| `schema_unseen`, `epi25_unseen` | binary | `schema` / `epi25` restricted to variants not observed in the gnomAD old cohort (gnomAD v2 exomes + UK Biobank), whose individuals overlap the controls more than the cases |
 | `asc` | binary | rare missense in autism cases vs controls (ASC) |
 | `clinvar` | binary | ClinVar pathogenic / likely pathogenic vs benign / likely benign |
 | `clinvar_balanced` | binary | ClinVar downsampled per gene to equal pathogenic and benign counts |
@@ -114,8 +115,9 @@ on any command, or `ggym config set data_dir /big/disk/ggym`. Downloads are chec
 | `fine_mapped` | binary | fine-mapped causal GWAS missense vs non-causal |
 | `gnomad` | counts | gnomAD v4 newly observed rare missense, observed vs expected (full bundle) |
 
-`-d core` (the default of `bench`) selects the nine labelled sets (all of the above except `clinvar_balanced` and
-`gnomad`). `ggym datasets` lists them with their sizes.
+`-d core` (the default of `bench`) selects the nine labelled sets (all of the above except the `_unseen` sets,
+`clinvar_balanced` and `gnomad`). On bundles built before the `_unseen` sets, they are derived from the full
+bundle. `ggym datasets` lists them with their sizes.
 
 ### Built-in methods
 

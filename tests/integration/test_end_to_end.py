@@ -69,6 +69,30 @@ def test_bundle_keeps_both_data_versions(bundle_root, sources):
     assert {"dd_oe_obs", "dd_oe_exp", "chd_oe_exp"} <= set(full["counts"])
 
 
+def test_unseen_datasets(bundle_root):
+    """``{name}_unseen`` keeps the labelled rows not observed in the old cohort, from the bundle column or derived
+    from the full bundle when the column is missing."""
+    from geneticsgym.engine.frame import build_frame
+
+    b = gg.data.bundle.Bundle(bundle_root)
+    reg = gg.datasets.registry.builtin_datasets(b)
+    bench = pl.read_parquet(b.benchmarks_path)
+    for name in ("schema", "epi25"):
+        unseen = bench.filter(pl.col(f"y__{name}_unseen").is_not_null())
+        expected = bench.filter(pl.col(f"y__{name}").is_not_null()
+                                & pl.Series(b.unseen_old[bench["uid"].to_numpy()]))
+        assert 0 < unseen.height < bench[f"y__{name}"].drop_nulls().len()
+        assert unseen["uid"].to_list() == expected["uid"].to_list()
+        assert unseen[f"y__{name}_unseen"].to_list() == expected[f"y__{name}"].to_list()
+
+        ds = reg[f"{name}_unseen"]
+        assert ds.meta["unseen_of"] == name
+        stored = build_frame(ds, [], b)
+        legacy = gg.datasets.registry.Dataset(name=f"{name}_unseen_legacy", label="", kind="binary", meta=ds.meta)
+        derived = build_frame(legacy, [], b)
+        assert stored.equals(derived)
+
+
 def test_build_with_an_extra_score(sources, tmp_path):
     """A built-in method absent from the score table (REVEL) comes from its own per-variant file."""
     from geneticsgym.data.build import BUILTIN, KEYS, _norm_chrom, build

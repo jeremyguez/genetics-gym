@@ -49,7 +49,12 @@ def build_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene
 def _builtin_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_gene: bool,
                    keys: bool = False) -> pl.DataFrame:
     table = ds.meta.get("table")
-    cols = [] if table else [pl.col("uid"), pl.col("gene").fill_null(-1), pl.col(f"y__{ds.name}").alias("y")]
+    label = f"y__{ds.name}"
+    derived = (not table and ds.meta.get("unseen_of")
+               and label not in bundle.scan_benchmarks().collect_schema().names())
+    if derived:
+        label = f"y__{ds.meta['unseen_of']}"
+    cols = [] if table else [pl.col("uid"), pl.col("gene").fill_null(-1), pl.col(label).alias("y")]
     if keys and not table:
         cols.append(vkey())
     for md in mdatas:
@@ -70,7 +75,9 @@ def _builtin_frame(ds: Dataset, mdatas: list[MethodData], bundle: Bundle, need_g
         s = bundle.scan_benchmarks().select([pl.col("uid")] + cols).collect()
         df = t.join(s, on="uid", how="left")
     else:
-        df = bundle.scan_benchmarks().filter(pl.col(f"y__{ds.name}").is_not_null()).select(cols).collect()
+        df = bundle.scan_benchmarks().filter(pl.col(label).is_not_null()).select(cols).collect()
+        if derived:
+            df = df.filter(pl.Series(bundle.unseen_old[df["uid"].to_numpy()]))
     for md in mdatas:
         if isinstance(md, UserData):
             b = md.bench().rename({"s": s_col(md.name), "g": g_col(md.name), "w": w_col(md.name)})

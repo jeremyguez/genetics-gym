@@ -61,6 +61,12 @@ def builtin_datasets(bundle: Bundle | None = None) -> dict[str, Dataset]:
         meta = {**pkg.get(k, {}), **v}
         out[k] = Dataset(name=k, label=meta.get("label", k), kind=meta["kind"], bundle=meta.get("bundle", "core"),
                          meta=meta)
+    # bundles built before the ``{name}_unseen`` columns: derived from the parent and the full bundle's train_obs
+    for k, meta in pkg.items():
+        if (k not in out and meta.get("unseen_of") in out and b.has_full
+                and "train_obs" in b.universe_columns()):
+            out[k] = Dataset(name=k, label=meta["label"], kind=meta["kind"], bundle=meta.get("bundle", "core"),
+                             meta=meta)
     return out
 
 

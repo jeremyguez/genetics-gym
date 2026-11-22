@@ -41,6 +41,26 @@ datasets:
     type: case-control
     description: Rare missense variants in epilepsy cases vs controls
     citation: See the GeneticsGym manuscript (Methods)
+  schema_unseen:
+    label: SCHEMA (unseen)
+    kind: binary
+    bundle: core
+    type: case-control
+    description: SCHEMA restricted to variants not observed in the gnomAD old cohort (gnomAD v2 exomes and UK
+      Biobank, the training cohort of CHIVES), whose individuals overlap the SCHEMA controls more than its cases;
+      on bundles built without this column it is derived from the full bundle
+    unseen_of: schema
+    citation: See the GeneticsGym manuscript (Supplementary Note 3.8)
+  epi25_unseen:
+    label: Epi25 (unseen)
+    kind: binary
+    bundle: core
+    type: case-control
+    description: Epi25 restricted to variants not observed in the gnomAD old cohort (gnomAD v2 exomes and UK
+      Biobank, the training cohort of CHIVES), whose individuals overlap the Epi25 controls more than its cases;
+      on bundles built without this column it is derived from the full bundle
+    unseen_of: epi25
+    citation: See the GeneticsGym manuscript (Supplementary Note 3.8)
   asc:
     label: ASC
     kind: binary

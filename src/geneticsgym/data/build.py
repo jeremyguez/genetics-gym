@@ -69,6 +69,9 @@ LABELS = {"dd": "is_pos_dd", "chd": "is_pos_chd", "asd": "is_pos_asd", "schema":
           "genebass": "is_pos_genebass", "fine_mapped": "is_pos_fine_mapped", "gnomad_chr20": "is_pos_gnomad"}
 # labels kept on some chromosomes only (the binary gnomAD set is used on chr20, as in the manuscript)
 LABEL_CHROMS = {"gnomad_chr20": ("chr20",), "gnomad_chr20_v1": ("chr20",)}
+# case-control cohorts whose controls overlap the gnomAD old cohort more than their cases: ``{name}_unseen`` keeps
+# their variants not observed in that cohort (``train_obs`` = 0)
+UNSEEN = ("schema", "epi25")
 CLINVAR_NEW = "is_pos_clinvar__release"
 OE = {"gnomad_obs": "observed_gnomad_new", "gnomad_exp": "expected_gnomad_new",
       "train_obs": "observed_gnomad_v2_ukb", "train_exp": "expected_gnomad_v2_ukb"}
@@ -405,6 +408,9 @@ def build(scores: Path, out_root: Path, oe: Path | None = None, features: Path |
         parts.append({"file": f"universe/{fname}", "chrom": c, "offset": offset, "n_rows": n})
 
         ycols = label_exprs(df, c, clinvar_release=clin is not None, gnomad_v2=bool(gnomad_v2))
+        if count_map["train_obs"] in df.columns:
+            seen = pl.col(count_map["train_obs"])
+            ycols |= {f"{k}_unseen": pl.when(seen == 0).then(ycols[k]) for k in UNSEEN if k in ycols}
         keep = pl.any_horizontal([e.is_not_null() for e in ycols.values()])
         if pg is not None:
             pg_c = pg.filter(pl.col("chrom") == c).join(df.select(ROWKEY + ["uid", "gene"]), on=ROWKEY, how="inner")
