@@ -185,11 +185,11 @@ source(file.path(here, "benchmark_panels.R"))
 # --------------------------------------------------------------------------- #
 tagit <- function(p, t) p + labs(tag = t) +
   theme(plot.tag = element_text(face = "bold", size = 28))
-pC <- tagit(bench_panels(read_benchmarks(DATA), "outer", base_size = 18)[[1]], "C") +
+pC <- tagit(bench_panels(read_benchmarks(DATA), "outer", base_size = 18)[[1]], "c") +
   labs(title = NULL) + theme(legend.position = "right")
 # wrap_elements(): B has coord_fixed(), so aligning the two panels would shrink A
-final <- ((wrap_elements(full = tagit(panel_A(ms_load()), "A")) |
-           wrap_elements(full = tagit(panel_B(), "B"))) +
+final <- ((wrap_elements(full = tagit(panel_A(ms_load()), "a")) |
+           wrap_elements(full = tagit(panel_B(), "b"))) +
           plot_layout(widths = c(1.15, 1))) / wrap_elements(full = pC) +
   plot_layout(heights = c(9, 5))
 

@@ -71,10 +71,10 @@ cd <- read_tsv(file.path(DATA, "enrich_levels_cd.tsv"), show_col_types = FALSE) 
 
 pA <- scatter(cd, "gene_mean", "variant",
               sprintf("Between-gene enrichment @%s (gene mean)", TOP_PCT),
-              sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "A")
+              sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "a")
 pB <- scatter(cd, "within_gene", "variant",
               sprintf("Within-gene enrichment @%s", TOP_PCT),
-              sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "B")
+              sprintf("DDD variant enrichment @%s (outer)", TOP_PCT), "b")
 
 # ------------------------------------------------------------------ C panel
 # All evaluated methods except SIFT: SIFT's FPR (~14%, ~4x the next) is a pure
@@ -83,7 +83,7 @@ source(file.path(here, "decomp_bars.R"))
 dec <- read_tsv(file.path(DATA, "fpr_exact_gw_decomp.tsv"), show_col_types = FALSE) |>
   filter(model != "SIFT")
 ord <- tpr_share_order(dec)
-pC <- decomp_bars(dec, "TPR", sprintf("Share of the TPR @ top %s (TPR at right)", TOP_PCT), "C", ord)
+pC <- decomp_bars(dec, "TPR", sprintf("Share of the TPR @ top %s (TPR at right)", TOP_PCT), "c", ord)
 
 # ------------------------------------------------------------------ D panel
 # Between-gene-only share of the TPR, DDD vs ClinVar, all evaluated methods (SIFT included).
@@ -107,7 +107,7 @@ pD <- ggplot(sh, aes(share_ddd, share_clinvar)) +
            label = sprintf("Spearman \u03c1 = %.2f", rho), size = 4, fontface = "bold") +
   coord_cartesian(xlim = lim, ylim = lim) +
   labs(x = sprintf("Between-gene-only share of the DDD TPR @%s (%%)", TOP_PCT),
-       y = sprintf("Between-gene-only share\nof the ClinVar TPR @%s (%%)", TOP_PCT), tag = "D") +
+       y = sprintf("Between-gene-only share\nof the ClinVar TPR @%s (%%)", TOP_PCT), tag = "d") +
   theme_classic(base_size = 11) +
   theme(plot.tag = element_text(face = "bold", size = 13),
         plot.tag.position = "topleft",

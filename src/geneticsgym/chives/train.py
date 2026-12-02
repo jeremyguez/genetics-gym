@@ -2,8 +2,9 @@
 
 Model: scikit-learn ``HistGradientBoostingRegressor`` with Poisson loss, target
 O/E weighted by E, on every universe row with an expected count (subsampled to
-``fit_cap`` rows per fit). Score = minus the predicted O/E, so that higher means
-more deleterious like every other method.
+``fit_cap`` rows per fit). The score file holds the predicted O/E (lower = more
+deleterious) with a sidecar declaring ``direction: lower``; analyses use minus the
+predicted O/E, so that higher means more deleterious like every other method.
 
 Modes:
   insample  one fit on all genes, scores every row (what one would ship)
@@ -31,6 +32,7 @@ import numpy as np
 import polars as pl
 import pyarrow as pa
 import pyarrow.parquet as pq
+import yaml
 
 from geneticsgym import parallel, resources
 from geneticsgym.analyses.common import Result, text_table
@@ -295,9 +297,10 @@ def train(name: str, methods: list[MethodData], features, loeuf: bool, shet: boo
 
     outdir.mkdir(parents=True, exist_ok=True)
     score_path = outdir / f"{name}_scores.parquet"
-    _write_scores(bundle, score, score_path)
-    prealign(Method(name=name, label=name, source="user", path=str(score_path.resolve()), column="score"), bundle,
-             score)
+    _write_scores(bundle, pred, score_path)
+    (outdir / f"{name}_scores.yaml").write_text(yaml.safe_dump({"direction": "lower"}))
+    prealign(Method(name=name, label=name, source="user", path=str(score_path.resolve()), column="score",
+                    direction="lower"), bundle, score)
     with open(outdir / f"{name}_model.pkl", "wb") as fh:
         pickle.dump({"models": models, "columns": names, "features": feats, "methods": [m.name for m in methods],
                      "gene_columns": gcols, "target": target, "mode": mode, "folds": folds, "seed": seed,

@@ -57,8 +57,9 @@ TRACKING_NAME = {"AM": "AM_score", "cadd": "cadd_score", "cpt": "cpt_score", "es
 TRACKING_FEATURES = ["Aromatic", "Charged", "Nonpolar_Neutral", "Polar_Neutral", "SUMOylation", "acetylation",
                      "af2bind_pocket", "all_uniprot_sites", "chain", "compositional_bias", "cross_link",
                      "delta_hydropathy", "delta_molar_mass", "disulfide_bond", "domain", "druggability_score",
-                     "foldx_ddg", "glycosylation", "intra_chain_hydrogen_bond", "intra_chain_nonbonded_interaction",
-                     "intra_chain_salt_bridge", "intramembrane", "lipidation", "methylation", "mobidb_score", "motif",
+                     "foldx_ddg", "glycosylation", "hydropathy", "intra_chain_hydrogen_bond",
+                     "intra_chain_nonbonded_interaction", "intra_chain_salt_bridge", "intramembrane", "lipidation",
+                     "methylation", "mobidb_score", "molar_mass", "motif",
                      "peptide", "phosphorylation", "plddt", "propeptide", "region", "repeat", "rsasa", "signal",
                      "ss_helix", "ss_loop_coil", "ss_undefined", "topological_domain", "transit_peptide",
                      "transmembrane", "ubiquitination", "zinc_finger"]
@@ -128,7 +129,7 @@ def _winmatrix(pairs: pl.DataFrame, ranking: pl.DataFrame, dataset: str, labels:
 
 
 def _popfreq(root: Path, panel: str, step: str) -> set[str]:
-    """Labels of the methods that incorporate gene-level population constraint."""
+    """Labels of the methods that incorporate genome-wide population constraint."""
     m = current_methods_table(_t(root, panel, step, "methods"))
     return set(m.filter(pl.col("gene_constraint"))["label"])
 

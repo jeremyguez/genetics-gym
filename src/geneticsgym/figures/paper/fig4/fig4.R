@@ -5,9 +5,10 @@
 # depletion wording in every panel (defined in the legend).
 #
 #   A  per-method  : within-gene depletion vs genome-wide depletion, coloured by
-#                    whether the method incorporates gene-level population constraint.
+#                    whether the method incorporates genome-wide population constraint.
 #   B  per-method  : exact partition of the GENOME-WIDE depletion into
-#                    between-gene / within-gene / both / neither cells
+#                    between-gene / within-gene / both / neither cells, as
+#                    shares of each method's depletion (style of Figure 3c)
 #   C  per-method  : |association with rSASA| vs within-gene depletion
 #   D  per-feature : |Spearman with gnomAD| vs |Spearman with ClinVar|
 #   E  per-feature : median |feature-association| across methods vs |Spearman|
@@ -169,7 +170,7 @@ pA <- ggplot(dtA, aes(wg, gw, colour = pop)) +
   geom_point(size = 3) +
   ggrepel::geom_text_repel(aes(label = label), size = 3.5, max.overlaps = 30,
                            seed = 1, show.legend = FALSE) +
-  scale_colour_manual(values = pop_cols, name = "Incorporates gene-level\npopulation constraint") +
+  scale_colour_manual(values = pop_cols, name = "Incorporates genome-wide\npopulation constraint") +
   annotate("text", x = -Inf, y = Inf, hjust = -0.12, vjust = 1.25, size = 5,
            colour = "grey15", lineheight = 1.05,
            label = sprintf("Spearman %.2f\nmean gap  %.2f vs %.2f", rhoA,
@@ -192,46 +193,28 @@ comp_lab <- c(gene_only = "between-gene only", within_only = "within-gene only",
               both = "both axes (overlap)",
               neither = "interaction (neither alone)")
 comp_col <- setNames(c("#2E6CA4", "#E1A730", "#3B7A57", "#9B59B6"), comp_lv)
-lvB <- prt[order(crude)]$label
-LB <- melt(prt, id.vars = c("label", "crude"), measure.vars = comp_lv,
-           variable.name = "cell", value.name = "v")
-LB[, `:=`(label = factor(label, levels = lvB),
-          cell = factor(as.character(cell), levels = comp_lv))]
-# Stack positives rightward from zero and negatives leftward, so a cell that is
-# enriched rather than depleted reads as a bar crossing the axis.
-setorder(LB, label, cell)
-LB[, `:=`(lo = NA_real_, hi = NA_real_)]
-for (lb in lvB) {
-  ix <- which(LB$label == lb)
-  cp <- 0; cn <- 0
-  for (k in ix) {
-    v <- LB$v[k]
-    if (v >= 0) { LB$lo[k] <- cp; LB$hi[k] <- cp + v; cp <- cp + v }
-    else        { LB$lo[k] <- cn + v; LB$hi[k] <- cn;  cn <- cn + v }
-  }
-}
-prtO <- prt[order(crude)]
-prtO[, yy := seq_len(.N)]
-pctB <- prtO[, round(100 * gene_only / crude)]
-pB <- ggplot() +
-  geom_rect(data = LB, aes(xmin = lo, xmax = hi, fill = cell,
-                           ymin = as.integer(label) - 0.4,
-                           ymax = as.integer(label) + 0.4),
-            colour = "white", linewidth = 0.12) +
-  geom_vline(xintercept = 0, colour = "black", linewidth = 0.35) +
-  geom_point(data = prtO, aes(x = crude, y = yy), shape = 18, size = 2.2) +
-  geom_text(data = data.table(y = seq_along(lvB), x = prtO$crude, p = pctB),
-            aes(x, y, label = paste0(p, "%")), hjust = -0.35, size = 2.7,
-            colour = "grey25") +
+# As Figure 3c: each method's depletion as 100% of its bar, methods by their between-gene-only share
+# (largest at the top), the depletion itself printed at the end of the bar.
+lvB <- prt[order(gene_only / crude)]$label
+prt[, `:=`(label = factor(label, levels = lvB),
+           pop = factor(ifelse(label %in% POPFREQ_YES, "Yes", "No"), levels = c("Yes", "No")))]
+LB <- melt(prt, id.vars = "label", measure.vars = comp_lv, variable.name = "cell", value.name = "v")
+LB <- merge(LB, prt[, .(label, crude)], by = "label")
+stopifnot(LB$v >= 0)
+LB[, `:=`(share = v / crude, cell = factor(as.character(cell), levels = rev(comp_lv)))]
+pB <- ggplot(LB, aes(share, label)) +
+  geom_col(aes(fill = cell), width = 0.72, colour = "white", linewidth = 0.2) +
+  geom_point(data = prt, aes(x = -0.035, y = label, colour = pop), size = 2.2, show.legend = FALSE) +
+  geom_text(data = prt, aes(x = 1.02, y = label, label = sprintf("%.2f", crude)),
+            hjust = 0, size = 3.2, colour = "grey25") +
   scale_fill_manual(values = comp_col, labels = comp_lab, breaks = comp_lv,
-                    name = "Decomposition") +
-  scale_y_continuous(breaks = seq_along(lvB), labels = lvB,
-                     expand = c(0.015, 0.015)) +
-  scale_x_continuous(expand = expansion(mult = c(0.02, 0.13))) +
-  labs(x = sprintf("gnomAD depletion, top %s genome-wide", TOP_PCT), y = NULL) +
+                    name = "Decomposition", guide = guide_legend(nrow = 2)) +
+  scale_colour_manual(values = pop_cols) +
+  scale_x_continuous(limits = c(-0.06, 1.13), breaks = seq(0, 1, 0.25), expand = expansion(mult = c(0, 0)),
+                     labels = scales::label_percent(accuracy = 1)) +
+  labs(x = sprintf("Share of gnomAD depletion, top %s genome-wide", TOP_PCT), y = NULL) +
   bar_theme +
-  theme(legend.position = c(0.98, 0.03), legend.justification = c(1, 0),
-        legend.background = element_rect(fill = alpha("white", 0.75), colour = NA))
+  theme(legend.position = "bottom")
 
 # =========================================================== C / D / E
 ccC <- intersect(rownames(X), names(y_gnomad))
@@ -243,7 +226,7 @@ pC <- ggplot(dtC, aes(x, y, colour = pop)) +
   geom_point(size = 3) +
   ggrepel::geom_text_repel(aes(label = label), size = 3.5, max.overlaps = 30,
                            seed = 1, show.legend = FALSE) +
-  scale_colour_manual(values = pop_cols, name = "Incorporates gene-level\npopulation constraint") +
+  scale_colour_manual(values = pop_cols, name = "Incorporates genome-wide\npopulation constraint") +
   annotate("text", x = -Inf, y = Inf, hjust = -0.15, vjust = 1.25, size = 5,
            colour = "grey15", lineheight = 1.05,
            label = sprintf("Spearman %.2f\nPearson %.2f",
@@ -363,7 +346,7 @@ pF <- ggplot() +
   bar_theme
 
 fig <- (pA | pB) / (pC | pD) / (pE | pF) +
-  plot_annotation(tag_levels = "A") &
+  plot_annotation(tag_levels = "a") &
   theme(plot.tag = element_text(face = "bold", size = 20))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()

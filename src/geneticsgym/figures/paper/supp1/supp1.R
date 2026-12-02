@@ -35,7 +35,7 @@ panel_C <- function() {
                     min.segment.length = 0, segment.colour = "grey60",
                     segment.size = 0.25, max.overlaps = Inf,
                     force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
-    scale_colour_manual(name = "Incorporates gene-level population constraint", drop = FALSE,
+    scale_colour_manual(name = "Incorporates genome-wide population constraint", drop = FALSE,
                         values = c("Yes" = "#D55E00", "No" = "#0072B2")) +
     scale_x_continuous(labels = percent_format(accuracy = 1), expand = expansion(mult = c(0.05, 0.05))) +
     scale_y_continuous(expand = expansion(mult = c(0.05, 0.05))) +
@@ -45,9 +45,9 @@ panel_C <- function() {
 }
 
 tagit <- function(p, t) p + labs(tag = t) + theme(plot.tag = element_text(face = "bold", size = 28))
-pA <- tagit(coverage_panel(file.path(DATA, "clinvar_coverage_metrics.tsv"), "ClinVar"), "A")
-pB <- tagit(coverage_panel(file.path(DATA, "ddd_coverage_metrics.tsv"), "DDD"), "B")
-pC <- tagit(panel_C(), "C")
+pA <- tagit(coverage_panel(file.path(DATA, "clinvar_coverage_metrics.tsv"), "ClinVar"), "a")
+pB <- tagit(coverage_panel(file.path(DATA, "ddd_coverage_metrics.tsv"), "DDD"), "b")
+pC <- tagit(panel_C(), "c")
 final <- wrap_elements(full = (pA | pB)) /
          wrap_elements(full = (plot_spacer() | pC | plot_spacer()) + plot_layout(widths = c(0.3, 1, 0.3)))
 

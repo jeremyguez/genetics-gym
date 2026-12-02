@@ -80,7 +80,7 @@ pretty_house <- c(
 if (variant == "both") pretty_house <- c(pretty_house, featmodel_vsm_dms_oof = dms_label)
 N_PTS <- N_METHODS + length(pretty_house)
 POPFREQ_YES <- popfreq_labels(pretty_vsm_key)
-pop_cols <- c("Yes" = "#D55E00", "No" = "#0072B2", "House model" = "black")
+pop_cols <- c("Yes" = "#D55E00", "No" = "#0072B2", "Model trained here" = "black")
 HOUSE <- names(pretty_house)
 
 # The results tables carry more house models than the figure plots, so every
@@ -89,9 +89,9 @@ KEEP <- c(names(pretty_vsm_key), HOUSE)
 nice <- function(s) ifelse(s %in% HOUSE, pretty_house[s], pretty_vsm_key[s])
 grp <- function(s) {
   lab <- nice(s)
-  factor(ifelse(s %in% HOUSE, "House model",
+  factor(ifelse(s %in% HOUSE, "Model trained here",
                 ifelse(lab %in% POPFREQ_YES, "Yes", "No")),
-         levels = c("Yes", "No", "House model"))
+         levels = c("Yes", "No", "Model trained here"))
 }
 
 # One knob for the whole figure.  Theme sizes are in points and geom text sizes
@@ -122,14 +122,14 @@ scat <- function(dt, xlab, ylab, note, logx = FALSE, legend_pos = c(0.99, 0.02),
   ax <- min(dt$x)
   ay <- max(dt$y) * (if (logy) 1.8 else 1.06)
   p <- ggplot(dt, aes(x, y, colour = g)) +
-    geom_point(data = dt[g != "House model"], size = PT) +
-    geom_point(data = dt[g == "House model"], size = PT * 1.5, shape = 18) +
+    geom_point(data = dt[g != "Model trained here"], size = PT) +
+    geom_point(data = dt[g == "Model trained here"], size = PT * 1.5, shape = 18) +
     ggrepel::geom_text_repel(
-      aes(label = label, fontface = ifelse(g == "House model", "bold", "plain")),
+      aes(label = label, fontface = ifelse(g == "Model trained here", "bold", "plain")),
       size = LBL, max.overlaps = Inf, min.segment.length = 0.2,
       box.padding = 0.3, seed = 1, show.legend = FALSE) +
     scale_colour_manual(values = pop_cols, drop = FALSE,
-                        name = "Incorporates gene-level\npopulation constraint") +
+                        name = "Incorporates genome-wide\npopulation constraint") +
     annotate("text", x = ax, y = ay, hjust = 0, vjust = 1, size = NOTE,
              colour = "grey15", lineheight = 1.05, label = note) +
     labs(x = xlab, y = ylab) + sc_theme +
@@ -151,8 +151,8 @@ dep[kind == "house", score := paste0(score, "_oof")]
 dep <- dep[score %in% KEEP]
 dtA <- dep[, .(score, x = wg, y = gw, label = nice(score), g = grp(score))]
 stopifnot(nrow(dtA) == N_PTS, !any(is.na(dtA$label)))
-pA <- scat(dtA, sprintf("gnomAD new v2 depletion, top %s within gene", TOP_PCT),
-           sprintf("gnomAD new v2 depletion, top %s genome-wide", TOP_PCT),
+pA <- scat(dtA, sprintf("gnomAD new cohort depletion, top %s within gene", TOP_PCT),
+           sprintf("gnomAD new cohort depletion, top %s genome-wide", TOP_PCT),
            sprintf("Spearman %.2f", cor(dtA$x, dtA$y, method = "spearman"))) +
   geom_abline(slope = 1, intercept = 0, colour = "grey75", linetype = "dashed")
 
@@ -234,7 +234,7 @@ pD <- pD +
 # D's wide method labels below.
 fig <- pA + free(pB, type = "label", side = "l") + pC + pD +
   plot_layout(ncol = 2) +
-  plot_annotation(tag_levels = "A") &
+  plot_annotation(tag_levels = "a") &
   theme(plot.tag = element_text(face = "bold", size = BS + 6))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()

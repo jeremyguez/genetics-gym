@@ -54,7 +54,7 @@ POPFREQ_YES <- POPFREQ_LABELS
 classify_popfreq <- function(model)
   factor(ifelse(model %in% POPFREQ_YES, "Yes", "No"), levels = c("Yes", "No"))
 popfreq_scale <- scale_colour_manual(
-  name = "Incorporates gene-level population constraint", drop = FALSE,
+  name = "Incorporates genome-wide population constraint", drop = FALSE,
   values = c("Yes" = "#D55E00", "No" = "#0072B2"))
 
 # ----------------------------------------------------------------- A meanrank
@@ -79,7 +79,7 @@ panel_meanrank <- function() {
     scale_y_discrete(limits = rev) +
     labs(title = NULL,
          x = sprintf("Mean rank across %d benchmarks (95%% CI)", N_BENCH),
-         y = NULL, tag = "C") +
+         y = NULL, tag = "c") +
     theme_gg_eval(base_size = BS) +
     theme(aspect.ratio = NULL) + tag_theme
 }
@@ -122,7 +122,7 @@ panel_D <- function() {
                     segment.colour = "grey60", segment.size = 0.25, max.overlaps = Inf,
                     force = 4, force_pull = 0.5, max.iter = 20000, seed = 1) +
     popfreq_scale +
-    labs(title = NULL, tag = "D",
+    labs(title = NULL, tag = "d",
          x = sprintf("Within-gene enrichment @ top %s (balanced ClinVar)", TOP_PCT),
          y = sprintf("Enrichment @ top %s (DDD)", TOP_PCT)) +
     theme_gg_eval(base_size = BS) + theme(aspect.ratio = NULL) + tag_theme
@@ -130,9 +130,9 @@ panel_D <- function() {
 
 A <- forest_dot(read_tsv(file.path(DATA, "ddd_rate_ratio_at_0p95.tsv"),
                          show_col_types = FALSE),
-                y_lab = sprintf("Rate ratio @ top %s of scores (DDD)", TOP_PCT), tag = "A", baseline = 1)
+                y_lab = sprintf("Rate ratio @ top %s of scores (DDD)", TOP_PCT), tag = "a", baseline = 1)
 B <- forest_dot(read_tsv(file.path(DATA, "ddd_auc.tsv"), show_col_types = FALSE),
-                y_lab = "Area under ROC (DDD)", tag = "B", baseline = 0.5)
+                y_lab = "Area under ROC (DDD)", tag = "b", baseline = 0.5)
 C <- panel_meanrank()
 D <- panel_D()
 

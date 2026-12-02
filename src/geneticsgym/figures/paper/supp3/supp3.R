@@ -37,10 +37,10 @@ pM <- ggplot(delta, aes(title, change, colour = popfreq, group = label)) +
   geom_point(position = position_dodge(width = 0.75), size = 1.6) +
   geom_text(data = shift, aes(title, Inf, label = paste0("max rank\nshift: ", max_shift)), inherit.aes = FALSE,
             vjust = 1.1, size = 3, lineheight = 0.9) +
-  scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Incorporates gene-level population constraint",
+  scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Incorporates genome-wide population constraint",
                       drop = FALSE) +
   scale_y_continuous(labels = scales::label_percent(accuracy = 1), expand = expansion(mult = c(0.05, 0.25))) +
-  labs(x = NULL, y = "Inner vs outer merge\n(change of the value)", tag = LETTERS[length(plots) + 1]) +
+  labs(x = NULL, y = "Inner vs outer merge\n(change of the value)", tag = letters[length(plots) + 1]) +
   theme_classic(base_size = 11) +
   theme(axis.text.x = element_text(angle = 30, hjust = 1), plot.tag = element_text(face = "bold", size = 14),
         legend.position = "right")

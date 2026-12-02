@@ -227,7 +227,7 @@ def _fig5_evaluation(v, out, **kw):
 
 
 def _fig5_unseen(v, out, **kw):
-    """Supplementary Note 3.8: SCHEMA and Epi25 in full and on their variants unseen in the old cohort (the CHIVES
+    """Supplementary Note 3.3: SCHEMA and Epi25 in full and on their variants unseen in the old cohort (the CHIVES
     training cohort, which overlaps their controls more than their cases)."""
     import geneticsgym as gg
 
@@ -255,7 +255,7 @@ PANELS = [
     Panel("fig4", "Fig. 4 (inner): gnomAD depletion, partition, feature tracking, utility, Shapley 4M / 4M",
           True, _fig4, per_variant=("depletion",)),
     Panel("fig5", "Fig. 5 (inner): CHIVES house models vs the published methods, leave-one-method-out, "
-          "SCHEMA / Epi25 on variants unseen in the old cohort (Supp. Note 3.8)", True, _fig5,
+          "SCHEMA / Epi25 on variants unseen in the old cohort (Supp. Note 3.3)", True, _fig5,
           after={"evaluation": tuple(CHIVES_MODELS), "unseen": tuple(CHIVES_MODELS)},
           per_variant=("evaluation", "unseen"), q_free=tuple(CHIVES_MODELS)),
 ]

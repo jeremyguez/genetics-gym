@@ -83,10 +83,10 @@ den_panel <- function(metric_, title, tag, fill, ord) {
           axis.title = element_text(size = 12), axis.text = element_text(size = 11))
 }
 
-pA <- num_panel("TPR", "Pathogenic selected (drives TPR)", "A", ord_tpr)
-pB <- num_panel("FPR", "Benign selected (drives FPR)", "B", ord_fpr)
-pC <- den_panel("TPR", "Pathogenic in cohort (coverage)", "C", pos_col, ord_tpr)
-pD <- den_panel("FPR", "Benign in cohort (coverage)", "D", neg_col, ord_fpr)
+pA <- num_panel("TPR", "Pathogenic selected (drives TPR)", "a", ord_tpr)
+pB <- num_panel("FPR", "Benign selected (drives FPR)", "b", ord_fpr)
+pC <- den_panel("TPR", "Pathogenic in cohort (coverage)", "c", pos_col, ord_tpr)
+pD <- den_panel("FPR", "Benign in cohort (coverage)", "d", neg_col, ord_fpr)
 
 final <- (pA | pB) / (pC | pD) +
   plot_layout(guides = "collect") &

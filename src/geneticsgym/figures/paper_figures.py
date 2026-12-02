@@ -84,7 +84,7 @@ FIGURES = {f.id: f for f in [
            (("ed7", "proteingym"), ("ed7", "clinvar"), ("ed7", "ddd")), _grid("pA pB pC pD", 5.5, 5.3), dpi=200),
     Figure("ed8", "The gnomAD dataset alongside the nine established datasets", "extended_data_figure_gnomad",
            (("ed9", "ten_datasets"), ("fig2", "h2h"), ("fig2", "benchmarks_outer")),
-           {"a": ('tagit(panel_A(ms_load()), "A")', 10.2, 9), "b": ('tagit(panel_B(), "B")', 8.8, 9),
+           {"a": ('tagit(panel_A(ms_load()), "a")', 10.2, 9), "b": ('tagit(panel_B(), "b")', 8.8, 9),
             "c": ("pC", 19, 6)}, dpi=200),
     Figure("ed9", "Publication year, features used alone and amino-acid contributions", "figure",
            (("fig4", "features"), ("fig4", "shapley")), _grid("pa pb pc pd", 7.5, 7.75), dpi=170, heavy=True),

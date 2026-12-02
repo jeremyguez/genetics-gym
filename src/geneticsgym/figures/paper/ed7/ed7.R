@@ -75,13 +75,13 @@ dd <- read_tsv(file.path(DATA, "ddd_spearman.tsv"), show_col_types = FALSE) |>
 
 py <- expression("|Spearman " * rho * "| (ProteinGym, outer)")
 pA <- scatter(dd, "bench_variant", "pg_outer",
-              expression("DDD variant-level Spearman " * rho * " (outer)"), py, "A")
+              expression("DDD variant-level Spearman " * rho * " (outer)"), py, "a")
 pB <- scatter(dd, "bench_macro", "pg_outer",
-              expression("DDD within-gene Spearman " * rho * " (outer)"), py, "B")
+              expression("DDD within-gene Spearman " * rho * " (outer)"), py, "b")
 pC <- scatter(ab, "clinvar_variant", "pg_outer",
-              expression("ClinVar variant-level Spearman " * rho * " (outer)"), py, "C")
+              expression("ClinVar variant-level Spearman " * rho * " (outer)"), py, "c")
 pD <- scatter(ab, "clinvar_macro", "pg_outer",
-              expression("ClinVar within-gene Spearman " * rho * " (outer)"), py, "D")
+              expression("ClinVar within-gene Spearman " * rho * " (outer)"), py, "d")
 
 fig <- (pA | pB) / (pC | pD) +
   plot_layout(guides = "collect") &

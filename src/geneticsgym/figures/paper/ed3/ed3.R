@@ -82,7 +82,7 @@ attention_panel <- function(x, other, other_name, xlab) {
                     max.overlaps = Inf, segment.colour = "grey70") +
     scale_y_log10() +
     scale_colour_manual(values = c(No = "#1f77b4", Yes = "#d95f02"),
-                        name = "Incorporates gene-level population constraint") +
+                        name = "Incorporates genome-wide population constraint") +
     labs(x = xlab, y = "Enrichment, ClinVar / balanced ClinVar within gene (log)",
          subtitle = sprintf("Spearman rho = %.2f; %.2f controlling for %s tracking", rho, prho, other_name)) +
     theme_ed + theme(legend.position = "bottom", aspect.ratio = 1)
@@ -93,7 +93,7 @@ pC <- attention_panel("partial_rho_pubs_given_loeuf", "constraint", "constraint"
 pD <- attention_panel("constraint", "partial_rho_pubs_given_loeuf", "publication",
                       "Gene-mean score vs constraint (-LOEUF)\n(partial Spearman, controlling for publications)")
 
-fig <- (pA | pB) / (pC | pD) + plot_annotation(tag_levels = "A")
+fig <- (pA | pB) / (pC | pD) + plot_annotation(tag_levels = "a")
 source(file.path(here, "ggym_panel.R")); ggym_panel()
 ggsave(file.path(here, "clinvar_bias.png"), fig, width = 12, height = 10, dpi = 200)
 ggsave(file.path(here, "clinvar_bias.pdf"), fig, width = 12, height = 10)

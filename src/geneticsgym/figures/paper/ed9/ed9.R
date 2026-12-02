@@ -47,7 +47,7 @@ ann <- function(lab) annotate("text", x = -Inf, y = Inf, hjust = -0.08, vjust = 
 yr <- function(y, ylab, tag, logy = FALSE) {
   p <- ggplot(perf_year, aes(year, .data[[y]], colour = pop)) + geom_point(size = 3) +
     geom_text_repel(aes(label = label), size = 3.7, max.overlaps = Inf, seed = 1, show.legend = FALSE) +
-    scale_colour_manual(values = pop_cols, name = "Incorporates gene-level\npopulation constraint") +
+    scale_colour_manual(values = pop_cols, name = "Incorporates genome-wide\npopulation constraint") +
     scale_x_continuous(breaks = seq(2010, 2025, 5), expand = expansion(mult = c(0.08, 0.08))) +
     ann(corlab(perf_year$year, perf_year[[y]])) +
     labs(x = "Publication year of the score version", y = ylab, tag = tag) + th
@@ -78,11 +78,12 @@ ALL <- ALL[paste0("share_", ALL) %in% names(sh)]
 AA <- intersect(AA, ALL)
 sh[, aa_frac := rowSums(.SD[, paste0("share_", AA), with = FALSE]) /
                 rowSums(.SD[, paste0("share_", ALL), with = FALSE])]
+sh <- merge(sh, g, by.x = "vsm", by.y = "method")
 sh[, label := pretty[vsm]]
 stopifnot(nrow(sh) == N_METHODS - 1)
-pd <- ggplot(sh, aes(aa_frac, crude)) + geom_point(size = 3, colour = "#B2182B") +
+pd <- ggplot(sh, aes(aa_frac, gnomad)) + geom_point(size = 3, colour = "#B2182B") +
   geom_text_repel(aes(label = label), size = 3.7, max.overlaps = Inf, seed = 1) +
-  ann(corlab(sh$aa_frac, sh$crude)) +
+  ann(corlab(sh$aa_frac, sh$gnomad)) +
   scale_x_continuous(labels = scales::percent) +
   scale_y_continuous(expand = expansion(mult = c(0.06, 0.18))) +
   labs(x = "Amino-acid fraction of the\nfeature-explained depletion (Fig. 4f)",
@@ -94,4 +95,4 @@ out <- file.path(here, "figure.png")
 ggsave(out, fig, width = 15, height = 15.5, dpi = 170)
 ggsave(sub("[.]png$", ".pdf", out), fig, width = 15, height = 15.5, device = cairo_pdf)
 cat("a:", corlab(perf_year$year, perf_year$gnomad), "| b:", corlab(perf_year$year, perf_year$clinvar),
-    "| d:", corlab(sh$aa_frac, sh$crude), "\nwrote", out, "\n")
+    "| d:", corlab(sh$aa_frac, sh$gnomad), "\nwrote", out, "\n")

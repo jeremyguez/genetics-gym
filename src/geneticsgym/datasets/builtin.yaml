@@ -50,7 +50,7 @@ datasets:
       Biobank, the training cohort of CHIVES), whose individuals overlap the SCHEMA controls more than its cases;
       on bundles built without this column it is derived from the full bundle
     unseen_of: schema
-    citation: See the GeneticsGym manuscript (Supplementary Note 3.8)
+    citation: See the GeneticsGym manuscript (Supplementary Note 3.3)
   epi25_unseen:
     label: Epi25 (unseen)
     kind: binary
@@ -60,7 +60,7 @@ datasets:
       Biobank, the training cohort of CHIVES), whose individuals overlap the Epi25 controls more than its cases;
       on bundles built without this column it is derived from the full bundle
     unseen_of: epi25
-    citation: See the GeneticsGym manuscript (Supplementary Note 3.8)
+    citation: See the GeneticsGym manuscript (Supplementary Note 3.3)
   asc:
     label: ASC
     kind: binary

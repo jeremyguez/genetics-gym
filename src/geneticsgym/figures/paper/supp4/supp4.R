@@ -86,11 +86,11 @@ plots <- lapply(benches, one_matrix)
 
 fig <- wrap_plots(plots, ncol = 4, guides = "collect") +
   plot_annotation(
-    tag_levels = "A",
+    tag_levels = "a",
     title = sprintf("Head-to-head win matrices \u2014 enrichment @ top %s (alpha = 0.05)", TOP_PCT),
-    theme = theme(plot.title = element_text(hjust = 0.5, size = 16),
-                  plot.tag = element_text(face = "bold", size = 16))
-  ) & theme(legend.position = "bottom",
+    theme = theme(plot.title = element_text(hjust = 0.5, size = 16))
+  ) & theme(plot.tag = element_text(face = "bold", size = 16),
+            legend.position = "bottom",
             legend.title = element_text(size = 13),
             legend.text = element_text(size = 12))
 

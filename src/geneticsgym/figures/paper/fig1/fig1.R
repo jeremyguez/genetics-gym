@@ -329,7 +329,7 @@ panel_D <- function() {
 pA <- panel_A(); pB <- panel_B(); pC <- panel_C(); pD <- panel_D()
 
 fig <- (pA | pB) / (pC | pD) +
-  plot_annotation(tag_levels = "A") &
+  plot_annotation(tag_levels = "a") &
   theme(plot.tag = element_text(face = "bold", size = 28))
 
 source(file.path(here, "ggym_panel.R")); ggym_panel()

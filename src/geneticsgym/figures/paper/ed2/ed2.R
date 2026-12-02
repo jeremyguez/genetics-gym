@@ -80,7 +80,7 @@ pD <- panel("ClinVar", "inner")
 
 fig <- (pA | pB) / (pC | pD) +
   plot_annotation(
-    tag_levels = "A",
+    tag_levels = "a",
     title = sprintf("Enrichment @ top %s \u2014 method-rank concordance across modes (n = %d)", TOP_PCT, N),
     caption = paste("Rank 1 = best (top-right). Red + labelled: rank moves",
                     "\u2265 2 positions vs head-to-head. Dashed: perfect agreement."),

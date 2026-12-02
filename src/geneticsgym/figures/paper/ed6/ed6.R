@@ -81,17 +81,17 @@ cd <- read_tsv(file.path(DATA, "enrich_levels_cd.tsv"), show_col_types = FALSE) 
 
 pA <- scatter(cd, "gene_mean", "variant",
               sprintf("Between-gene enrichment @%s (gene mean)", TOP_PCT),
-              sprintf("ClinVar variant enrichment @%s (outer)", TOP_PCT), "A")
+              sprintf("ClinVar variant enrichment @%s (outer)", TOP_PCT), "a")
 pB <- scatter(cd, "within_gene", "variant",
               sprintf("Within-gene enrichment @%s", TOP_PCT),
-              sprintf("ClinVar variant enrichment @%s (outer)", TOP_PCT), "B")
+              sprintf("ClinVar variant enrichment @%s (outer)", TOP_PCT), "b")
 
 # ------------------------------------------------------------------ C panel
 bal <- read_tsv(file.path(DATA, "enrich_levels_balanced.tsv"), show_col_types = FALSE) |>
   mutate(clinvar_training = tr_factor(clinvar_training))
 pC <- scatter(bal, "within_gene", "variant",
               sprintf("Within-gene enrichment @%s", TOP_PCT),
-              sprintf("Balanced ClinVar variant enrichment @%s", TOP_PCT), "C")
+              sprintf("Balanced ClinVar variant enrichment @%s", TOP_PCT), "c")
 
 # ------------------------------------------------------------------ D,E,F panels
 # All evaluated methods except SIFT, as in Figure 3c. D is the DDD FPR, in the order of Figure 3c.
@@ -100,10 +100,10 @@ read_dec <- function(f) read_tsv(file.path(DATA, f), show_col_types = FALSE) |> 
 dec_ddd <- read_dec("fpr_exact_gw_decomp_ddd.tsv")
 dec <- read_dec("fpr_exact_gw_decomp.tsv")
 ord <- tpr_share_order(dec)
-pD <- decomp_bars(dec_ddd, "FPR", sprintf("Share of the DDD FPR @ top %s (FPR at right)", TOP_PCT), "D",
+pD <- decomp_bars(dec_ddd, "FPR", sprintf("Share of the DDD FPR @ top %s (FPR at right)", TOP_PCT), "d",
                   tpr_share_order(dec_ddd))
-pE <- decomp_bars(dec, "TPR", sprintf("Share of the ClinVar TPR @ top %s (TPR at right)", TOP_PCT), "E", ord)
-pF <- decomp_bars(dec, "FPR", sprintf("Share of the ClinVar FPR @ top %s (FPR at right)", TOP_PCT), "F", ord)
+pE <- decomp_bars(dec, "TPR", sprintf("Share of the ClinVar TPR @ top %s (TPR at right)", TOP_PCT), "e", ord)
+pF <- decomp_bars(dec, "FPR", sprintf("Share of the ClinVar FPR @ top %s (FPR at right)", TOP_PCT), "f", ord)
 
 # ----------------------------------------------------------------- assemble
 # Top row: ClinVar enrichment scatters (A,B) with the shared "Training labels" legend.

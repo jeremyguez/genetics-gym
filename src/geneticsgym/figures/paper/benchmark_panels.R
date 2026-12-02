@@ -24,7 +24,7 @@ read_benchmarks <- function(data) {
 }
 
 # One panel, methods named on the x axis by their short names. The six preprint methods alone keep the preprint's
-# colours; otherwise the methods are coloured by whether they incorporate gene-level population constraint, as in
+# colours; otherwise the methods are coloured by whether they incorporate genome-wide population constraint, as in
 # Figure 2f.
 bench_panel <- function(d, title, ylab, tag, order, base_size = 10) {
   six <- all(order %in% names(SIX_COLOURS))
@@ -45,7 +45,7 @@ bench_panel <- function(d, title, ylab, tag, order, base_size = 10) {
       theme(axis.text.x = element_text(colour = "black", size = base_size - 2, margin = margin(t = 7)),
             axis.ticks.x = element_blank(), legend.text = element_text(size = base_size))
   } else {
-    p + scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Incorporates gene-level\npopulation constraint",
+    p + scale_colour_manual(values = BENCH_POPFREQ_COLS, name = "Incorporates genome-wide\npopulation constraint",
                             drop = FALSE) +
       theme(axis.text.x = element_text(angle = 40, hjust = 1, vjust = 1, size = base_size - 2.5))
   }
@@ -57,7 +57,7 @@ bench_panels <- function(b, merge_ = "outer", first_tag = 1, base_size = 10) {
   order <- b$order[b$order %in% tab$label]
   lapply(seq_len(nrow(b$panels)), function(i) {
     p <- b$panels[i, ]
-    bench_panel(filter(tab, dataset == p$dataset), p$title, p$ylab, LETTERS[first_tag + i - 1], order,
+    bench_panel(filter(tab, dataset == p$dataset), p$title, p$ylab, letters[first_tag + i - 1], order,
                 base_size)
   })
 }

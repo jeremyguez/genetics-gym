@@ -1,14 +1,14 @@
 #!/usr/bin/env Rscript
 # Figure 2 of the paper: benchmark results in the style of the preprint (A-E) and the advantage of the methods
-# that incorporate gene-level population constraint across datasets (F).
+# that incorporate genome-wide population constraint across datasets (F).
 #
 # Reads ONLY from ./data/ (copied alongside this script).
 #
 #   A-E  enrichment on DDD, SCHEMA, ClinVar, balanced ClinVar (within gene) and fine-mapped GWAS: every method at
 #        its top-5% cutoff with 95% CIs, outer merge, ordered by their DDD enrichment
-#   F    ranks gained by the methods that incorporate gene-level population constraint on each dataset, adjusted for
+#   F    ranks gained by the methods that incorporate genome-wide population constraint on each dataset, adjusted for
 #        publication year (panelF_popfreq_year.tsv), coloured by dataset type
-#   A-E are coloured by whether the method incorporates gene-level population constraint, with one shared legend.
+#   A-E are coloured by whether the method incorporates genome-wide population constraint, with one shared legend.
 # (DDD enrichment vs coverage, formerly panel D, is in the supplementary coverage figure)
 #
 # Requires: ggplot2, ggrepel, patchwork, readr, dplyr, tidyr, scales.
@@ -49,11 +49,11 @@ BS <- 17
 tag_theme <- theme(plot.tag = element_text(face = "bold", size = 22),
                    plot.tag.position = "topleft")
 
-# Methods that incorporate gene-level population constraint (shared colour key for panels C and D).
+# Methods that incorporate genome-wide population constraint (shared colour key for panels C and D).
 POPFREQ_YES <- POPFREQ_LABELS
 POPFREQ_LEVELS <- c("Yes", "No")
 popfreq_scale <- scale_colour_manual(
-  name = "Incorporates gene-level\npopulation constraint", drop = FALSE,
+  name = "Incorporates genome-wide\npopulation constraint", drop = FALSE,
   values = c("Yes" = "#D55E00", "No" = "#0072B2"))
 classify_popfreq <- function(model) factor(
   ifelse(model %in% POPFREQ_YES, POPFREQ_LEVELS[1], POPFREQ_LEVELS[2]),
@@ -80,7 +80,7 @@ panel_F <- function() {
     scale_colour_manual(values = TYPE_COLS, name = NULL) +
     scale_shape_manual(values = c("P < 0.05" = 16, "P ≥ 0.05" = 21), name = NULL, drop = FALSE) +
     scale_x_continuous(limits = c(min(eff$ci_low) - 0.5, xmax)) +
-    labs(tag = "F", y = NULL,
+    labs(tag = "f", y = NULL,
          x = "Rank advantage of\nconstraint-based methods") +
     guides(colour = guide_legend(nrow = 2), shape = guide_legend(nrow = 2)) +
     theme_gg_eval(base_size = BS - 1) +

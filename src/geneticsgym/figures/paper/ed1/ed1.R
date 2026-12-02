@@ -354,8 +354,8 @@ panel_A <- function() {
 ms <- ms_load()
 tagit <- function(p, t) p + labs(tag = t) +
   theme(plot.tag = element_text(face = "bold", size = 28))
-pA <- tagit(panel_A(), "A"); pB <- tagit(panel_B(ms), "B")
-pC <- tagit(panel_C(ms), "C")
+pA <- tagit(panel_A(), "a"); pB <- tagit(panel_B(ms), "b")
+pC <- tagit(panel_C(ms), "c")
 
 # A and D carry long y-axis tick labels. In a 2x2 patchwork the column is shared
 # (A above C, B above D), so patchwork reserves one wide left gutter per column
