@@ -1,0 +1,45 @@
+{
+ "groups": {
+  "Human population constraint (gnomAD / ExAC)": [
+   "mpc",
+   "MisFit_S"
+  ],
+  "Models trained on vertebrate / primate information": [
+   "gpn_msa",
+   "cadd",
+   "AM",
+   "PAI3D",
+   "gmvp"
+  ],
+  "Vertebrate conservation summary": [
+   "phylop"
+  ],
+  "Protein language model-based": [
+   "esm1b",
+   "ESM_1v",
+   "cpt",
+   "MisFit_D"
+  ],
+  "Protein multiple sequence alignment-based": [
+   "sift",
+   "polyphen",
+   "EVE",
+   "popEVE"
+  ],
+  "Meta-predictors trained on clinical variants": [
+   "REVEL",
+   "mcap"
+  ],
+  "Residue features: structure (AlphaFold)": [
+   "rsasa",
+   "plddt",
+   "foldx_ddg"
+  ],
+  "Residue features: amino-acid chemistry": [
+   "hydropathy",
+   "molar_mass",
+   "delta_hydropathy",
+   "delta_molar_mass"
+  ]
+ }
+}

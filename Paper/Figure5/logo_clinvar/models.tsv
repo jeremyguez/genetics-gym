@@ -1,0 +1,3 @@
+model	group	left_out	methods	features
+logo1	Trained on ClinVar (gMVP, MPC)	gmvp,mpc	AM,popEVE,MisFit_S,MisFit_D,mcap,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,phylop,REVEL	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo2	Trained on ClinVar or HGMD (gMVP, MPC, REVEL, M-CAP)	gmvp,mpc,REVEL,mcap	AM,popEVE,MisFit_S,MisFit_D,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,phylop	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass

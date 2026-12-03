@@ -30,7 +30,7 @@ Everything is also available from Python (`import geneticsgym as gg`).
 7. [CPU and memory](#7-cpu-and-memory)
 8. [Outputs](#8-outputs)
 9. [Python API](#9-python-api)
-10. [Reproducing the manuscript analyses](#10-reproducing-the-manuscript-analyses)
+10. [Reproducing the manuscript](#10-reproducing-the-manuscript) (the figures: [`Paper/`](Paper/README.md))
 11. [Worked example: an ad-hoc method](#11-worked-example-an-ad-hoc-method)
 12. [Configuration reference](#12-configuration-reference)
 13. [Troubleshooting](#13-troubleshooting)
@@ -497,6 +497,10 @@ Pass `figures=False` to skip figures and `out=...` to choose the folder. `bench`
 `report` take `per_variant="none" | "max"` ([§ 5](#variants-mapped-to-several-genes---per-variant)).
 
 ## 10. Reproducing the manuscript
+
+The script and the input tables of every figure of the manuscript (main, Extended Data and Supplementary) are in
+[`Paper/`](Paper/README.md), one folder per figure: `Paper/render.sh fig4` produces Fig. 4 from them, without the
+data bundles.
 
 `ggym paper` recomputes the manuscript's analyses and draws its figures with the manuscript's own R scripts:
 

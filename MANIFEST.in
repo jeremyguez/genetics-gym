@@ -1,3 +1,4 @@
 prune data-pipeline
 prune tools
 prune scratch
+prune Paper

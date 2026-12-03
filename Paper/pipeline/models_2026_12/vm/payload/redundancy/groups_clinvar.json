@@ -1,0 +1,4 @@
+{"groups": {
+ "Trained on ClinVar (gMVP, MPC)": ["gmvp", "mpc"],
+ "Trained on ClinVar or HGMD (gMVP, MPC, REVEL, M-CAP)": ["gmvp", "mpc", "REVEL", "mcap"]
+}}

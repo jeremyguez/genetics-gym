@@ -1,0 +1,27 @@
+name	label	group	colour
+mpc	MPC	Human population constraint (gnomAD / ExAC)	#D55E00
+MisFit_S	MisFit-S	Human population constraint (gnomAD / ExAC)	#D55E00
+CHIVES	CHIVES	Human population constraint (gnomAD / ExAC)	#D55E00
+gpn_msa	GPN-MSA	Models trained on vertebrate / primate information	#009E73
+cadd	CADD	Models trained on vertebrate / primate information	#009E73
+AM	AlphaMissense	Models trained on vertebrate / primate information	#009E73
+PAI3D	PrimateAI-3D	Models trained on vertebrate / primate information	#009E73
+gmvp	gMVP	Models trained on vertebrate / primate information	#009E73
+phylop	phyloP	Vertebrate conservation summary	#8B8B00
+esm1b	ESM-1b	Protein language model-based	#0072B2
+ESM_1v	ESM-1v	Protein language model-based	#0072B2
+cpt	CPT	Protein language model-based	#0072B2
+MisFit_D	MisFit-D	Protein language model-based	#0072B2
+sift	SIFT	Protein multiple sequence alignment-based	#56B4E9
+polyphen	PolyPhen-2	Protein multiple sequence alignment-based	#56B4E9
+EVE	EVE	Protein multiple sequence alignment-based	#56B4E9
+popEVE	popEVE	Protein multiple sequence alignment-based	#56B4E9
+REVEL	REVEL	Meta-predictors trained on clinical variants	#CC79A7
+mcap	M-CAP	Meta-predictors trained on clinical variants	#CC79A7
+rsasa	rSASA	Residue features: structure (AlphaFold)	#5A3E1B
+plddt	pLDDT	Residue features: structure (AlphaFold)	#5A3E1B
+foldx_ddg	FoldX ΔΔG	Residue features: structure (AlphaFold)	#5A3E1B
+hydropathy	hydropathy	Residue features: amino-acid chemistry	#9E9E9E
+molar_mass	molar mass	Residue features: amino-acid chemistry	#9E9E9E
+delta_hydropathy	Δ hydropathy	Residue features: amino-acid chemistry	#9E9E9E
+delta_molar_mass	Δ molar mass	Residue features: amino-acid chemistry	#9E9E9E

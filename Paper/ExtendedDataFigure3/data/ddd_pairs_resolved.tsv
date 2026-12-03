@@ -1,0 +1,6 @@
+metric	n_all	resolved_all	n_top9	resolved_top9
+enrichment	153	115	36	22
+auroc	153	99	36	8
+auprc	153	122	36	22
+pauc	153	122	36	24
+oe	153	142	36	33

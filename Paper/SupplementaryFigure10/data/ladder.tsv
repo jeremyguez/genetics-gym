@@ -1,0 +1,649 @@
+set	n	score	model	level	rate
+ClinVar P/LP (benchmark)	64439	AM	AlphaMissense	variant	0.28932638178096215
+ClinVar P/LP (benchmark)	64439	AM	AlphaMissense	between	0.14452704914200215
+ClinVar P/LP (benchmark)	64439	AM	AlphaMissense	within	0.21208098771750256
+ClinVar P/LP (benchmark)	64439	ESM_1v	ESM-1v	variant	0.291168371361133
+ClinVar P/LP (benchmark)	64439	ESM_1v	ESM-1v	between	0.13620283018867924
+ClinVar P/LP (benchmark)	64439	ESM_1v	ESM-1v	within	0.18471675845790717
+ClinVar P/LP (benchmark)	64439	esm1b	ESM-1b	variant	0.2235288263782923
+ClinVar P/LP (benchmark)	64439	esm1b	ESM-1b	between	0.15970785730197626
+ClinVar P/LP (benchmark)	64439	esm1b	ESM-1b	within	0.14550852517746965
+ClinVar P/LP (benchmark)	64439	EVE	EVE	variant	0.1968623952118069
+ClinVar P/LP (benchmark)	64439	EVE	EVE	between	0.05349065535257197
+ClinVar P/LP (benchmark)	64439	EVE	EVE	within	0.20084016431532184
+ClinVar P/LP (benchmark)	64439	popEVE	popEVE	variant	0.33842551293487955
+ClinVar P/LP (benchmark)	64439	popEVE	popEVE	between	0.2131049836100058
+ClinVar P/LP (benchmark)	64439	popEVE	popEVE	within	0.1948037466547725
+ClinVar P/LP (benchmark)	64439	cpt	CPT	variant	0.41340424057649666
+ClinVar P/LP (benchmark)	64439	cpt	CPT	between	0.18872088809829693
+ClinVar P/LP (benchmark)	64439	cpt	CPT	within	0.20406042128603105
+ClinVar P/LP (benchmark)	64439	gpn_msa	GPN-MSA	variant	0.1275469824174801
+ClinVar P/LP (benchmark)	64439	gpn_msa	GPN-MSA	between	0.09371653812132404
+ClinVar P/LP (benchmark)	64439	gpn_msa	GPN-MSA	within	0.09889973463275345
+ClinVar P/LP (benchmark)	64439	MisFit_D	MisFit-D	variant	0.3007001089792279
+ClinVar P/LP (benchmark)	64439	MisFit_D	MisFit-D	between	0.12707234660687783
+ClinVar P/LP (benchmark)	64439	MisFit_D	MisFit-D	within	0.20783659720616887
+ClinVar P/LP (benchmark)	64439	MisFit_S	MisFit-S	variant	0.3396519269508933
+ClinVar P/LP (benchmark)	64439	MisFit_S	MisFit-S	between	0.223702908390438
+ClinVar P/LP (benchmark)	64439	MisFit_S	MisFit-S	within	0.210346421848684
+ClinVar P/LP (benchmark)	64439	gmvp	gMVP	variant	0.5129813724543963
+ClinVar P/LP (benchmark)	64439	gmvp	gMVP	between	0.34778467681374436
+ClinVar P/LP (benchmark)	64439	gmvp	gMVP	within	0.2122961104140527
+ClinVar P/LP (benchmark)	64439	mcap	M-CAP	variant	0.5654564566992804
+ClinVar P/LP (benchmark)	64439	mcap	M-CAP	between	0.46191104556392143
+ClinVar P/LP (benchmark)	64439	mcap	M-CAP	within	0.1787984151370583
+ClinVar P/LP (benchmark)	64439	PAI3D	PrimateAI-3D	variant	0.24451796312613255
+ClinVar P/LP (benchmark)	64439	PAI3D	PrimateAI-3D	between	0.11572756592676911
+ClinVar P/LP (benchmark)	64439	PAI3D	PrimateAI-3D	within	0.1784176489168925
+ClinVar P/LP (benchmark)	64439	cadd	CADD	variant	0.2849826968140412
+ClinVar P/LP (benchmark)	64439	cadd	CADD	between	0.08161206722636913
+ClinVar P/LP (benchmark)	64439	cadd	CADD	within	0.2491813963593476
+ClinVar P/LP (benchmark)	64439	mpc	MPC	variant	0.2455928935408346
+ClinVar P/LP (benchmark)	64439	mpc	MPC	between	0.18914878938204277
+ClinVar P/LP (benchmark)	64439	mpc	MPC	within	0.1349504200523344
+ClinVar P/LP (benchmark)	64439	polyphen	PolyPhen-2	variant	0.35899624445203143
+ClinVar P/LP (benchmark)	64439	polyphen	PolyPhen-2	between	0.11674606992659725
+ClinVar P/LP (benchmark)	64439	polyphen	PolyPhen-2	within	0.29162916291629165
+ClinVar P/LP (benchmark)	64439	sift	SIFT	variant	0.7201461525192492
+ClinVar P/LP (benchmark)	64439	sift	SIFT	between	0.0694541447439897
+ClinVar P/LP (benchmark)	64439	sift	SIFT	within	0.7201461525192492
+ClinVar P/LP (benchmark)	64439	phylop	phyloP	variant	0.1345768866680116
+ClinVar P/LP (benchmark)	64439	phylop	phyloP	between	0.08515029718027903
+ClinVar P/LP (benchmark)	64439	phylop	phyloP	within	0.14168438368069028
+ClinVar P/LP (benchmark)	64439	REVEL	REVEL	variant	0.5857635823770163
+ClinVar P/LP (benchmark)	64439	REVEL	REVEL	between	0.47971701780300086
+ClinVar P/LP (benchmark)	64439	REVEL	REVEL	within	0.236321322526282
+DDD cases	25900	AM	AlphaMissense	variant	0.1211943793911007
+DDD cases	25900	AM	AlphaMissense	between	0.10754900058218514
+DDD cases	25900	AM	AlphaMissense	within	0.06682279469164715
+DDD cases	25900	ESM_1v	ESM-1v	variant	0.09301598642493525
+DDD cases	25900	ESM_1v	ESM-1v	between	0.0845454145977062
+DDD cases	25900	ESM_1v	ESM-1v	within	0.056086451728141466
+DDD cases	25900	esm1b	ESM-1b	variant	0.07272582760402178
+DDD cases	25900	esm1b	ESM-1b	between	0.09351522340846184
+DDD cases	25900	esm1b	ESM-1b	within	0.04605969081588046
+DDD cases	25900	EVE	EVE	variant	0.07060373216245884
+DDD cases	25900	EVE	EVE	between	0.056350819530337756
+DDD cases	25900	EVE	EVE	within	0.07025246981339188
+DDD cases	25900	popEVE	popEVE	variant	0.11824042805140125
+DDD cases	25900	popEVE	popEVE	between	0.09464362850971922
+DDD cases	25900	popEVE	popEVE	within	0.058769352221393796
+DDD cases	25900	cpt	CPT	variant	0.09010020373373248
+DDD cases	25900	cpt	CPT	between	0.08850028667376525
+DDD cases	25900	cpt	CPT	within	0.05438443307970563
+DDD cases	25900	gpn_msa	GPN-MSA	variant	0.05390169504614078
+DDD cases	25900	gpn_msa	GPN-MSA	between	0.09996138996138997
+DDD cases	25900	gpn_msa	GPN-MSA	within	0.02683501293486235
+DDD cases	25900	MisFit_D	MisFit-D	variant	0.08695826003518312
+DDD cases	25900	MisFit_D	MisFit-D	between	0.07765910985826022
+DDD cases	25900	MisFit_D	MisFit-D	within	0.07036622421237806
+DDD cases	25900	MisFit_S	MisFit-S	variant	0.13118227979688937
+DDD cases	25900	MisFit_S	MisFit-S	between	0.11288017152386247
+DDD cases	25900	MisFit_S	MisFit-S	within	0.07180840430210707
+DDD cases	25900	gmvp	gMVP	variant	0.11209095231919769
+DDD cases	25900	gmvp	gMVP	between	0.0977592361618855
+DDD cases	25900	gmvp	gMVP	within	0.061124800069165264
+DDD cases	25900	mcap	M-CAP	variant	0.09944064636420137
+DDD cases	25900	mcap	M-CAP	between	0.08661386903612131
+DDD cases	25900	mcap	M-CAP	within	0.06292728402734618
+DDD cases	25900	PAI3D	PrimateAI-3D	variant	0.08765739032801348
+DDD cases	25900	PAI3D	PrimateAI-3D	between	0.08598071755966492
+DDD cases	25900	PAI3D	PrimateAI-3D	within	0.05473574464672387
+DDD cases	25900	cadd	CADD	variant	0.13903474903474902
+DDD cases	25900	cadd	CADD	between	0.08764478764478764
+DDD cases	25900	cadd	CADD	within	0.11517374517374518
+DDD cases	25900	mpc	MPC	variant	0.12109744560075686
+DDD cases	25900	mpc	MPC	between	0.1176855984603415
+DDD cases	25900	mpc	MPC	within	0.04750935790382954
+DDD cases	25900	polyphen	PolyPhen-2	variant	0.13082596439742056
+DDD cases	25900	polyphen	PolyPhen-2	between	0.05861682820403908
+DDD cases	25900	polyphen	PolyPhen-2	within	0.11538015986407692
+DDD cases	25900	sift	SIFT	variant	0.3698783982650453
+DDD cases	25900	sift	SIFT	between	0.05670800015451771
+DDD cases	25900	sift	SIFT	within	0.3698783982650453
+DDD cases	25900	phylop	phyloP	variant	0.08867946390637674
+DDD cases	25900	phylop	phyloP	between	0.08469143430910636
+DDD cases	25900	phylop	phyloP	within	0.09242593951566182
+DDD cases	25900	REVEL	REVEL	variant	0.09883630721489527
+DDD cases	25900	REVEL	REVEL	between	0.08667183262301434
+DDD cases	25900	REVEL	REVEL	within	0.0686966640806827
+ClinVar negatives (benchmark)	397032	AM	AlphaMissense	variant	0.001869013733769972
+ClinVar negatives (benchmark)	397032	AM	AlphaMissense	between	0.02352989142206265
+ClinVar negatives (benchmark)	397032	AM	AlphaMissense	within	0.007058338398592616
+ClinVar negatives (benchmark)	397032	ESM_1v	ESM-1v	variant	0.004263363376438658
+ClinVar negatives (benchmark)	397032	ESM_1v	ESM-1v	between	0.036625237324016284
+ClinVar negatives (benchmark)	397032	ESM_1v	ESM-1v	within	0.009912773399515247
+ClinVar negatives (benchmark)	397032	esm1b	ESM-1b	variant	0.004475245269219125
+ClinVar negatives (benchmark)	397032	esm1b	ESM-1b	between	0.03505547219270093
+ClinVar negatives (benchmark)	397032	esm1b	ESM-1b	within	0.0083539910015497
+ClinVar negatives (benchmark)	397032	EVE	EVE	variant	0.012599644597960364
+ClinVar negatives (benchmark)	397032	EVE	EVE	between	0.04221028853432193
+ClinVar negatives (benchmark)	397032	EVE	EVE	within	0.013224095972823877
+ClinVar negatives (benchmark)	397032	popEVE	popEVE	variant	0.0055282117126756545
+ClinVar negatives (benchmark)	397032	popEVE	popEVE	between	0.034391959918741326
+ClinVar negatives (benchmark)	397032	popEVE	popEVE	within	0.009048434267779442
+ClinVar negatives (benchmark)	397032	cpt	CPT	variant	0.00466733189558052
+ClinVar negatives (benchmark)	397032	cpt	CPT	between	0.03804254036952324
+ClinVar negatives (benchmark)	397032	cpt	CPT	within	0.007908713425821612
+ClinVar negatives (benchmark)	397032	gpn_msa	GPN-MSA	variant	0.002546394245300127
+ClinVar negatives (benchmark)	397032	gpn_msa	GPN-MSA	between	0.019235225372262185
+ClinVar negatives (benchmark)	397032	gpn_msa	GPN-MSA	within	0.006271534788127909
+ClinVar negatives (benchmark)	397032	MisFit_D	MisFit-D	variant	0.006066737183902391
+ClinVar negatives (benchmark)	397032	MisFit_D	MisFit-D	between	0.02938164548797856
+ClinVar negatives (benchmark)	397032	MisFit_D	MisFit-D	within	0.008920225327167176
+ClinVar negatives (benchmark)	397032	MisFit_S	MisFit-S	variant	0.0029673225525738835
+ClinVar negatives (benchmark)	397032	MisFit_S	MisFit-S	between	0.029453421577764087
+ClinVar negatives (benchmark)	397032	MisFit_S	MisFit-S	within	0.009913624776682072
+ClinVar negatives (benchmark)	397032	gmvp	gMVP	variant	0.005675338971320093
+ClinVar negatives (benchmark)	397032	gmvp	gMVP	between	0.03729961603755312
+ClinVar negatives (benchmark)	397032	gmvp	gMVP	within	0.010955183937670145
+ClinVar negatives (benchmark)	397032	mcap	M-CAP	variant	0.024906625596629362
+ClinVar negatives (benchmark)	397032	mcap	M-CAP	between	0.06227791522852459
+ClinVar negatives (benchmark)	397032	mcap	M-CAP	within	0.022515019624738366
+ClinVar negatives (benchmark)	397032	PAI3D	PrimateAI-3D	variant	0.004006610907998197
+ClinVar negatives (benchmark)	397032	PAI3D	PrimateAI-3D	between	0.025952143780598944
+ClinVar negatives (benchmark)	397032	PAI3D	PrimateAI-3D	within	0.008085215605749487
+ClinVar negatives (benchmark)	397032	cadd	CADD	variant	0.01657045275947531
+ClinVar negatives (benchmark)	397032	cadd	CADD	between	0.02020743919885551
+ClinVar negatives (benchmark)	397032	cadd	CADD	within	0.026501642185012796
+ClinVar negatives (benchmark)	397032	mpc	MPC	variant	0.004920611446471546
+ClinVar negatives (benchmark)	397032	mpc	MPC	between	0.0288819134054386
+ClinVar negatives (benchmark)	397032	mpc	MPC	within	0.010251273846815718
+ClinVar negatives (benchmark)	397032	polyphen	PolyPhen-2	variant	0.030727440565366748
+ClinVar negatives (benchmark)	397032	polyphen	PolyPhen-2	between	0.04100434027121021
+ClinVar negatives (benchmark)	397032	polyphen	PolyPhen-2	within	0.02840705598684443
+ClinVar negatives (benchmark)	397032	sift	SIFT	variant	0.14903697167378369
+ClinVar negatives (benchmark)	397032	sift	SIFT	between	0.04989681138333371
+ClinVar negatives (benchmark)	397032	sift	SIFT	within	0.14903697167378369
+ClinVar negatives (benchmark)	397032	phylop	phyloP	variant	0.027188663444754978
+ClinVar negatives (benchmark)	397032	phylop	phyloP	between	0.022491044392605766
+ClinVar negatives (benchmark)	397032	phylop	phyloP	within	0.03677116019089322
+ClinVar negatives (benchmark)	397032	REVEL	REVEL	variant	0.00847675902766251
+ClinVar negatives (benchmark)	397032	REVEL	REVEL	between	0.05212860855063283
+ClinVar negatives (benchmark)	397032	REVEL	REVEL	within	0.011401555694195624
+ClinVar B/LB	178396	AM	AlphaMissense	variant	0.0024063397100330497
+ClinVar B/LB	178396	AM	AlphaMissense	between	0.03435736394337293
+ClinVar B/LB	178396	AM	AlphaMissense	within	0.0035944322485706704
+ClinVar B/LB	178396	ESM_1v	ESM-1v	variant	0.003385384356333859
+ClinVar B/LB	178396	ESM_1v	ESM-1v	between	0.049336588472561296
+ClinVar B/LB	178396	ESM_1v	ESM-1v	within	0.005299633102323685
+ClinVar B/LB	178396	esm1b	ESM-1b	variant	0.003988755249705608
+ClinVar B/LB	178396	esm1b	ESM-1b	between	0.0481656839108839
+ClinVar B/LB	178396	esm1b	ESM-1b	within	0.004642203208701749
+ClinVar B/LB	178396	EVE	EVE	variant	0.007009002943435965
+ClinVar B/LB	178396	EVE	EVE	between	0.04081815241254482
+ClinVar B/LB	178396	EVE	EVE	within	0.006568782315215234
+ClinVar B/LB	178396	popEVE	popEVE	variant	0.007207969338075343
+ClinVar B/LB	178396	popEVE	popEVE	between	0.0570758028327988
+ClinVar B/LB	178396	popEVE	popEVE	within	0.004462898380580781
+ClinVar B/LB	178396	cpt	CPT	variant	0.004065515378888516
+ClinVar B/LB	178396	cpt	CPT	between	0.052671398205857985
+ClinVar B/LB	178396	cpt	CPT	within	0.004306380742449236
+ClinVar B/LB	178396	gpn_msa	GPN-MSA	variant	0.0034698087401062805
+ClinVar B/LB	178396	gpn_msa	GPN-MSA	between	0.0296587367429763
+ClinVar B/LB	178396	gpn_msa	GPN-MSA	within	0.0033520930962577635
+ClinVar B/LB	178396	MisFit_D	MisFit-D	variant	0.0037989561615850674
+ClinVar B/LB	178396	MisFit_D	MisFit-D	between	0.0356507993491717
+ClinVar B/LB	178396	MisFit_D	MisFit-D	within	0.004771432969062644
+ClinVar B/LB	178396	MisFit_S	MisFit-S	variant	0.005834983313626855
+ClinVar B/LB	178396	MisFit_S	MisFit-S	between	0.050202663578459754
+ClinVar B/LB	178396	MisFit_S	MisFit-S	within	0.0052892654497624725
+ClinVar B/LB	178396	gmvp	gMVP	variant	0.006108459084636094
+ClinVar B/LB	178396	gmvp	gMVP	between	0.05582302202759917
+ClinVar B/LB	178396	gmvp	gMVP	within	0.004766106347518533
+ClinVar B/LB	178396	mcap	M-CAP	variant	0.030616859288473085
+ClinVar B/LB	178396	mcap	M-CAP	between	0.1016781725318516
+ClinVar B/LB	178396	mcap	M-CAP	within	0.012469142209010105
+ClinVar B/LB	178396	PAI3D	PrimateAI-3D	variant	0.0043018770523538434
+ClinVar B/LB	178396	PAI3D	PrimateAI-3D	between	0.037854963486123556
+ClinVar B/LB	178396	PAI3D	PrimateAI-3D	within	0.0037999913962458954
+ClinVar B/LB	178396	cadd	CADD	variant	0.012853427206888047
+ClinVar B/LB	178396	cadd	CADD	between	0.026138478441220653
+ClinVar B/LB	178396	cadd	CADD	within	0.017309805152581896
+ClinVar B/LB	178396	mpc	MPC	variant	0.008333648715134543
+ClinVar B/LB	178396	mpc	MPC	between	0.048276896726322564
+ClinVar B/LB	178396	mpc	MPC	within	0.0064337887446542785
+ClinVar B/LB	178396	polyphen	PolyPhen-2	variant	0.020319368439938996
+ClinVar B/LB	178396	polyphen	PolyPhen-2	between	0.04972304449228561
+ClinVar B/LB	178396	polyphen	PolyPhen-2	within	0.01722997218982686
+ClinVar B/LB	178396	sift	SIFT	variant	0.11767869278728245
+ClinVar B/LB	178396	sift	SIFT	between	0.04864437389928994
+ClinVar B/LB	178396	sift	SIFT	within	0.11767869278728245
+ClinVar B/LB	178396	phylop	phyloP	variant	0.027080225659200773
+ClinVar B/LB	178396	phylop	phyloP	between	0.032519915014323116
+ClinVar B/LB	178396	phylop	phyloP	within	0.027540067966936217
+ClinVar B/LB	178396	REVEL	REVEL	variant	0.007608654127774453
+ClinVar B/LB	178396	REVEL	REVEL	between	0.08295669346875441
+ClinVar B/LB	178396	REVEL	REVEL	within	0.00558392441009054
+B/LB, >=2 stars	48479	AM	AlphaMissense	variant	0.001142706456291478
+B/LB, >=2 stars	48479	AM	AlphaMissense	between	0.033553013346597035
+B/LB, >=2 stars	48479	AM	AlphaMissense	within	0.0029666417615259524
+B/LB, >=2 stars	48479	ESM_1v	ESM-1v	variant	0.0027542789691127286
+B/LB, >=2 stars	48479	ESM_1v	ESM-1v	between	0.05506903776930103
+B/LB, >=2 stars	48479	ESM_1v	ESM-1v	within	0.0062954947865433795
+B/LB, >=2 stars	48479	esm1b	ESM-1b	variant	0.0030864953580089657
+B/LB, >=2 stars	48479	esm1b	ESM-1b	between	0.05280591528828482
+B/LB, >=2 stars	48479	esm1b	ESM-1b	within	0.00480121500134728
+B/LB, >=2 stars	48479	EVE	EVE	variant	0.008329915123213329
+B/LB, >=2 stars	48479	EVE	EVE	between	0.036002386325318395
+B/LB, >=2 stars	48479	EVE	EVE	within	0.008266809705613228
+B/LB, >=2 stars	48479	popEVE	popEVE	variant	0.005900542723715764
+B/LB, >=2 stars	48479	popEVE	popEVE	between	0.06054317657129517
+B/LB, >=2 stars	48479	popEVE	popEVE	within	0.0048908241827590555
+B/LB, >=2 stars	48479	cpt	CPT	variant	0.0037329991907484273
+B/LB, >=2 stars	48479	cpt	CPT	between	0.05876756278349375
+B/LB, >=2 stars	48479	cpt	CPT	within	0.0045161458741222234
+B/LB, >=2 stars	48479	gpn_msa	GPN-MSA	variant	0.0025165535592730874
+B/LB, >=2 stars	48479	gpn_msa	GPN-MSA	between	0.026485694836939706
+B/LB, >=2 stars	48479	gpn_msa	GPN-MSA	within	0.0039398502444357355
+B/LB, >=2 stars	48479	MisFit_D	MisFit-D	variant	0.0030433806470925736
+B/LB, >=2 stars	48479	MisFit_D	MisFit-D	between	0.036782392132655016
+B/LB, >=2 stars	48479	MisFit_D	MisFit-D	within	0.0045151794846209495
+B/LB, >=2 stars	48479	MisFit_S	MisFit-S	variant	0.0026691945019582408
+B/LB, >=2 stars	48479	MisFit_S	MisFit-S	between	0.05132080291193938
+B/LB, >=2 stars	48479	MisFit_S	MisFit-S	within	0.004614962456656772
+B/LB, >=2 stars	48479	gmvp	gMVP	variant	0.0046650846726350986
+B/LB, >=2 stars	48479	gmvp	gMVP	between	0.05911788665192599
+B/LB, >=2 stars	48479	gmvp	gMVP	within	0.005096537590335455
+B/LB, >=2 stars	48479	mcap	M-CAP	variant	0.03852619781451387
+B/LB, >=2 stars	48479	mcap	M-CAP	between	0.1226154100256008
+B/LB, >=2 stars	48479	mcap	M-CAP	within	0.012468478565424488
+B/LB, >=2 stars	48479	PAI3D	PrimateAI-3D	variant	0.00266741901561979
+B/LB, >=2 stars	48479	PAI3D	PrimateAI-3D	between	0.03920892013716652
+B/LB, >=2 stars	48479	PAI3D	PrimateAI-3D	within	0.003795942445305086
+B/LB, >=2 stars	48479	cadd	CADD	variant	0.014789909032777078
+B/LB, >=2 stars	48479	cadd	CADD	between	0.024649848387961797
+B/LB, >=2 stars	48479	cadd	CADD	within	0.020730625631716827
+B/LB, >=2 stars	48479	mpc	MPC	variant	0.004234202648399363
+B/LB, >=2 stars	48479	mpc	MPC	between	0.045016817951435285
+B/LB, >=2 stars	48479	mpc	MPC	within	0.007092963672159443
+B/LB, >=2 stars	48479	polyphen	PolyPhen-2	variant	0.02434194240448882
+B/LB, >=2 stars	48479	polyphen	PolyPhen-2	between	0.0569937498710782
+B/LB, >=2 stars	48479	polyphen	PolyPhen-2	within	0.020876309926561597
+B/LB, >=2 stars	48479	sift	SIFT	variant	0.13376499631859326
+B/LB, >=2 stars	48479	sift	SIFT	between	0.04929940774675499
+B/LB, >=2 stars	48479	sift	SIFT	within	0.13376499631859326
+B/LB, >=2 stars	48479	phylop	phyloP	variant	0.03232594120680763
+B/LB, >=2 stars	48479	phylop	phyloP	between	0.029374149098560173
+B/LB, >=2 stars	48479	phylop	phyloP	within	0.034244455905105727
+B/LB, >=2 stars	48479	REVEL	REVEL	variant	0.00803305026394308
+B/LB, >=2 stars	48479	REVEL	REVEL	between	0.10092180217503884
+B/LB, >=2 stars	48479	REVEL	REVEL	within	0.005347716318567822
+B/LB, 0-1 star	129917	AM	AlphaMissense	variant	0.002884311671903313
+B/LB, 0-1 star	129917	AM	AlphaMissense	between	0.03465795119231097
+B/LB, 0-1 star	129917	AM	AlphaMissense	within	0.0038318953335660733
+B/LB, 0-1 star	129917	ESM_1v	ESM-1v	variant	0.0036191401505950935
+B/LB, 0-1 star	129917	ESM_1v	ESM-1v	between	0.04728645678217679
+B/LB, 0-1 star	129917	ESM_1v	ESM-1v	within	0.004930774836045665
+B/LB, 0-1 star	129917	esm1b	ESM-1b	variant	0.00433594118201527
+B/LB, 0-1 star	129917	esm1b	ESM-1b	between	0.046433329876098
+B/LB, 0-1 star	129917	esm1b	ESM-1b	within	0.004581016118390046
+B/LB, 0-1 star	129917	EVE	EVE	variant	0.006511561586539604
+B/LB, 0-1 star	129917	EVE	EVE	between	0.04255737704918033
+B/LB, 0-1 star	129917	EVE	EVE	within	0.0059293234154804055
+B/LB, 0-1 star	129917	popEVE	popEVE	variant	0.007700351744462402
+B/LB, 0-1 star	129917	popEVE	popEVE	between	0.05582358286415543
+B/LB, 0-1 star	129917	popEVE	popEVE	within	0.004301739709097823
+B/LB, 0-1 star	129917	cpt	CPT	variant	0.004194571373570147
+B/LB, 0-1 star	129917	cpt	CPT	between	0.050400916380297825
+B/LB, 0-1 star	129917	cpt	CPT	within	0.004224966818306163
+B/LB, 0-1 star	129917	gpn_msa	GPN-MSA	variant	0.0038255193700593455
+B/LB, 0-1 star	129917	gpn_msa	GPN-MSA	between	0.03084276884472394
+B/LB, 0-1 star	129917	gpn_msa	GPN-MSA	within	0.0031327693835294843
+B/LB, 0-1 star	129917	MisFit_D	MisFit-D	variant	0.004093459216117145
+B/LB, 0-1 star	129917	MisFit_D	MisFit-D	between	0.035227959657662816
+B/LB, 0-1 star	129917	MisFit_D	MisFit-D	within	0.004871313698989761
+B/LB, 0-1 star	129917	MisFit_S	MisFit-S	variant	0.00706895881140368
+B/LB, 0-1 star	129917	MisFit_S	MisFit-S	between	0.04978484103689917
+B/LB, 0-1 star	129917	MisFit_S	MisFit-S	within	0.005552098323674692
+B/LB, 0-1 star	129917	gmvp	gMVP	variant	0.006668830285074174
+B/LB, 0-1 star	129917	gmvp	gMVP	between	0.05459755189667411
+B/LB, 0-1 star	129917	gmvp	gMVP	within	0.0046378207477046456
+B/LB, 0-1 star	129917	mcap	M-CAP	variant	0.028493243433859002
+B/LB, 0-1 star	129917	mcap	M-CAP	between	0.0938612853993556
+B/LB, 0-1 star	129917	mcap	M-CAP	within	0.012469320393827404
+B/LB, 0-1 star	129917	PAI3D	PrimateAI-3D	variant	0.004936060108473902
+B/LB, 0-1 star	129917	PAI3D	PrimateAI-3D	between	0.03735026931425356
+B/LB, 0-1 star	129917	PAI3D	PrimateAI-3D	within	0.0038015624222520776
+B/LB, 0-1 star	129917	cadd	CADD	variant	0.012130821986345129
+B/LB, 0-1 star	129917	cadd	CADD	between	0.026693966147617324
+B/LB, 0-1 star	129917	cadd	CADD	within	0.016033313577130014
+B/LB, 0-1 star	129917	mpc	MPC	variant	0.009933077991497959
+B/LB, 0-1 star	129917	mpc	MPC	between	0.049490850755359576
+B/LB, 0-1 star	129917	mpc	MPC	within	0.006176606759543752
+B/LB, 0-1 star	129917	polyphen	PolyPhen-2	variant	0.018817949428685823
+B/LB, 0-1 star	129917	polyphen	PolyPhen-2	between	0.047009369538606044
+B/LB, 0-1 star	129917	polyphen	PolyPhen-2	within	0.015868982721980965
+B/LB, 0-1 star	129917	sift	SIFT	variant	0.11164121361866755
+B/LB, 0-1 star	129917	sift	SIFT	between	0.04839989217083221
+B/LB, 0-1 star	129917	sift	SIFT	within	0.11164121361866755
+B/LB, 0-1 star	129917	phylop	phyloP	variant	0.025121874205796053
+B/LB, 0-1 star	129917	phylop	phyloP	between	0.03369385320041569
+B/LB, 0-1 star	129917	phylop	phyloP	within	0.025037159118038922
+B/LB, 0-1 star	129917	REVEL	REVEL	variant	0.007445721133511913
+B/LB, 0-1 star	129917	REVEL	REVEL	between	0.0762310973245444
+B/LB, 0-1 star	129917	REVEL	REVEL	within	0.0056746087692090795
+B/LB, AF >= 1%	16284	AM	AlphaMissense	variant	0.00044526429616436615
+B/LB, AF >= 1%	16284	AM	AlphaMissense	between	0.014698616600790514
+B/LB, AF >= 1%	16284	AM	AlphaMissense	within	0.0029260225176515487
+B/LB, AF >= 1%	16284	ESM_1v	ESM-1v	variant	0.001601708489054992
+B/LB, AF >= 1%	16284	ESM_1v	ESM-1v	between	0.03526528030362932
+B/LB, AF >= 1%	16284	ESM_1v	ESM-1v	within	0.005250044491902473
+B/LB, AF >= 1%	16284	esm1b	ESM-1b	variant	0.0017045067157564601
+B/LB, AF >= 1%	16284	esm1b	ESM-1b	between	0.029231944975162398
+B/LB, AF >= 1%	16284	esm1b	ESM-1b	within	0.004295356923706279
+B/LB, AF >= 1%	16284	EVE	EVE	variant	0.006802721088435374
+B/LB, AF >= 1%	16284	EVE	EVE	between	0.03856474737407038
+B/LB, AF >= 1%	16284	EVE	EVE	within	0.006888831481959873
+B/LB, AF >= 1%	16284	popEVE	popEVE	variant	0.002583979328165375
+B/LB, AF >= 1%	16284	popEVE	popEVE	between	0.024616564417177914
+B/LB, AF >= 1%	16284	popEVE	popEVE	within	0.004737295434969853
+B/LB, AF >= 1%	16284	cpt	CPT	variant	0.0024673439767779392
+B/LB, AF >= 1%	16284	cpt	CPT	between	0.041674896306537625
+B/LB, AF >= 1%	16284	cpt	CPT	within	0.0043541364296081275
+B/LB, AF >= 1%	16284	gpn_msa	GPN-MSA	variant	0.001043969540653402
+B/LB, AF >= 1%	16284	gpn_msa	GPN-MSA	between	0.00939572586588062
+B/LB, AF >= 1%	16284	gpn_msa	GPN-MSA	within	0.0031319086219602065
+B/LB, AF >= 1%	16284	MisFit_D	MisFit-D	variant	0.0021557719054242004
+B/LB, AF >= 1%	16284	MisFit_D	MisFit-D	between	0.024534043362495244
+B/LB, AF >= 1%	16284	MisFit_D	MisFit-D	within	0.0034770514603616135
+B/LB, AF >= 1%	16284	MisFit_S	MisFit-S	variant	0.0002781641168289291
+B/LB, AF >= 1%	16284	MisFit_S	MisFit-S	between	0.014137187777355141
+B/LB, AF >= 1%	16284	MisFit_S	MisFit-S	within	0.003407510431154381
+B/LB, AF >= 1%	16284	gmvp	gMVP	variant	0.003049233972928752
+B/LB, AF >= 1%	16284	gmvp	gMVP	between	0.03433417686888722
+B/LB, AF >= 1%	16284	gmvp	gMVP	within	0.005503495463334821
+B/LB, AF >= 1%	16284	mcap	M-CAP	variant	0.0001024380249948781
+B/LB, AF >= 1%	16284	mcap	M-CAP	between	0.05465387925734661
+B/LB, AF >= 1%	16284	mcap	M-CAP	within	0.003995082974800246
+B/LB, AF >= 1%	16284	PAI3D	PrimateAI-3D	variant	0.0017240140794483154
+B/LB, AF >= 1%	16284	PAI3D	PrimateAI-3D	between	0.016795279164775308
+B/LB, AF >= 1%	16284	PAI3D	PrimateAI-3D	within	0.0035916959988506574
+B/LB, AF >= 1%	16284	cadd	CADD	variant	0.0068165070007369195
+B/LB, AF >= 1%	16284	cadd	CADD	between	0.013510194055514615
+B/LB, AF >= 1%	16284	cadd	CADD	within	0.012466224514861214
+B/LB, AF >= 1%	16284	mpc	MPC	variant	0.002277731379545972
+B/LB, AF >= 1%	16284	mpc	MPC	between	0.012966411476653563
+B/LB, AF >= 1%	16284	mpc	MPC	within	0.007288740414547111
+B/LB, AF >= 1%	16284	polyphen	PolyPhen-2	variant	0.020940800786047653
+B/LB, AF >= 1%	16284	polyphen	PolyPhen-2	between	0.047285679194301156
+B/LB, AF >= 1%	16284	polyphen	PolyPhen-2	within	0.01780889216408745
+B/LB, AF >= 1%	16284	sift	SIFT	variant	0.09911560328490208
+B/LB, AF >= 1%	16284	sift	SIFT	between	0.03526881720430108
+B/LB, AF >= 1%	16284	sift	SIFT	within	0.09911560328490208
+B/LB, AF >= 1%	16284	phylop	phyloP	variant	0.018738096700866253
+B/LB, AF >= 1%	16284	phylop	phyloP	between	0.012221335134803168
+B/LB, AF >= 1%	16284	phylop	phyloP	within	0.02598758985070959
+B/LB, AF >= 1%	16284	REVEL	REVEL	variant	0.002652519893899204
+B/LB, AF >= 1%	16284	REVEL	REVEL	between	0.055209040943617615
+B/LB, AF >= 1%	16284	REVEL	REVEL	within	0.0031700847512453906
+B/LB, AF < 0.1% or absent	135474	AM	AlphaMissense	variant	0.0028896616117711454
+B/LB, AF < 0.1% or absent	135474	AM	AlphaMissense	between	0.03938440065925255
+B/LB, AF < 0.1% or absent	135474	AM	AlphaMissense	within	0.0032760230528993206
+B/LB, AF < 0.1% or absent	135474	ESM_1v	ESM-1v	variant	0.003699241898781927
+B/LB, AF < 0.1% or absent	135474	ESM_1v	ESM-1v	between	0.053686277794841725
+B/LB, AF < 0.1% or absent	135474	ESM_1v	ESM-1v	within	0.004818749315518563
+B/LB, AF < 0.1% or absent	135474	esm1b	ESM-1b	variant	0.004284402733856983
+B/LB, AF < 0.1% or absent	135474	esm1b	ESM-1b	between	0.05304560759106214
+B/LB, AF < 0.1% or absent	135474	esm1b	ESM-1b	within	0.004200940342937691
+B/LB, AF < 0.1% or absent	135474	EVE	EVE	variant	0.006230122941092704
+B/LB, AF < 0.1% or absent	135474	EVE	EVE	between	0.04104541792274336
+B/LB, AF < 0.1% or absent	135474	EVE	EVE	within	0.005601177196563345
+B/LB, AF < 0.1% or absent	135474	popEVE	popEVE	variant	0.008900070013884109
+B/LB, AF < 0.1% or absent	135474	popEVE	popEVE	between	0.0673142205364498
+B/LB, AF < 0.1% or absent	135474	popEVE	popEVE	within	0.003939764326146032
+B/LB, AF < 0.1% or absent	135474	cpt	CPT	variant	0.004419966675646283
+B/LB, AF < 0.1% or absent	135474	cpt	CPT	between	0.05601093976017896
+B/LB, AF < 0.1% or absent	135474	cpt	CPT	within	0.00395103115926846
+B/LB, AF < 0.1% or absent	135474	gpn_msa	GPN-MSA	variant	0.003941715753576332
+B/LB, AF < 0.1% or absent	135474	gpn_msa	GPN-MSA	between	0.034338692295200555
+B/LB, AF < 0.1% or absent	135474	gpn_msa	GPN-MSA	within	0.0027311513648375333
+B/LB, AF < 0.1% or absent	135474	MisFit_D	MisFit-D	variant	0.003962746355517694
+B/LB, AF < 0.1% or absent	135474	MisFit_D	MisFit-D	between	0.03838379215390131
+B/LB, AF < 0.1% or absent	135474	MisFit_D	MisFit-D	within	0.004623204081437309
+B/LB, AF < 0.1% or absent	135474	MisFit_S	MisFit-S	variant	0.007810854790849048
+B/LB, AF < 0.1% or absent	135474	MisFit_S	MisFit-S	between	0.05998748989274871
+B/LB, AF < 0.1% or absent	135474	MisFit_S	MisFit-S	within	0.005312529912893654
+B/LB, AF < 0.1% or absent	135474	gmvp	gMVP	variant	0.00684931506849315
+B/LB, AF < 0.1% or absent	135474	gmvp	gMVP	between	0.06244420155025824
+B/LB, AF < 0.1% or absent	135474	gmvp	gMVP	within	0.003962670198236974
+B/LB, AF < 0.1% or absent	135474	mcap	M-CAP	variant	0.033960195573945876
+B/LB, AF < 0.1% or absent	135474	mcap	M-CAP	between	0.11524732279449261
+B/LB, AF < 0.1% or absent	135474	mcap	M-CAP	within	0.012563769307622256
+B/LB, AF < 0.1% or absent	135474	PAI3D	PrimateAI-3D	variant	0.004899270988476915
+B/LB, AF < 0.1% or absent	135474	PAI3D	PrimateAI-3D	between	0.04227131281387682
+B/LB, AF < 0.1% or absent	135474	PAI3D	PrimateAI-3D	within	0.0034882809437955633
+B/LB, AF < 0.1% or absent	135474	cadd	CADD	variant	0.01250424435685076
+B/LB, AF < 0.1% or absent	135474	cadd	CADD	between	0.028219436939929433
+B/LB, AF < 0.1% or absent	135474	cadd	CADD	within	0.015759481524130092
+B/LB, AF < 0.1% or absent	135474	mpc	MPC	variant	0.01045786825156868
+B/LB, AF < 0.1% or absent	135474	mpc	MPC	between	0.0586553985041679
+B/LB, AF < 0.1% or absent	135474	mpc	MPC	within	0.0056327528008449125
+B/LB, AF < 0.1% or absent	135474	polyphen	PolyPhen-2	variant	0.01766912296764476
+B/LB, AF < 0.1% or absent	135474	polyphen	PolyPhen-2	between	0.048874123292727945
+B/LB, AF < 0.1% or absent	135474	polyphen	PolyPhen-2	within	0.015143907733656245
+B/LB, AF < 0.1% or absent	135474	sift	SIFT	variant	0.11439415966617683
+B/LB, AF < 0.1% or absent	135474	sift	SIFT	between	0.05144832272263992
+B/LB, AF < 0.1% or absent	135474	sift	SIFT	within	0.11439415966617683
+B/LB, AF < 0.1% or absent	135474	phylop	phyloP	variant	0.026171205765936078
+B/LB, AF < 0.1% or absent	135474	phylop	phyloP	between	0.0366668389154234
+B/LB, AF < 0.1% or absent	135474	phylop	phyloP	within	0.02490104566668636
+B/LB, AF < 0.1% or absent	135474	REVEL	REVEL	variant	0.007870218885081028
+B/LB, AF < 0.1% or absent	135474	REVEL	REVEL	between	0.09070776730774947
+B/LB, AF < 0.1% or absent	135474	REVEL	REVEL	within	0.005269774570754474
+Benchmark negatives not in ClinVar	220587	AM	AlphaMissense	variant	0.001580593558245589
+Benchmark negatives not in ClinVar	220587	AM	AlphaMissense	between	0.014953917050691243
+Benchmark negatives not in ClinVar	220587	AM	AlphaMissense	within	0.0098894539550653
+Benchmark negatives not in ClinVar	220587	ESM_1v	ESM-1v	variant	0.004988321960203192
+Benchmark negatives not in ClinVar	220587	ESM_1v	ESM-1v	between	0.02738341518879396
+Benchmark negatives not in ClinVar	220587	ESM_1v	ESM-1v	within	0.01317209710762701
+Benchmark negatives not in ClinVar	220587	esm1b	ESM-1b	variant	0.004998114420170924
+Benchmark negatives not in ClinVar	220587	esm1b	ESM-1b	between	0.024455143237267534
+Benchmark negatives not in ClinVar	220587	esm1b	ESM-1b	within	0.011366593899219742
+Benchmark negatives not in ClinVar	220587	EVE	EVE	variant	0.016637990884119654
+Benchmark negatives not in ClinVar	220587	EVE	EVE	between	0.04318413975692635
+Benchmark negatives not in ClinVar	220587	EVE	EVE	within	0.017990280418968274
+Benchmark negatives not in ClinVar	220587	popEVE	popEVE	variant	0.004536022776625006
+Benchmark negatives not in ClinVar	220587	popEVE	popEVE	between	0.017657687681276395
+Benchmark negatives not in ClinVar	220587	popEVE	popEVE	within	0.012389615403175215
+Benchmark negatives not in ClinVar	220587	cpt	CPT	variant	0.005271032734084108
+Benchmark negatives not in ClinVar	220587	cpt	CPT	between	0.02613057801737047
+Benchmark negatives not in ClinVar	220587	cpt	CPT	within	0.010827603536103434
+Benchmark negatives not in ClinVar	220587	gpn_msa	GPN-MSA	variant	0.0018677437926985724
+Benchmark negatives not in ClinVar	220587	gpn_msa	GPN-MSA	between	0.01102966176610589
+Benchmark negatives not in ClinVar	220587	gpn_msa	GPN-MSA	within	0.008681381949072248
+Benchmark negatives not in ClinVar	220587	MisFit_D	MisFit-D	variant	0.007922214302426178
+Benchmark negatives not in ClinVar	220587	MisFit_D	MisFit-D	between	0.02440447718358366
+Benchmark negatives not in ClinVar	220587	MisFit_D	MisFit-D	within	0.012215227409990913
+Benchmark negatives not in ClinVar	220587	MisFit_S	MisFit-S	variant	0.0009141215455183559
+Benchmark negatives not in ClinVar	220587	MisFit_S	MisFit-S	between	0.012800520439695007
+Benchmark negatives not in ClinVar	220587	MisFit_S	MisFit-S	within	0.013575793190882725
+Benchmark negatives not in ClinVar	220587	gmvp	gMVP	variant	0.005533041489102289
+Benchmark negatives not in ClinVar	220587	gmvp	gMVP	between	0.02250919661461683
+Benchmark negatives not in ClinVar	220587	gmvp	gMVP	within	0.015768877947955735
+Benchmark negatives not in ClinVar	220587	mcap	M-CAP	variant	0.02037720427977016
+Benchmark negatives not in ClinVar	220587	mcap	M-CAP	between	0.030104132048299547
+Benchmark negatives not in ClinVar	220587	mcap	M-CAP	within	0.030977560927283536
+Benchmark negatives not in ClinVar	220587	PAI3D	PrimateAI-3D	variant	0.003941391779855354
+Benchmark negatives not in ClinVar	220587	PAI3D	PrimateAI-3D	between	0.016384638622098404
+Benchmark negatives not in ClinVar	220587	PAI3D	PrimateAI-3D	within	0.011449329687775622
+Benchmark negatives not in ClinVar	220587	cadd	CADD	variant	0.01981531096574141
+Benchmark negatives not in ClinVar	220587	cadd	CADD	between	0.015608354073449479
+Benchmark negatives not in ClinVar	220587	cadd	CADD	within	0.03404552398826767
+Benchmark negatives not in ClinVar	220587	mpc	MPC	variant	0.002440823523061884
+Benchmark negatives not in ClinVar	220587	mpc	MPC	between	0.01370457870439777
+Benchmark negatives not in ClinVar	220587	mpc	MPC	within	0.013343568400031185
+Benchmark negatives not in ClinVar	220587	polyphen	PolyPhen-2	variant	0.03933498118900056
+Benchmark negatives not in ClinVar	220587	polyphen	PolyPhen-2	between	0.03413871750370283
+Benchmark negatives not in ClinVar	220587	polyphen	PolyPhen-2	within	0.037599280274804164
+Benchmark negatives not in ClinVar	220587	sift	SIFT	variant	0.17456152270991382
+Benchmark negatives not in ClinVar	220587	sift	SIFT	between	0.051190481613242654
+Benchmark negatives not in ClinVar	220587	sift	SIFT	within	0.17456152270991382
+Benchmark negatives not in ClinVar	220587	phylop	phyloP	variant	0.027476372228280626
+Benchmark negatives not in ClinVar	220587	phylop	phyloP	between	0.014633195178799779
+Benchmark negatives not in ClinVar	220587	phylop	phyloP	within	0.04440203562340967
+Benchmark negatives not in ClinVar	220587	REVEL	REVEL	variant	0.009425065831173316
+Benchmark negatives not in ClinVar	220587	REVEL	REVEL	between	0.026641572959323605
+Benchmark negatives not in ClinVar	220587	REVEL	REVEL	within	0.01616020035350438
+gnomAD v4 observed variants	397032	AM	AlphaMissense	variant	0.02351128727588022
+gnomAD v4 observed variants	397032	AM	AlphaMissense	between	0.0368601739103958
+gnomAD v4 observed variants	397032	AM	AlphaMissense	within	0.031712238978519595
+gnomAD v4 observed variants	397032	ESM_1v	ESM-1v	variant	0.026716130686328717
+gnomAD v4 observed variants	397032	ESM_1v	ESM-1v	between	0.04188519228341577
+gnomAD v4 observed variants	397032	ESM_1v	ESM-1v	within	0.030296197221818946
+gnomAD v4 observed variants	397032	esm1b	ESM-1b	variant	0.025977588388982134
+gnomAD v4 observed variants	397032	esm1b	ESM-1b	between	0.04045753348518652
+gnomAD v4 observed variants	397032	esm1b	ESM-1b	within	0.02919593049467412
+gnomAD v4 observed variants	397032	EVE	EVE	variant	0.03662196708623942
+gnomAD v4 observed variants	397032	EVE	EVE	between	0.04754027312358545
+gnomAD v4 observed variants	397032	EVE	EVE	within	0.0368626805732028
+gnomAD v4 observed variants	397032	popEVE	popEVE	variant	0.015213234935944274
+gnomAD v4 observed variants	397032	popEVE	popEVE	between	0.02270186432091113
+gnomAD v4 observed variants	397032	popEVE	popEVE	within	0.030660894344585708
+gnomAD v4 observed variants	397032	cpt	CPT	variant	0.02776702283194739
+gnomAD v4 observed variants	397032	cpt	CPT	between	0.04224933457635821
+gnomAD v4 observed variants	397032	cpt	CPT	within	0.02960178448629563
+gnomAD v4 observed variants	397032	gpn_msa	GPN-MSA	variant	0.019459388663886034
+gnomAD v4 observed variants	397032	gpn_msa	GPN-MSA	between	0.037090209353402244
+gnomAD v4 observed variants	397032	gpn_msa	GPN-MSA	within	0.024325495174192507
+gnomAD v4 observed variants	397032	MisFit_D	MisFit-D	variant	0.028882076164048198
+gnomAD v4 observed variants	397032	MisFit_D	MisFit-D	between	0.040953843186219946
+gnomAD v4 observed variants	397032	MisFit_D	MisFit-D	within	0.030374782948248216
+gnomAD v4 observed variants	397032	MisFit_S	MisFit-S	variant	0.019643356623990207
+gnomAD v4 observed variants	397032	MisFit_S	MisFit-S	between	0.03167399583449548
+gnomAD v4 observed variants	397032	MisFit_S	MisFit-S	within	0.03218597077174879
+gnomAD v4 observed variants	397032	gmvp	gMVP	variant	0.026975220954905586
+gnomAD v4 observed variants	397032	gmvp	gMVP	between	0.03821786511935893
+gnomAD v4 observed variants	397032	gmvp	gMVP	within	0.034063014496543774
+gnomAD v4 observed variants	397032	mcap	M-CAP	variant	0.04233746805130821
+gnomAD v4 observed variants	397032	mcap	M-CAP	between	0.04606077167733169
+gnomAD v4 observed variants	397032	mcap	M-CAP	within	0.04181413063876239
+gnomAD v4 observed variants	397032	PAI3D	PrimateAI-3D	variant	0.025426896278569
+gnomAD v4 observed variants	397032	PAI3D	PrimateAI-3D	between	0.03808975864250402
+gnomAD v4 observed variants	397032	PAI3D	PrimateAI-3D	within	0.030037543442728118
+gnomAD v4 observed variants	397032	cadd	CADD	variant	0.047290898466622336
+gnomAD v4 observed variants	397032	cadd	CADD	between	0.04088587317898809
+gnomAD v4 observed variants	397032	cadd	CADD	within	0.052310644985794595
+gnomAD v4 observed variants	397032	mpc	MPC	variant	0.02043802388009538
+gnomAD v4 observed variants	397032	mpc	MPC	between	0.03064522251202438
+gnomAD v4 observed variants	397032	mpc	MPC	within	0.03338056040864458
+gnomAD v4 observed variants	397032	polyphen	PolyPhen-2	variant	0.07397243704594078
+gnomAD v4 observed variants	397032	polyphen	PolyPhen-2	between	0.0443449928561169
+gnomAD v4 observed variants	397032	polyphen	PolyPhen-2	within	0.06514009530361332
+gnomAD v4 observed variants	397032	sift	SIFT	variant	0.26538920869380644
+gnomAD v4 observed variants	397032	sift	SIFT	between	0.04822671068260857
+gnomAD v4 observed variants	397032	sift	SIFT	within	0.26538920869380644
+gnomAD v4 observed variants	397032	phylop	phyloP	variant	0.058559353216026455
+gnomAD v4 observed variants	397032	phylop	phyloP	between	0.041265498808462184
+gnomAD v4 observed variants	397032	phylop	phyloP	within	0.06845113585386876
+gnomAD v4 observed variants	397032	REVEL	REVEL	variant	0.0343070920454725
+gnomAD v4 observed variants	397032	REVEL	REVEL	between	0.044280235377685113
+gnomAD v4 observed variants	397032	REVEL	REVEL	within	0.036228984240484
+Random (mutation-rate weighted)	397032	AM	AlphaMissense	variant	0.04627658342064683
+Random (mutation-rate weighted)	397032	AM	AlphaMissense	between	0.054977237432453314
+Random (mutation-rate weighted)	397032	AM	AlphaMissense	within	0.039920503955494575
+Random (mutation-rate weighted)	397032	ESM_1v	ESM-1v	variant	0.04090299439982158
+Random (mutation-rate weighted)	397032	ESM_1v	ESM-1v	between	0.05375542396169876
+Random (mutation-rate weighted)	397032	ESM_1v	ESM-1v	within	0.03785085133099712
+Random (mutation-rate weighted)	397032	esm1b	ESM-1b	variant	0.03732037602719098
+Random (mutation-rate weighted)	397032	esm1b	ESM-1b	between	0.056467318590150896
+Random (mutation-rate weighted)	397032	esm1b	ESM-1b	within	0.034045196403218174
+Random (mutation-rate weighted)	397032	EVE	EVE	variant	0.049812369199682474
+Random (mutation-rate weighted)	397032	EVE	EVE	between	0.053517607030992766
+Random (mutation-rate weighted)	397032	EVE	EVE	within	0.04719034904139905
+Random (mutation-rate weighted)	397032	popEVE	popEVE	variant	0.04811956874481665
+Random (mutation-rate weighted)	397032	popEVE	popEVE	between	0.06545107833541462
+Random (mutation-rate weighted)	397032	popEVE	popEVE	within	0.03905395497542038
+Random (mutation-rate weighted)	397032	cpt	CPT	variant	0.040946884253583386
+Random (mutation-rate weighted)	397032	cpt	CPT	between	0.05347490450909909
+Random (mutation-rate weighted)	397032	cpt	CPT	within	0.03622497887942928
+Random (mutation-rate weighted)	397032	gpn_msa	GPN-MSA	variant	0.030214265384818816
+Random (mutation-rate weighted)	397032	gpn_msa	GPN-MSA	between	0.05607356585867134
+Random (mutation-rate weighted)	397032	gpn_msa	GPN-MSA	within	0.026388367658948544
+Random (mutation-rate weighted)	397032	MisFit_D	MisFit-D	variant	0.04594416235349299
+Random (mutation-rate weighted)	397032	MisFit_D	MisFit-D	between	0.05388080388080388
+Random (mutation-rate weighted)	397032	MisFit_D	MisFit-D	within	0.04308628710738303
+Random (mutation-rate weighted)	397032	MisFit_S	MisFit-S	variant	0.055701297497177574
+Random (mutation-rate weighted)	397032	MisFit_S	MisFit-S	between	0.06540581913716242
+Random (mutation-rate weighted)	397032	MisFit_S	MisFit-S	within	0.04461884997791146
+Random (mutation-rate weighted)	397032	gmvp	gMVP	variant	0.0489865310489367
+Random (mutation-rate weighted)	397032	gmvp	gMVP	between	0.05940974513620302
+Random (mutation-rate weighted)	397032	gmvp	gMVP	within	0.04004338204042151
+Random (mutation-rate weighted)	397032	mcap	M-CAP	variant	0.06257412603123351
+Random (mutation-rate weighted)	397032	mcap	M-CAP	between	0.06986675949609764
+Random (mutation-rate weighted)	397032	mcap	M-CAP	within	0.04713762493665
+Random (mutation-rate weighted)	397032	PAI3D	PrimateAI-3D	variant	0.04267145098319353
+Random (mutation-rate weighted)	397032	PAI3D	PrimateAI-3D	between	0.05405831322562144
+Random (mutation-rate weighted)	397032	PAI3D	PrimateAI-3D	within	0.03803916289114123
+Random (mutation-rate weighted)	397032	cadd	CADD	variant	0.08782667392049004
+Random (mutation-rate weighted)	397032	cadd	CADD	between	0.05286223780450946
+Random (mutation-rate weighted)	397032	cadd	CADD	within	0.090269801930323
+Random (mutation-rate weighted)	397032	mpc	MPC	variant	0.04972463027627304
+Random (mutation-rate weighted)	397032	mpc	MPC	between	0.06083884057662302
+Random (mutation-rate weighted)	397032	mpc	MPC	within	0.037193966989507436
+Random (mutation-rate weighted)	397032	polyphen	PolyPhen-2	variant	0.09411616543247192
+Random (mutation-rate weighted)	397032	polyphen	PolyPhen-2	between	0.055217489862227034
+Random (mutation-rate weighted)	397032	polyphen	PolyPhen-2	within	0.08217722029116921
+Random (mutation-rate weighted)	397032	sift	SIFT	variant	0.3088933628307293
+Random (mutation-rate weighted)	397032	sift	SIFT	between	0.0478264156649278
+Random (mutation-rate weighted)	397032	sift	SIFT	within	0.3088933628307293
+Random (mutation-rate weighted)	397032	phylop	phyloP	variant	0.07470714195742537
+Random (mutation-rate weighted)	397032	phylop	phyloP	between	0.052873667452592546
+Random (mutation-rate weighted)	397032	phylop	phyloP	within	0.08124197002141327
+Random (mutation-rate weighted)	397032	REVEL	REVEL	variant	0.04908721793175515
+Random (mutation-rate weighted)	397032	REVEL	REVEL	between	0.05931787106902314
+Random (mutation-rate weighted)	397032	REVEL	REVEL	within	0.043766230052793974
+DDD controls	4009	AM	AlphaMissense	variant	0.03324937027707808
+DDD controls	4009	AM	AlphaMissense	between	0.053410230692076226
+DDD controls	4009	AM	AlphaMissense	within	0.028967254408060455
+DDD controls	4009	ESM_1v	ESM-1v	variant	0.03990678706670551
+DDD controls	4009	ESM_1v	ESM-1v	between	0.053465346534653464
+DDD controls	4009	ESM_1v	ESM-1v	within	0.03466355956889018
+DDD controls	4009	esm1b	ESM-1b	variant	0.031443298969072164
+DDD controls	4009	esm1b	ESM-1b	between	0.05396419437340153
+DDD controls	4009	esm1b	ESM-1b	within	0.028350515463917526
+DDD controls	4009	EVE	EVE	variant	0.04640504153537668
+DDD controls	4009	EVE	EVE	between	0.05241148592138277
+DDD controls	4009	EVE	EVE	within	0.04497278716700086
+DDD controls	4009	popEVE	popEVE	variant	0.029765311963365768
+DDD controls	4009	popEVE	popEVE	between	0.03399275564224018
+DDD controls	4009	popEVE	popEVE	within	0.03463079564968517
+DDD controls	4009	cpt	CPT	variant	0.03633879781420765
+DDD controls	4009	cpt	CPT	between	0.05346164127238706
+DDD controls	4009	cpt	CPT	within	0.030327868852459017
+DDD controls	4009	gpn_msa	GPN-MSA	variant	0.02469443751558992
+DDD controls	4009	gpn_msa	GPN-MSA	between	0.05612372162634073
+DDD controls	4009	gpn_msa	GPN-MSA	within	0.019705662259915192
+DDD controls	4009	MisFit_D	MisFit-D	variant	0.03943954333160353
+DDD controls	4009	MisFit_D	MisFit-D	between	0.05273937532002048
+DDD controls	4009	MisFit_D	MisFit-D	within	0.03788271925272444
+DDD controls	4009	MisFit_S	MisFit-S	variant	0.03918007265179035
+DDD controls	4009	MisFit_S	MisFit-S	between	0.04787506400409626
+DDD controls	4009	MisFit_S	MisFit-S	within	0.03969901401141671
+DDD controls	4009	gmvp	gMVP	variant	0.03508287292817679
+DDD controls	4009	gmvp	gMVP	between	0.049274568847522585
+DDD controls	4009	gmvp	gMVP	within	0.036464088397790057
+DDD controls	4009	mcap	M-CAP	variant	0.04204660587639311
+DDD controls	4009	mcap	M-CAP	between	0.0519870032491877
+DDD controls	4009	mcap	M-CAP	within	0.04027355623100304
+DDD controls	4009	PAI3D	PrimateAI-3D	variant	0.03590146750524109
+DDD controls	4009	PAI3D	PrimateAI-3D	between	0.05778573254922015
+DDD controls	4009	PAI3D	PrimateAI-3D	within	0.03223270440251572
+DDD controls	4009	cadd	CADD	variant	0.08830132202544276
+DDD controls	4009	cadd	CADD	between	0.057370915440259414
+DDD controls	4009	cadd	CADD	within	0.09104514841606386
+DDD controls	4009	mpc	MPC	variant	0.02973267866884888
+DDD controls	4009	mpc	MPC	between	0.04975793437331899
+DDD controls	4009	mpc	MPC	within	0.03055100927441353
+DDD controls	4009	polyphen	PolyPhen-2	variant	0.09453729109503617
+DDD controls	4009	polyphen	PolyPhen-2	between	0.0586181092541781
+DDD controls	4009	polyphen	PolyPhen-2	within	0.08031928161636319
+DDD controls	4009	sift	SIFT	variant	0.2839258888332499
+DDD controls	4009	sift	SIFT	between	0.050162216121786875
+DDD controls	4009	sift	SIFT	within	0.2839258888332499
+DDD controls	4009	phylop	phyloP	variant	0.07561766907911155
+DDD controls	4009	phylop	phyloP	between	0.0613619356447992
+DDD controls	4009	phylop	phyloP	within	0.08435238332917394
+DDD controls	4009	REVEL	REVEL	variant	0.04233870967741935
+DDD controls	4009	REVEL	REVEL	between	0.05013787916771121
+DDD controls	4009	REVEL	REVEL	within	0.039566532258064516

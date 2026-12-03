@@ -1,0 +1,1225 @@
+bench	bench_order	row_label	row_rank	col_label	col_rank	tier
+ClinVar	4	AlphaMissense	1	ESM-1v	7	***
+ClinVar	4	AlphaMissense	1	ESM-1b	11	***
+ClinVar	4	AlphaMissense	1	EVE	14	***
+ClinVar	4	AlphaMissense	1	popEVE	6	***
+ClinVar	4	AlphaMissense	1	CPT	3	***
+ClinVar	4	AlphaMissense	1	GPN-MSA	12	***
+ClinVar	4	AlphaMissense	1	MisFit-D	10	***
+ClinVar	4	AlphaMissense	1	MisFit-S	2	***
+ClinVar	4	AlphaMissense	1	gMVP	4	***
+ClinVar	4	AlphaMissense	1	M-CAP	13	***
+ClinVar	4	AlphaMissense	1	PrimateAI-3D	8	***
+ClinVar	4	AlphaMissense	1	CADD	15	***
+ClinVar	4	AlphaMissense	1	MPC	9	***
+ClinVar	4	AlphaMissense	1	PolyPhen-2	16	***
+ClinVar	4	AlphaMissense	1	SIFT	18	***
+ClinVar	4	AlphaMissense	1	phyloP	17	***
+ClinVar	4	AlphaMissense	1	REVEL	5	***
+ClinVar	4	ESM-1v	7	ESM-1b	11	***
+ClinVar	4	ESM-1v	7	EVE	14	***
+ClinVar	4	popEVE	6	ESM-1v	7	""
+ClinVar	4	CPT	3	ESM-1v	7	***
+ClinVar	4	ESM-1v	7	GPN-MSA	12	***
+ClinVar	4	ESM-1v	7	MisFit-D	10	***
+ClinVar	4	MisFit-S	2	ESM-1v	7	***
+ClinVar	4	gMVP	4	ESM-1v	7	***
+ClinVar	4	ESM-1v	7	M-CAP	13	***
+ClinVar	4	ESM-1v	7	PrimateAI-3D	8	ns
+ClinVar	4	ESM-1v	7	CADD	15	***
+ClinVar	4	ESM-1v	7	MPC	9	***
+ClinVar	4	ESM-1v	7	PolyPhen-2	16	***
+ClinVar	4	ESM-1v	7	SIFT	18	***
+ClinVar	4	ESM-1v	7	phyloP	17	***
+ClinVar	4	REVEL	5	ESM-1v	7	ns
+ClinVar	4	ESM-1b	11	EVE	14	***
+ClinVar	4	popEVE	6	ESM-1b	11	***
+ClinVar	4	CPT	3	ESM-1b	11	***
+ClinVar	4	ESM-1b	11	GPN-MSA	12	**
+ClinVar	4	MisFit-D	10	ESM-1b	11	ns
+ClinVar	4	MisFit-S	2	ESM-1b	11	***
+ClinVar	4	gMVP	4	ESM-1b	11	***
+ClinVar	4	ESM-1b	11	M-CAP	13	***
+ClinVar	4	PrimateAI-3D	8	ESM-1b	11	***
+ClinVar	4	ESM-1b	11	CADD	15	***
+ClinVar	4	MPC	9	ESM-1b	11	ns
+ClinVar	4	ESM-1b	11	PolyPhen-2	16	***
+ClinVar	4	ESM-1b	11	SIFT	18	***
+ClinVar	4	ESM-1b	11	phyloP	17	***
+ClinVar	4	REVEL	5	ESM-1b	11	***
+ClinVar	4	popEVE	6	EVE	14	***
+ClinVar	4	CPT	3	EVE	14	***
+ClinVar	4	GPN-MSA	12	EVE	14	***
+ClinVar	4	MisFit-D	10	EVE	14	***
+ClinVar	4	MisFit-S	2	EVE	14	***
+ClinVar	4	gMVP	4	EVE	14	***
+ClinVar	4	M-CAP	13	EVE	14	***
+ClinVar	4	PrimateAI-3D	8	EVE	14	***
+ClinVar	4	EVE	14	CADD	15	***
+ClinVar	4	MPC	9	EVE	14	***
+ClinVar	4	EVE	14	PolyPhen-2	16	***
+ClinVar	4	EVE	14	SIFT	18	***
+ClinVar	4	EVE	14	phyloP	17	***
+ClinVar	4	REVEL	5	EVE	14	***
+ClinVar	4	CPT	3	popEVE	6	***
+ClinVar	4	popEVE	6	GPN-MSA	12	***
+ClinVar	4	popEVE	6	MisFit-D	10	***
+ClinVar	4	MisFit-S	2	popEVE	6	***
+ClinVar	4	gMVP	4	popEVE	6	***
+ClinVar	4	popEVE	6	M-CAP	13	***
+ClinVar	4	popEVE	6	PrimateAI-3D	8	ns
+ClinVar	4	popEVE	6	CADD	15	***
+ClinVar	4	popEVE	6	MPC	9	***
+ClinVar	4	popEVE	6	PolyPhen-2	16	***
+ClinVar	4	popEVE	6	SIFT	18	***
+ClinVar	4	popEVE	6	phyloP	17	***
+ClinVar	4	REVEL	5	popEVE	6	""
+ClinVar	4	CPT	3	GPN-MSA	12	***
+ClinVar	4	CPT	3	MisFit-D	10	***
+ClinVar	4	MisFit-S	2	CPT	3	***
+ClinVar	4	CPT	3	gMVP	4	ns
+ClinVar	4	CPT	3	M-CAP	13	***
+ClinVar	4	CPT	3	PrimateAI-3D	8	***
+ClinVar	4	CPT	3	CADD	15	***
+ClinVar	4	CPT	3	MPC	9	***
+ClinVar	4	CPT	3	PolyPhen-2	16	***
+ClinVar	4	CPT	3	SIFT	18	***
+ClinVar	4	CPT	3	phyloP	17	***
+ClinVar	4	CPT	3	REVEL	5	***
+ClinVar	4	MisFit-D	10	GPN-MSA	12	***
+ClinVar	4	MisFit-S	2	GPN-MSA	12	***
+ClinVar	4	gMVP	4	GPN-MSA	12	***
+ClinVar	4	GPN-MSA	12	M-CAP	13	***
+ClinVar	4	PrimateAI-3D	8	GPN-MSA	12	***
+ClinVar	4	GPN-MSA	12	CADD	15	***
+ClinVar	4	MPC	9	GPN-MSA	12	***
+ClinVar	4	GPN-MSA	12	PolyPhen-2	16	***
+ClinVar	4	GPN-MSA	12	SIFT	18	***
+ClinVar	4	GPN-MSA	12	phyloP	17	***
+ClinVar	4	REVEL	5	GPN-MSA	12	***
+ClinVar	4	MisFit-S	2	MisFit-D	10	***
+ClinVar	4	gMVP	4	MisFit-D	10	***
+ClinVar	4	MisFit-D	10	M-CAP	13	***
+ClinVar	4	PrimateAI-3D	8	MisFit-D	10	***
+ClinVar	4	MisFit-D	10	CADD	15	***
+ClinVar	4	MPC	9	MisFit-D	10	""
+ClinVar	4	MisFit-D	10	PolyPhen-2	16	***
+ClinVar	4	MisFit-D	10	SIFT	18	***
+ClinVar	4	MisFit-D	10	phyloP	17	***
+ClinVar	4	REVEL	5	MisFit-D	10	***
+ClinVar	4	MisFit-S	2	gMVP	4	***
+ClinVar	4	MisFit-S	2	M-CAP	13	***
+ClinVar	4	MisFit-S	2	PrimateAI-3D	8	***
+ClinVar	4	MisFit-S	2	CADD	15	***
+ClinVar	4	MisFit-S	2	MPC	9	***
+ClinVar	4	MisFit-S	2	PolyPhen-2	16	***
+ClinVar	4	MisFit-S	2	SIFT	18	***
+ClinVar	4	MisFit-S	2	phyloP	17	***
+ClinVar	4	MisFit-S	2	REVEL	5	***
+ClinVar	4	gMVP	4	M-CAP	13	***
+ClinVar	4	gMVP	4	PrimateAI-3D	8	***
+ClinVar	4	gMVP	4	CADD	15	***
+ClinVar	4	gMVP	4	MPC	9	***
+ClinVar	4	gMVP	4	PolyPhen-2	16	***
+ClinVar	4	gMVP	4	SIFT	18	***
+ClinVar	4	gMVP	4	phyloP	17	***
+ClinVar	4	gMVP	4	REVEL	5	***
+ClinVar	4	PrimateAI-3D	8	M-CAP	13	***
+ClinVar	4	M-CAP	13	CADD	15	***
+ClinVar	4	MPC	9	M-CAP	13	***
+ClinVar	4	M-CAP	13	PolyPhen-2	16	***
+ClinVar	4	M-CAP	13	SIFT	18	***
+ClinVar	4	M-CAP	13	phyloP	17	***
+ClinVar	4	REVEL	5	M-CAP	13	***
+ClinVar	4	PrimateAI-3D	8	CADD	15	***
+ClinVar	4	PrimateAI-3D	8	MPC	9	***
+ClinVar	4	PrimateAI-3D	8	PolyPhen-2	16	***
+ClinVar	4	PrimateAI-3D	8	SIFT	18	***
+ClinVar	4	PrimateAI-3D	8	phyloP	17	***
+ClinVar	4	REVEL	5	PrimateAI-3D	8	***
+ClinVar	4	MPC	9	CADD	15	***
+ClinVar	4	CADD	15	PolyPhen-2	16	***
+ClinVar	4	CADD	15	SIFT	18	***
+ClinVar	4	CADD	15	phyloP	17	***
+ClinVar	4	REVEL	5	CADD	15	***
+ClinVar	4	MPC	9	PolyPhen-2	16	***
+ClinVar	4	MPC	9	SIFT	18	***
+ClinVar	4	MPC	9	phyloP	17	***
+ClinVar	4	REVEL	5	MPC	9	***
+ClinVar	4	PolyPhen-2	16	SIFT	18	***
+ClinVar	4	PolyPhen-2	16	phyloP	17	***
+ClinVar	4	REVEL	5	PolyPhen-2	16	***
+ClinVar	4	phyloP	17	SIFT	18	""
+ClinVar	4	REVEL	5	SIFT	18	***
+ClinVar	4	REVEL	5	phyloP	17	***
+ASD	1	AlphaMissense	2	ESM-1v	12	**
+ASD	1	AlphaMissense	2	ESM-1b	11	**
+ASD	1	AlphaMissense	2	EVE	13	***
+ASD	1	AlphaMissense	2	popEVE	4	""
+ASD	1	AlphaMissense	2	CPT	10	**
+ASD	1	AlphaMissense	2	GPN-MSA	15	**
+ASD	1	AlphaMissense	2	MisFit-D	9	**
+ASD	1	AlphaMissense	2	MisFit-S	3	ns
+ASD	1	AlphaMissense	2	gMVP	5	ns
+ASD	1	AlphaMissense	2	M-CAP	6	*
+ASD	1	AlphaMissense	2	PrimateAI-3D	7	*
+ASD	1	AlphaMissense	2	CADD	14	***
+ASD	1	MPC	1	AlphaMissense	2	ns
+ASD	1	AlphaMissense	2	PolyPhen-2	17	***
+ASD	1	AlphaMissense	2	SIFT	18	***
+ASD	1	AlphaMissense	2	phyloP	16	***
+ASD	1	AlphaMissense	2	REVEL	8	*
+ASD	1	ESM-1b	11	ESM-1v	12	""
+ASD	1	ESM-1v	12	EVE	13	ns
+ASD	1	popEVE	4	ESM-1v	12	*
+ASD	1	CPT	10	ESM-1v	12	ns
+ASD	1	ESM-1v	12	GPN-MSA	15	""
+ASD	1	MisFit-D	9	ESM-1v	12	ns
+ASD	1	MisFit-S	3	ESM-1v	12	**
+ASD	1	gMVP	5	ESM-1v	12	*
+ASD	1	M-CAP	6	ESM-1v	12	ns
+ASD	1	PrimateAI-3D	7	ESM-1v	12	ns
+ASD	1	ESM-1v	12	CADD	14	ns
+ASD	1	MPC	1	ESM-1v	12	***
+ASD	1	ESM-1v	12	PolyPhen-2	17	ns
+ASD	1	ESM-1v	12	SIFT	18	ns
+ASD	1	ESM-1v	12	phyloP	16	ns
+ASD	1	REVEL	8	ESM-1v	12	ns
+ASD	1	ESM-1b	11	EVE	13	ns
+ASD	1	popEVE	4	ESM-1b	11	**
+ASD	1	CPT	10	ESM-1b	11	ns
+ASD	1	ESM-1b	11	GPN-MSA	15	ns
+ASD	1	MisFit-D	9	ESM-1b	11	ns
+ASD	1	MisFit-S	3	ESM-1b	11	*
+ASD	1	gMVP	5	ESM-1b	11	ns
+ASD	1	M-CAP	6	ESM-1b	11	ns
+ASD	1	PrimateAI-3D	7	ESM-1b	11	ns
+ASD	1	ESM-1b	11	CADD	14	ns
+ASD	1	MPC	1	ESM-1b	11	**
+ASD	1	ESM-1b	11	PolyPhen-2	17	ns
+ASD	1	ESM-1b	11	SIFT	18	ns
+ASD	1	ESM-1b	11	phyloP	16	*
+ASD	1	REVEL	8	ESM-1b	11	ns
+ASD	1	popEVE	4	EVE	13	***
+ASD	1	CPT	10	EVE	13	ns
+ASD	1	EVE	13	GPN-MSA	15	""
+ASD	1	MisFit-D	9	EVE	13	*
+ASD	1	MisFit-S	3	EVE	13	***
+ASD	1	gMVP	5	EVE	13	***
+ASD	1	M-CAP	6	EVE	13	**
+ASD	1	PrimateAI-3D	7	EVE	13	*
+ASD	1	EVE	13	CADD	14	""
+ASD	1	MPC	1	EVE	13	***
+ASD	1	EVE	13	PolyPhen-2	17	""
+ASD	1	EVE	13	SIFT	18	""
+ASD	1	EVE	13	phyloP	16	""
+ASD	1	REVEL	8	EVE	13	**
+ASD	1	popEVE	4	CPT	10	**
+ASD	1	popEVE	4	GPN-MSA	15	*
+ASD	1	popEVE	4	MisFit-D	9	*
+ASD	1	MisFit-S	3	popEVE	4	ns
+ASD	1	popEVE	4	gMVP	5	ns
+ASD	1	popEVE	4	M-CAP	6	ns
+ASD	1	popEVE	4	PrimateAI-3D	7	*
+ASD	1	popEVE	4	CADD	14	***
+ASD	1	MPC	1	popEVE	4	ns
+ASD	1	popEVE	4	PolyPhen-2	17	***
+ASD	1	popEVE	4	SIFT	18	***
+ASD	1	popEVE	4	phyloP	16	***
+ASD	1	popEVE	4	REVEL	8	ns
+ASD	1	CPT	10	GPN-MSA	15	ns
+ASD	1	MisFit-D	9	CPT	10	ns
+ASD	1	MisFit-S	3	CPT	10	*
+ASD	1	gMVP	5	CPT	10	ns
+ASD	1	M-CAP	6	CPT	10	ns
+ASD	1	PrimateAI-3D	7	CPT	10	ns
+ASD	1	CPT	10	CADD	14	ns
+ASD	1	MPC	1	CPT	10	**
+ASD	1	CPT	10	PolyPhen-2	17	*
+ASD	1	CPT	10	SIFT	18	*
+ASD	1	CPT	10	phyloP	16	*
+ASD	1	REVEL	8	CPT	10	ns
+ASD	1	MisFit-D	9	GPN-MSA	15	ns
+ASD	1	MisFit-S	3	GPN-MSA	15	*
+ASD	1	gMVP	5	GPN-MSA	15	ns
+ASD	1	M-CAP	6	GPN-MSA	15	ns
+ASD	1	PrimateAI-3D	7	GPN-MSA	15	ns
+ASD	1	CADD	14	GPN-MSA	15	""
+ASD	1	MPC	1	GPN-MSA	15	**
+ASD	1	GPN-MSA	15	PolyPhen-2	17	ns
+ASD	1	GPN-MSA	15	SIFT	18	ns
+ASD	1	GPN-MSA	15	phyloP	16	ns
+ASD	1	REVEL	8	GPN-MSA	15	ns
+ASD	1	MisFit-S	3	MisFit-D	9	*
+ASD	1	gMVP	5	MisFit-D	9	ns
+ASD	1	M-CAP	6	MisFit-D	9	ns
+ASD	1	PrimateAI-3D	7	MisFit-D	9	ns
+ASD	1	MisFit-D	9	CADD	14	ns
+ASD	1	MPC	1	MisFit-D	9	**
+ASD	1	MisFit-D	9	PolyPhen-2	17	*
+ASD	1	MisFit-D	9	SIFT	18	**
+ASD	1	MisFit-D	9	phyloP	16	**
+ASD	1	REVEL	8	MisFit-D	9	ns
+ASD	1	MisFit-S	3	gMVP	5	ns
+ASD	1	MisFit-S	3	M-CAP	6	*
+ASD	1	MisFit-S	3	PrimateAI-3D	7	ns
+ASD	1	MisFit-S	3	CADD	14	***
+ASD	1	MPC	1	MisFit-S	3	ns
+ASD	1	MisFit-S	3	PolyPhen-2	17	***
+ASD	1	MisFit-S	3	SIFT	18	***
+ASD	1	MisFit-S	3	phyloP	16	***
+ASD	1	MisFit-S	3	REVEL	8	*
+ASD	1	gMVP	5	M-CAP	6	ns
+ASD	1	gMVP	5	PrimateAI-3D	7	ns
+ASD	1	gMVP	5	CADD	14	*
+ASD	1	MPC	1	gMVP	5	*
+ASD	1	gMVP	5	PolyPhen-2	17	**
+ASD	1	gMVP	5	SIFT	18	***
+ASD	1	gMVP	5	phyloP	16	***
+ASD	1	gMVP	5	REVEL	8	ns
+ASD	1	M-CAP	6	PrimateAI-3D	7	""
+ASD	1	M-CAP	6	CADD	14	ns
+ASD	1	MPC	1	M-CAP	6	**
+ASD	1	M-CAP	6	PolyPhen-2	17	**
+ASD	1	M-CAP	6	SIFT	18	**
+ASD	1	M-CAP	6	phyloP	16	**
+ASD	1	M-CAP	6	REVEL	8	""
+ASD	1	PrimateAI-3D	7	CADD	14	ns
+ASD	1	MPC	1	PrimateAI-3D	7	**
+ASD	1	PrimateAI-3D	7	PolyPhen-2	17	**
+ASD	1	PrimateAI-3D	7	SIFT	18	**
+ASD	1	PrimateAI-3D	7	phyloP	16	**
+ASD	1	PrimateAI-3D	7	REVEL	8	ns
+ASD	1	MPC	1	CADD	14	***
+ASD	1	CADD	14	PolyPhen-2	17	ns
+ASD	1	CADD	14	SIFT	18	ns
+ASD	1	CADD	14	phyloP	16	ns
+ASD	1	REVEL	8	CADD	14	ns
+ASD	1	MPC	1	PolyPhen-2	17	***
+ASD	1	MPC	1	SIFT	18	***
+ASD	1	MPC	1	phyloP	16	***
+ASD	1	MPC	1	REVEL	8	**
+ASD	1	PolyPhen-2	17	SIFT	18	ns
+ASD	1	phyloP	16	PolyPhen-2	17	""
+ASD	1	REVEL	8	PolyPhen-2	17	*
+ASD	1	phyloP	16	SIFT	18	""
+ASD	1	REVEL	8	SIFT	18	**
+ASD	1	REVEL	8	phyloP	16	**
+CHD	2	AlphaMissense	1	ESM-1v	13	**
+CHD	2	AlphaMissense	1	ESM-1b	9	ns
+CHD	2	AlphaMissense	1	EVE	12	**
+CHD	2	AlphaMissense	1	popEVE	7	ns
+CHD	2	AlphaMissense	1	CPT	10	*
+CHD	2	AlphaMissense	1	GPN-MSA	15	**
+CHD	2	AlphaMissense	1	MisFit-D	6	ns
+CHD	2	AlphaMissense	1	MisFit-S	3	ns
+CHD	2	AlphaMissense	1	gMVP	8	ns
+CHD	2	AlphaMissense	1	M-CAP	11	*
+CHD	2	AlphaMissense	1	PrimateAI-3D	5	ns
+CHD	2	AlphaMissense	1	CADD	14	***
+CHD	2	AlphaMissense	1	MPC	2	ns
+CHD	2	AlphaMissense	1	PolyPhen-2	17	***
+CHD	2	AlphaMissense	1	SIFT	18	***
+CHD	2	AlphaMissense	1	phyloP	16	***
+CHD	2	AlphaMissense	1	REVEL	4	ns
+CHD	2	ESM-1b	9	ESM-1v	13	ns
+CHD	2	EVE	12	ESM-1v	13	ns
+CHD	2	popEVE	7	ESM-1v	13	ns
+CHD	2	CPT	10	ESM-1v	13	ns
+CHD	2	ESM-1v	13	GPN-MSA	15	ns
+CHD	2	MisFit-D	6	ESM-1v	13	ns
+CHD	2	MisFit-S	3	ESM-1v	13	ns
+CHD	2	gMVP	8	ESM-1v	13	ns
+CHD	2	M-CAP	11	ESM-1v	13	""
+CHD	2	PrimateAI-3D	5	ESM-1v	13	ns
+CHD	2	ESM-1v	13	CADD	14	ns
+CHD	2	MPC	2	ESM-1v	13	*
+CHD	2	ESM-1v	13	PolyPhen-2	17	ns
+CHD	2	ESM-1v	13	SIFT	18	ns
+CHD	2	ESM-1v	13	phyloP	16	ns
+CHD	2	REVEL	4	ESM-1v	13	ns
+CHD	2	ESM-1b	9	EVE	12	ns
+CHD	2	popEVE	7	ESM-1b	9	ns
+CHD	2	ESM-1b	9	CPT	10	ns
+CHD	2	ESM-1b	9	GPN-MSA	15	ns
+CHD	2	MisFit-D	6	ESM-1b	9	""
+CHD	2	MisFit-S	3	ESM-1b	9	ns
+CHD	2	gMVP	8	ESM-1b	9	""
+CHD	2	ESM-1b	9	M-CAP	11	ns
+CHD	2	PrimateAI-3D	5	ESM-1b	9	ns
+CHD	2	ESM-1b	9	CADD	14	*
+CHD	2	MPC	2	ESM-1b	9	ns
+CHD	2	ESM-1b	9	PolyPhen-2	17	*
+CHD	2	ESM-1b	9	SIFT	18	**
+CHD	2	ESM-1b	9	phyloP	16	**
+CHD	2	REVEL	4	ESM-1b	9	ns
+CHD	2	popEVE	7	EVE	12	ns
+CHD	2	CPT	10	EVE	12	ns
+CHD	2	EVE	12	GPN-MSA	15	ns
+CHD	2	MisFit-D	6	EVE	12	ns
+CHD	2	MisFit-S	3	EVE	12	*
+CHD	2	gMVP	8	EVE	12	ns
+CHD	2	M-CAP	11	EVE	12	""
+CHD	2	PrimateAI-3D	5	EVE	12	ns
+CHD	2	EVE	12	CADD	14	ns
+CHD	2	MPC	2	EVE	12	*
+CHD	2	EVE	12	PolyPhen-2	17	ns
+CHD	2	EVE	12	SIFT	18	ns
+CHD	2	EVE	12	phyloP	16	*
+CHD	2	REVEL	4	EVE	12	ns
+CHD	2	popEVE	7	CPT	10	ns
+CHD	2	popEVE	7	GPN-MSA	15	*
+CHD	2	MisFit-D	6	popEVE	7	""
+CHD	2	MisFit-S	3	popEVE	7	ns
+CHD	2	popEVE	7	gMVP	8	ns
+CHD	2	popEVE	7	M-CAP	11	ns
+CHD	2	PrimateAI-3D	5	popEVE	7	""
+CHD	2	popEVE	7	CADD	14	*
+CHD	2	MPC	2	popEVE	7	ns
+CHD	2	popEVE	7	PolyPhen-2	17	*
+CHD	2	popEVE	7	SIFT	18	**
+CHD	2	popEVE	7	phyloP	16	**
+CHD	2	REVEL	4	popEVE	7	ns
+CHD	2	CPT	10	GPN-MSA	15	ns
+CHD	2	MisFit-D	6	CPT	10	ns
+CHD	2	MisFit-S	3	CPT	10	ns
+CHD	2	gMVP	8	CPT	10	ns
+CHD	2	CPT	10	M-CAP	11	""
+CHD	2	PrimateAI-3D	5	CPT	10	ns
+CHD	2	CPT	10	CADD	14	ns
+CHD	2	MPC	2	CPT	10	ns
+CHD	2	CPT	10	PolyPhen-2	17	ns
+CHD	2	CPT	10	SIFT	18	*
+CHD	2	CPT	10	phyloP	16	*
+CHD	2	REVEL	4	CPT	10	ns
+CHD	2	MisFit-D	6	GPN-MSA	15	*
+CHD	2	MisFit-S	3	GPN-MSA	15	**
+CHD	2	gMVP	8	GPN-MSA	15	ns
+CHD	2	M-CAP	11	GPN-MSA	15	ns
+CHD	2	PrimateAI-3D	5	GPN-MSA	15	*
+CHD	2	CADD	14	GPN-MSA	15	ns
+CHD	2	MPC	2	GPN-MSA	15	*
+CHD	2	GPN-MSA	15	PolyPhen-2	17	""
+CHD	2	GPN-MSA	15	SIFT	18	""
+CHD	2	GPN-MSA	15	phyloP	16	ns
+CHD	2	REVEL	4	GPN-MSA	15	*
+CHD	2	MisFit-S	3	MisFit-D	6	ns
+CHD	2	MisFit-D	6	gMVP	8	ns
+CHD	2	MisFit-D	6	M-CAP	11	ns
+CHD	2	PrimateAI-3D	5	MisFit-D	6	ns
+CHD	2	MisFit-D	6	CADD	14	*
+CHD	2	MPC	2	MisFit-D	6	ns
+CHD	2	MisFit-D	6	PolyPhen-2	17	*
+CHD	2	MisFit-D	6	SIFT	18	**
+CHD	2	MisFit-D	6	phyloP	16	**
+CHD	2	REVEL	4	MisFit-D	6	ns
+CHD	2	MisFit-S	3	gMVP	8	ns
+CHD	2	MisFit-S	3	M-CAP	11	*
+CHD	2	MisFit-S	3	PrimateAI-3D	5	ns
+CHD	2	MisFit-S	3	CADD	14	**
+CHD	2	MPC	2	MisFit-S	3	ns
+CHD	2	MisFit-S	3	PolyPhen-2	17	***
+CHD	2	MisFit-S	3	SIFT	18	***
+CHD	2	MisFit-S	3	phyloP	16	***
+CHD	2	MisFit-S	3	REVEL	4	ns
+CHD	2	gMVP	8	M-CAP	11	ns
+CHD	2	PrimateAI-3D	5	gMVP	8	ns
+CHD	2	gMVP	8	CADD	14	*
+CHD	2	MPC	2	gMVP	8	ns
+CHD	2	gMVP	8	PolyPhen-2	17	*
+CHD	2	gMVP	8	SIFT	18	**
+CHD	2	gMVP	8	phyloP	16	**
+CHD	2	REVEL	4	gMVP	8	ns
+CHD	2	PrimateAI-3D	5	M-CAP	11	ns
+CHD	2	M-CAP	11	CADD	14	ns
+CHD	2	MPC	2	M-CAP	11	ns
+CHD	2	M-CAP	11	PolyPhen-2	17	ns
+CHD	2	M-CAP	11	SIFT	18	ns
+CHD	2	M-CAP	11	phyloP	16	*
+CHD	2	REVEL	4	M-CAP	11	ns
+CHD	2	PrimateAI-3D	5	CADD	14	*
+CHD	2	MPC	2	PrimateAI-3D	5	ns
+CHD	2	PrimateAI-3D	5	PolyPhen-2	17	*
+CHD	2	PrimateAI-3D	5	SIFT	18	**
+CHD	2	PrimateAI-3D	5	phyloP	16	**
+CHD	2	REVEL	4	PrimateAI-3D	5	ns
+CHD	2	MPC	2	CADD	14	***
+CHD	2	CADD	14	PolyPhen-2	17	ns
+CHD	2	CADD	14	SIFT	18	ns
+CHD	2	CADD	14	phyloP	16	ns
+CHD	2	REVEL	4	CADD	14	*
+CHD	2	MPC	2	PolyPhen-2	17	**
+CHD	2	MPC	2	SIFT	18	***
+CHD	2	MPC	2	phyloP	16	***
+CHD	2	MPC	2	REVEL	4	ns
+CHD	2	PolyPhen-2	17	SIFT	18	ns
+CHD	2	phyloP	16	PolyPhen-2	17	""
+CHD	2	REVEL	4	PolyPhen-2	17	**
+CHD	2	phyloP	16	SIFT	18	""
+CHD	2	REVEL	4	SIFT	18	**
+CHD	2	REVEL	4	phyloP	16	***
+ASC	3	AlphaMissense	3	ESM-1v	9	*
+ASC	3	AlphaMissense	3	ESM-1b	14	*
+ASC	3	AlphaMissense	3	EVE	10	***
+ASC	3	popEVE	2	AlphaMissense	3	ns
+ASC	3	AlphaMissense	3	CPT	13	**
+ASC	3	AlphaMissense	3	GPN-MSA	6	ns
+ASC	3	AlphaMissense	3	MisFit-D	7	**
+ASC	3	MisFit-S	1	AlphaMissense	3	ns
+ASC	3	AlphaMissense	3	gMVP	5	ns
+ASC	3	AlphaMissense	3	M-CAP	15	**
+ASC	3	AlphaMissense	3	PrimateAI-3D	8	*
+ASC	3	AlphaMissense	3	CADD	12	***
+ASC	3	AlphaMissense	3	MPC	4	ns
+ASC	3	AlphaMissense	3	PolyPhen-2	17	***
+ASC	3	AlphaMissense	3	SIFT	18	***
+ASC	3	AlphaMissense	3	phyloP	16	***
+ASC	3	AlphaMissense	3	REVEL	11	**
+ASC	3	ESM-1v	9	ESM-1b	14	""
+ASC	3	ESM-1v	9	EVE	10	ns
+ASC	3	popEVE	2	ESM-1v	9	**
+ASC	3	ESM-1v	9	CPT	13	ns
+ASC	3	GPN-MSA	6	ESM-1v	9	ns
+ASC	3	MisFit-D	7	ESM-1v	9	ns
+ASC	3	MisFit-S	1	ESM-1v	9	**
+ASC	3	gMVP	5	ESM-1v	9	ns
+ASC	3	ESM-1v	9	M-CAP	15	ns
+ASC	3	PrimateAI-3D	8	ESM-1v	9	""
+ASC	3	ESM-1v	9	CADD	12	ns
+ASC	3	MPC	4	ESM-1v	9	ns
+ASC	3	ESM-1v	9	PolyPhen-2	17	ns
+ASC	3	ESM-1v	9	SIFT	18	ns
+ASC	3	ESM-1v	9	phyloP	16	ns
+ASC	3	ESM-1v	9	REVEL	11	ns
+ASC	3	EVE	10	ESM-1b	14	""
+ASC	3	popEVE	2	ESM-1b	14	*
+ASC	3	CPT	13	ESM-1b	14	""
+ASC	3	GPN-MSA	6	ESM-1b	14	ns
+ASC	3	MisFit-D	7	ESM-1b	14	ns
+ASC	3	MisFit-S	1	ESM-1b	14	**
+ASC	3	gMVP	5	ESM-1b	14	ns
+ASC	3	ESM-1b	14	M-CAP	15	ns
+ASC	3	PrimateAI-3D	8	ESM-1b	14	ns
+ASC	3	CADD	12	ESM-1b	14	""
+ASC	3	MPC	4	ESM-1b	14	ns
+ASC	3	ESM-1b	14	PolyPhen-2	17	ns
+ASC	3	ESM-1b	14	SIFT	18	ns
+ASC	3	ESM-1b	14	phyloP	16	ns
+ASC	3	REVEL	11	ESM-1b	14	""
+ASC	3	popEVE	2	EVE	10	***
+ASC	3	EVE	10	CPT	13	""
+ASC	3	GPN-MSA	6	EVE	10	*
+ASC	3	MisFit-D	7	EVE	10	*
+ASC	3	MisFit-S	1	EVE	10	***
+ASC	3	gMVP	5	EVE	10	**
+ASC	3	EVE	10	M-CAP	15	""
+ASC	3	PrimateAI-3D	8	EVE	10	ns
+ASC	3	EVE	10	CADD	12	""
+ASC	3	MPC	4	EVE	10	**
+ASC	3	EVE	10	PolyPhen-2	17	""
+ASC	3	EVE	10	SIFT	18	""
+ASC	3	EVE	10	phyloP	16	""
+ASC	3	EVE	10	REVEL	11	""
+ASC	3	popEVE	2	CPT	13	**
+ASC	3	popEVE	2	GPN-MSA	6	ns
+ASC	3	popEVE	2	MisFit-D	7	*
+ASC	3	MisFit-S	1	popEVE	2	ns
+ASC	3	popEVE	2	gMVP	5	ns
+ASC	3	popEVE	2	M-CAP	15	**
+ASC	3	popEVE	2	PrimateAI-3D	8	**
+ASC	3	popEVE	2	CADD	12	***
+ASC	3	popEVE	2	MPC	4	ns
+ASC	3	popEVE	2	PolyPhen-2	17	***
+ASC	3	popEVE	2	SIFT	18	***
+ASC	3	popEVE	2	phyloP	16	***
+ASC	3	popEVE	2	REVEL	11	**
+ASC	3	GPN-MSA	6	CPT	13	ns
+ASC	3	MisFit-D	7	CPT	13	ns
+ASC	3	MisFit-S	1	CPT	13	***
+ASC	3	gMVP	5	CPT	13	ns
+ASC	3	CPT	13	M-CAP	15	ns
+ASC	3	PrimateAI-3D	8	CPT	13	ns
+ASC	3	CADD	12	CPT	13	""
+ASC	3	MPC	4	CPT	13	ns
+ASC	3	CPT	13	PolyPhen-2	17	ns
+ASC	3	CPT	13	SIFT	18	ns
+ASC	3	CPT	13	phyloP	16	ns
+ASC	3	REVEL	11	CPT	13	""
+ASC	3	GPN-MSA	6	MisFit-D	7	ns
+ASC	3	MisFit-S	1	GPN-MSA	6	*
+ASC	3	gMVP	5	GPN-MSA	6	ns
+ASC	3	GPN-MSA	6	M-CAP	15	ns
+ASC	3	GPN-MSA	6	PrimateAI-3D	8	ns
+ASC	3	GPN-MSA	6	CADD	12	*
+ASC	3	MPC	4	GPN-MSA	6	ns
+ASC	3	GPN-MSA	6	PolyPhen-2	17	*
+ASC	3	GPN-MSA	6	SIFT	18	*
+ASC	3	GPN-MSA	6	phyloP	16	*
+ASC	3	GPN-MSA	6	REVEL	11	ns
+ASC	3	MisFit-S	1	MisFit-D	7	**
+ASC	3	gMVP	5	MisFit-D	7	ns
+ASC	3	MisFit-D	7	M-CAP	15	ns
+ASC	3	MisFit-D	7	PrimateAI-3D	8	ns
+ASC	3	MisFit-D	7	CADD	12	*
+ASC	3	MPC	4	MisFit-D	7	ns
+ASC	3	MisFit-D	7	PolyPhen-2	17	*
+ASC	3	MisFit-D	7	SIFT	18	*
+ASC	3	MisFit-D	7	phyloP	16	ns
+ASC	3	MisFit-D	7	REVEL	11	ns
+ASC	3	MisFit-S	1	gMVP	5	ns
+ASC	3	MisFit-S	1	M-CAP	15	***
+ASC	3	MisFit-S	1	PrimateAI-3D	8	**
+ASC	3	MisFit-S	1	CADD	12	***
+ASC	3	MisFit-S	1	MPC	4	ns
+ASC	3	MisFit-S	1	PolyPhen-2	17	***
+ASC	3	MisFit-S	1	SIFT	18	***
+ASC	3	MisFit-S	1	phyloP	16	***
+ASC	3	MisFit-S	1	REVEL	11	***
+ASC	3	gMVP	5	M-CAP	15	*
+ASC	3	gMVP	5	PrimateAI-3D	8	ns
+ASC	3	gMVP	5	CADD	12	**
+ASC	3	MPC	4	gMVP	5	ns
+ASC	3	gMVP	5	PolyPhen-2	17	**
+ASC	3	gMVP	5	SIFT	18	**
+ASC	3	gMVP	5	phyloP	16	*
+ASC	3	gMVP	5	REVEL	11	ns
+ASC	3	PrimateAI-3D	8	M-CAP	15	ns
+ASC	3	CADD	12	M-CAP	15	""
+ASC	3	MPC	4	M-CAP	15	*
+ASC	3	M-CAP	15	PolyPhen-2	17	ns
+ASC	3	M-CAP	15	SIFT	18	ns
+ASC	3	M-CAP	15	phyloP	16	ns
+ASC	3	REVEL	11	M-CAP	15	ns
+ASC	3	PrimateAI-3D	8	CADD	12	ns
+ASC	3	MPC	4	PrimateAI-3D	8	ns
+ASC	3	PrimateAI-3D	8	PolyPhen-2	17	*
+ASC	3	PrimateAI-3D	8	SIFT	18	ns
+ASC	3	PrimateAI-3D	8	phyloP	16	ns
+ASC	3	PrimateAI-3D	8	REVEL	11	ns
+ASC	3	MPC	4	CADD	12	**
+ASC	3	CADD	12	PolyPhen-2	17	""
+ASC	3	CADD	12	SIFT	18	""
+ASC	3	CADD	12	phyloP	16	""
+ASC	3	REVEL	11	CADD	12	ns
+ASC	3	MPC	4	PolyPhen-2	17	**
+ASC	3	MPC	4	SIFT	18	**
+ASC	3	MPC	4	phyloP	16	**
+ASC	3	MPC	4	REVEL	11	*
+ASC	3	PolyPhen-2	17	SIFT	18	""
+ASC	3	phyloP	16	PolyPhen-2	17	ns
+ASC	3	REVEL	11	PolyPhen-2	17	ns
+ASC	3	phyloP	16	SIFT	18	ns
+ASC	3	REVEL	11	SIFT	18	ns
+ASC	3	REVEL	11	phyloP	16	ns
+SCHEMA	5	AlphaMissense	4	ESM-1v	10	***
+SCHEMA	5	AlphaMissense	4	ESM-1b	8	***
+SCHEMA	5	AlphaMissense	4	EVE	14	***
+SCHEMA	5	popEVE	3	AlphaMissense	4	ns
+SCHEMA	5	AlphaMissense	4	CPT	11	***
+SCHEMA	5	AlphaMissense	4	GPN-MSA	7	***
+SCHEMA	5	AlphaMissense	4	MisFit-D	12	***
+SCHEMA	5	MisFit-S	2	AlphaMissense	4	ns
+SCHEMA	5	AlphaMissense	4	gMVP	5	***
+SCHEMA	5	AlphaMissense	4	M-CAP	6	***
+SCHEMA	5	AlphaMissense	4	PrimateAI-3D	9	***
+SCHEMA	5	AlphaMissense	4	CADD	16	***
+SCHEMA	5	MPC	1	AlphaMissense	4	***
+SCHEMA	5	AlphaMissense	4	PolyPhen-2	18	***
+SCHEMA	5	AlphaMissense	4	SIFT	15	***
+SCHEMA	5	AlphaMissense	4	phyloP	17	***
+SCHEMA	5	AlphaMissense	4	REVEL	13	***
+SCHEMA	5	ESM-1b	8	ESM-1v	10	ns
+SCHEMA	5	ESM-1v	10	EVE	14	***
+SCHEMA	5	popEVE	3	ESM-1v	10	***
+SCHEMA	5	ESM-1v	10	CPT	11	ns
+SCHEMA	5	GPN-MSA	7	ESM-1v	10	*
+SCHEMA	5	ESM-1v	10	MisFit-D	12	ns
+SCHEMA	5	MisFit-S	2	ESM-1v	10	***
+SCHEMA	5	gMVP	5	ESM-1v	10	**
+SCHEMA	5	M-CAP	6	ESM-1v	10	**
+SCHEMA	5	PrimateAI-3D	9	ESM-1v	10	ns
+SCHEMA	5	ESM-1v	10	CADD	16	***
+SCHEMA	5	MPC	1	ESM-1v	10	***
+SCHEMA	5	ESM-1v	10	PolyPhen-2	18	***
+SCHEMA	5	ESM-1v	10	SIFT	15	***
+SCHEMA	5	ESM-1v	10	phyloP	17	***
+SCHEMA	5	ESM-1v	10	REVEL	13	***
+SCHEMA	5	ESM-1b	8	EVE	14	***
+SCHEMA	5	popEVE	3	ESM-1b	8	***
+SCHEMA	5	ESM-1b	8	CPT	11	ns
+SCHEMA	5	GPN-MSA	7	ESM-1b	8	ns
+SCHEMA	5	ESM-1b	8	MisFit-D	12	*
+SCHEMA	5	MisFit-S	2	ESM-1b	8	***
+SCHEMA	5	gMVP	5	ESM-1b	8	ns
+SCHEMA	5	M-CAP	6	ESM-1b	8	ns
+SCHEMA	5	ESM-1b	8	PrimateAI-3D	9	ns
+SCHEMA	5	ESM-1b	8	CADD	16	***
+SCHEMA	5	MPC	1	ESM-1b	8	***
+SCHEMA	5	ESM-1b	8	PolyPhen-2	18	***
+SCHEMA	5	ESM-1b	8	SIFT	15	***
+SCHEMA	5	ESM-1b	8	phyloP	17	***
+SCHEMA	5	ESM-1b	8	REVEL	13	***
+SCHEMA	5	popEVE	3	EVE	14	***
+SCHEMA	5	CPT	11	EVE	14	***
+SCHEMA	5	GPN-MSA	7	EVE	14	***
+SCHEMA	5	MisFit-D	12	EVE	14	***
+SCHEMA	5	MisFit-S	2	EVE	14	***
+SCHEMA	5	gMVP	5	EVE	14	***
+SCHEMA	5	M-CAP	6	EVE	14	***
+SCHEMA	5	PrimateAI-3D	9	EVE	14	***
+SCHEMA	5	EVE	14	CADD	16	***
+SCHEMA	5	MPC	1	EVE	14	***
+SCHEMA	5	EVE	14	PolyPhen-2	18	**
+SCHEMA	5	EVE	14	SIFT	15	***
+SCHEMA	5	EVE	14	phyloP	17	***
+SCHEMA	5	REVEL	13	EVE	14	ns
+SCHEMA	5	popEVE	3	CPT	11	***
+SCHEMA	5	popEVE	3	GPN-MSA	7	***
+SCHEMA	5	popEVE	3	MisFit-D	12	***
+SCHEMA	5	MisFit-S	2	popEVE	3	ns
+SCHEMA	5	popEVE	3	gMVP	5	***
+SCHEMA	5	popEVE	3	M-CAP	6	***
+SCHEMA	5	popEVE	3	PrimateAI-3D	9	***
+SCHEMA	5	popEVE	3	CADD	16	***
+SCHEMA	5	MPC	1	popEVE	3	***
+SCHEMA	5	popEVE	3	PolyPhen-2	18	***
+SCHEMA	5	popEVE	3	SIFT	15	***
+SCHEMA	5	popEVE	3	phyloP	17	***
+SCHEMA	5	popEVE	3	REVEL	13	***
+SCHEMA	5	GPN-MSA	7	CPT	11	*
+SCHEMA	5	CPT	11	MisFit-D	12	ns
+SCHEMA	5	MisFit-S	2	CPT	11	***
+SCHEMA	5	gMVP	5	CPT	11	**
+SCHEMA	5	M-CAP	6	CPT	11	**
+SCHEMA	5	PrimateAI-3D	9	CPT	11	ns
+SCHEMA	5	CPT	11	CADD	16	***
+SCHEMA	5	MPC	1	CPT	11	***
+SCHEMA	5	CPT	11	PolyPhen-2	18	***
+SCHEMA	5	CPT	11	SIFT	15	***
+SCHEMA	5	CPT	11	phyloP	17	***
+SCHEMA	5	CPT	11	REVEL	13	***
+SCHEMA	5	GPN-MSA	7	MisFit-D	12	**
+SCHEMA	5	MisFit-S	2	GPN-MSA	7	***
+SCHEMA	5	gMVP	5	GPN-MSA	7	""
+SCHEMA	5	M-CAP	6	GPN-MSA	7	""
+SCHEMA	5	GPN-MSA	7	PrimateAI-3D	9	*
+SCHEMA	5	GPN-MSA	7	CADD	16	***
+SCHEMA	5	MPC	1	GPN-MSA	7	***
+SCHEMA	5	GPN-MSA	7	PolyPhen-2	18	***
+SCHEMA	5	GPN-MSA	7	SIFT	15	***
+SCHEMA	5	GPN-MSA	7	phyloP	17	***
+SCHEMA	5	GPN-MSA	7	REVEL	13	***
+SCHEMA	5	MisFit-S	2	MisFit-D	12	***
+SCHEMA	5	gMVP	5	MisFit-D	12	***
+SCHEMA	5	M-CAP	6	MisFit-D	12	***
+SCHEMA	5	PrimateAI-3D	9	MisFit-D	12	ns
+SCHEMA	5	MisFit-D	12	CADD	16	***
+SCHEMA	5	MPC	1	MisFit-D	12	***
+SCHEMA	5	MisFit-D	12	PolyPhen-2	18	***
+SCHEMA	5	MisFit-D	12	SIFT	15	***
+SCHEMA	5	MisFit-D	12	phyloP	17	***
+SCHEMA	5	MisFit-D	12	REVEL	13	***
+SCHEMA	5	MisFit-S	2	gMVP	5	***
+SCHEMA	5	MisFit-S	2	M-CAP	6	***
+SCHEMA	5	MisFit-S	2	PrimateAI-3D	9	***
+SCHEMA	5	MisFit-S	2	CADD	16	***
+SCHEMA	5	MPC	1	MisFit-S	2	***
+SCHEMA	5	MisFit-S	2	PolyPhen-2	18	***
+SCHEMA	5	MisFit-S	2	SIFT	15	***
+SCHEMA	5	MisFit-S	2	phyloP	17	***
+SCHEMA	5	MisFit-S	2	REVEL	13	***
+SCHEMA	5	gMVP	5	M-CAP	6	ns
+SCHEMA	5	gMVP	5	PrimateAI-3D	9	*
+SCHEMA	5	gMVP	5	CADD	16	***
+SCHEMA	5	MPC	1	gMVP	5	***
+SCHEMA	5	gMVP	5	PolyPhen-2	18	***
+SCHEMA	5	gMVP	5	SIFT	15	***
+SCHEMA	5	gMVP	5	phyloP	17	***
+SCHEMA	5	gMVP	5	REVEL	13	***
+SCHEMA	5	M-CAP	6	PrimateAI-3D	9	*
+SCHEMA	5	M-CAP	6	CADD	16	***
+SCHEMA	5	MPC	1	M-CAP	6	***
+SCHEMA	5	M-CAP	6	PolyPhen-2	18	***
+SCHEMA	5	M-CAP	6	SIFT	15	***
+SCHEMA	5	M-CAP	6	phyloP	17	***
+SCHEMA	5	M-CAP	6	REVEL	13	***
+SCHEMA	5	PrimateAI-3D	9	CADD	16	***
+SCHEMA	5	MPC	1	PrimateAI-3D	9	***
+SCHEMA	5	PrimateAI-3D	9	PolyPhen-2	18	***
+SCHEMA	5	PrimateAI-3D	9	SIFT	15	***
+SCHEMA	5	PrimateAI-3D	9	phyloP	17	***
+SCHEMA	5	PrimateAI-3D	9	REVEL	13	***
+SCHEMA	5	MPC	1	CADD	16	***
+SCHEMA	5	CADD	16	PolyPhen-2	18	""
+SCHEMA	5	SIFT	15	CADD	16	ns
+SCHEMA	5	CADD	16	phyloP	17	ns
+SCHEMA	5	REVEL	13	CADD	16	***
+SCHEMA	5	MPC	1	PolyPhen-2	18	***
+SCHEMA	5	MPC	1	SIFT	15	***
+SCHEMA	5	MPC	1	phyloP	17	***
+SCHEMA	5	MPC	1	REVEL	13	***
+SCHEMA	5	SIFT	15	PolyPhen-2	18	ns
+SCHEMA	5	phyloP	17	PolyPhen-2	18	""
+SCHEMA	5	REVEL	13	PolyPhen-2	18	***
+SCHEMA	5	SIFT	15	phyloP	17	*
+SCHEMA	5	REVEL	13	SIFT	15	***
+SCHEMA	5	REVEL	13	phyloP	17	***
+Epi25	6	AlphaMissense	4	ESM-1v	7	*
+Epi25	6	AlphaMissense	4	ESM-1b	12	***
+Epi25	6	AlphaMissense	4	EVE	14	***
+Epi25	6	popEVE	3	AlphaMissense	4	ns
+Epi25	6	AlphaMissense	4	CPT	10	***
+Epi25	6	AlphaMissense	4	GPN-MSA	5	ns
+Epi25	6	AlphaMissense	4	MisFit-D	9	**
+Epi25	6	MisFit-S	2	AlphaMissense	4	*
+Epi25	6	AlphaMissense	4	gMVP	8	**
+Epi25	6	AlphaMissense	4	M-CAP	13	***
+Epi25	6	AlphaMissense	4	PrimateAI-3D	6	*
+Epi25	6	AlphaMissense	4	CADD	15	***
+Epi25	6	MPC	1	AlphaMissense	4	***
+Epi25	6	AlphaMissense	4	PolyPhen-2	17	***
+Epi25	6	AlphaMissense	4	SIFT	18	***
+Epi25	6	AlphaMissense	4	phyloP	16	***
+Epi25	6	AlphaMissense	4	REVEL	11	***
+Epi25	6	ESM-1v	7	ESM-1b	12	*
+Epi25	6	ESM-1v	7	EVE	14	***
+Epi25	6	popEVE	3	ESM-1v	7	**
+Epi25	6	ESM-1v	7	CPT	10	ns
+Epi25	6	GPN-MSA	5	ESM-1v	7	ns
+Epi25	6	ESM-1v	7	MisFit-D	9	ns
+Epi25	6	MisFit-S	2	ESM-1v	7	***
+Epi25	6	ESM-1v	7	gMVP	8	ns
+Epi25	6	ESM-1v	7	M-CAP	13	**
+Epi25	6	PrimateAI-3D	6	ESM-1v	7	""
+Epi25	6	ESM-1v	7	CADD	15	***
+Epi25	6	MPC	1	ESM-1v	7	***
+Epi25	6	ESM-1v	7	PolyPhen-2	17	***
+Epi25	6	ESM-1v	7	SIFT	18	***
+Epi25	6	ESM-1v	7	phyloP	16	***
+Epi25	6	ESM-1v	7	REVEL	11	*
+Epi25	6	ESM-1b	12	EVE	14	ns
+Epi25	6	popEVE	3	ESM-1b	12	***
+Epi25	6	CPT	10	ESM-1b	12	ns
+Epi25	6	GPN-MSA	5	ESM-1b	12	**
+Epi25	6	MisFit-D	9	ESM-1b	12	ns
+Epi25	6	MisFit-S	2	ESM-1b	12	***
+Epi25	6	gMVP	8	ESM-1b	12	ns
+Epi25	6	ESM-1b	12	M-CAP	13	ns
+Epi25	6	PrimateAI-3D	6	ESM-1b	12	*
+Epi25	6	ESM-1b	12	CADD	15	**
+Epi25	6	MPC	1	ESM-1b	12	***
+Epi25	6	ESM-1b	12	PolyPhen-2	17	**
+Epi25	6	ESM-1b	12	SIFT	18	***
+Epi25	6	ESM-1b	12	phyloP	16	**
+Epi25	6	REVEL	11	ESM-1b	12	ns
+Epi25	6	popEVE	3	EVE	14	***
+Epi25	6	CPT	10	EVE	14	*
+Epi25	6	GPN-MSA	5	EVE	14	**
+Epi25	6	MisFit-D	9	EVE	14	*
+Epi25	6	MisFit-S	2	EVE	14	***
+Epi25	6	gMVP	8	EVE	14	***
+Epi25	6	M-CAP	13	EVE	14	ns
+Epi25	6	PrimateAI-3D	6	EVE	14	***
+Epi25	6	EVE	14	CADD	15	*
+Epi25	6	MPC	1	EVE	14	***
+Epi25	6	EVE	14	PolyPhen-2	17	*
+Epi25	6	EVE	14	SIFT	18	*
+Epi25	6	EVE	14	phyloP	16	*
+Epi25	6	REVEL	11	EVE	14	*
+Epi25	6	popEVE	3	CPT	10	***
+Epi25	6	popEVE	3	GPN-MSA	5	*
+Epi25	6	popEVE	3	MisFit-D	9	***
+Epi25	6	MisFit-S	2	popEVE	3	ns
+Epi25	6	popEVE	3	gMVP	8	***
+Epi25	6	popEVE	3	M-CAP	13	***
+Epi25	6	popEVE	3	PrimateAI-3D	6	**
+Epi25	6	popEVE	3	CADD	15	***
+Epi25	6	MPC	1	popEVE	3	**
+Epi25	6	popEVE	3	PolyPhen-2	17	***
+Epi25	6	popEVE	3	SIFT	18	***
+Epi25	6	popEVE	3	phyloP	16	***
+Epi25	6	popEVE	3	REVEL	11	***
+Epi25	6	GPN-MSA	5	CPT	10	ns
+Epi25	6	MisFit-D	9	CPT	10	ns
+Epi25	6	MisFit-S	2	CPT	10	***
+Epi25	6	gMVP	8	CPT	10	ns
+Epi25	6	CPT	10	M-CAP	13	*
+Epi25	6	PrimateAI-3D	6	CPT	10	ns
+Epi25	6	CPT	10	CADD	15	***
+Epi25	6	MPC	1	CPT	10	***
+Epi25	6	CPT	10	PolyPhen-2	17	***
+Epi25	6	CPT	10	SIFT	18	***
+Epi25	6	CPT	10	phyloP	16	***
+Epi25	6	CPT	10	REVEL	11	ns
+Epi25	6	GPN-MSA	5	MisFit-D	9	ns
+Epi25	6	MisFit-S	2	GPN-MSA	5	***
+Epi25	6	GPN-MSA	5	gMVP	8	ns
+Epi25	6	GPN-MSA	5	M-CAP	13	***
+Epi25	6	GPN-MSA	5	PrimateAI-3D	6	ns
+Epi25	6	GPN-MSA	5	CADD	15	***
+Epi25	6	MPC	1	GPN-MSA	5	***
+Epi25	6	GPN-MSA	5	PolyPhen-2	17	***
+Epi25	6	GPN-MSA	5	SIFT	18	***
+Epi25	6	GPN-MSA	5	phyloP	16	***
+Epi25	6	GPN-MSA	5	REVEL	11	*
+Epi25	6	MisFit-S	2	MisFit-D	9	***
+Epi25	6	gMVP	8	MisFit-D	9	ns
+Epi25	6	MisFit-D	9	M-CAP	13	*
+Epi25	6	PrimateAI-3D	6	MisFit-D	9	ns
+Epi25	6	MisFit-D	9	CADD	15	***
+Epi25	6	MPC	1	MisFit-D	9	***
+Epi25	6	MisFit-D	9	PolyPhen-2	17	***
+Epi25	6	MisFit-D	9	SIFT	18	***
+Epi25	6	MisFit-D	9	phyloP	16	***
+Epi25	6	MisFit-D	9	REVEL	11	ns
+Epi25	6	MisFit-S	2	gMVP	8	***
+Epi25	6	MisFit-S	2	M-CAP	13	***
+Epi25	6	MisFit-S	2	PrimateAI-3D	6	***
+Epi25	6	MisFit-S	2	CADD	15	***
+Epi25	6	MPC	1	MisFit-S	2	*
+Epi25	6	MisFit-S	2	PolyPhen-2	17	***
+Epi25	6	MisFit-S	2	SIFT	18	***
+Epi25	6	MisFit-S	2	phyloP	16	***
+Epi25	6	MisFit-S	2	REVEL	11	***
+Epi25	6	gMVP	8	M-CAP	13	**
+Epi25	6	PrimateAI-3D	6	gMVP	8	ns
+Epi25	6	gMVP	8	CADD	15	***
+Epi25	6	MPC	1	gMVP	8	***
+Epi25	6	gMVP	8	PolyPhen-2	17	***
+Epi25	6	gMVP	8	SIFT	18	***
+Epi25	6	gMVP	8	phyloP	16	***
+Epi25	6	gMVP	8	REVEL	11	ns
+Epi25	6	PrimateAI-3D	6	M-CAP	13	***
+Epi25	6	M-CAP	13	CADD	15	*
+Epi25	6	MPC	1	M-CAP	13	***
+Epi25	6	M-CAP	13	PolyPhen-2	17	*
+Epi25	6	M-CAP	13	SIFT	18	**
+Epi25	6	M-CAP	13	phyloP	16	*
+Epi25	6	REVEL	11	M-CAP	13	ns
+Epi25	6	PrimateAI-3D	6	CADD	15	***
+Epi25	6	MPC	1	PrimateAI-3D	6	***
+Epi25	6	PrimateAI-3D	6	PolyPhen-2	17	***
+Epi25	6	PrimateAI-3D	6	SIFT	18	***
+Epi25	6	PrimateAI-3D	6	phyloP	16	***
+Epi25	6	PrimateAI-3D	6	REVEL	11	*
+Epi25	6	MPC	1	CADD	15	***
+Epi25	6	CADD	15	PolyPhen-2	17	""
+Epi25	6	CADD	15	SIFT	18	""
+Epi25	6	CADD	15	phyloP	16	""
+Epi25	6	REVEL	11	CADD	15	***
+Epi25	6	MPC	1	PolyPhen-2	17	***
+Epi25	6	MPC	1	SIFT	18	***
+Epi25	6	MPC	1	phyloP	16	***
+Epi25	6	MPC	1	REVEL	11	***
+Epi25	6	PolyPhen-2	17	SIFT	18	ns
+Epi25	6	phyloP	16	PolyPhen-2	17	""
+Epi25	6	REVEL	11	PolyPhen-2	17	***
+Epi25	6	phyloP	16	SIFT	18	""
+Epi25	6	REVEL	11	SIFT	18	***
+Epi25	6	REVEL	11	phyloP	16	***
+Fine-mapped GWAS	8	AlphaMissense	5	ESM-1v	9	ns
+Fine-mapped GWAS	8	AlphaMissense	5	ESM-1b	7	ns
+Fine-mapped GWAS	8	AlphaMissense	5	EVE	12	**
+Fine-mapped GWAS	8	AlphaMissense	5	popEVE	17	***
+Fine-mapped GWAS	8	CPT	3	AlphaMissense	5	ns
+Fine-mapped GWAS	8	AlphaMissense	5	GPN-MSA	8	ns
+Fine-mapped GWAS	8	AlphaMissense	5	MisFit-D	10	ns
+Fine-mapped GWAS	8	AlphaMissense	5	MisFit-S	13	***
+Fine-mapped GWAS	8	gMVP	1	AlphaMissense	5	ns
+Fine-mapped GWAS	8	AlphaMissense	5	M-CAP	11	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	AlphaMissense	5	ns
+Fine-mapped GWAS	8	AlphaMissense	5	CADD	6	ns
+Fine-mapped GWAS	8	AlphaMissense	5	MPC	14	**
+Fine-mapped GWAS	8	AlphaMissense	5	PolyPhen-2	16	**
+Fine-mapped GWAS	8	AlphaMissense	5	SIFT	18	***
+Fine-mapped GWAS	8	AlphaMissense	5	phyloP	15	**
+Fine-mapped GWAS	8	REVEL	2	AlphaMissense	5	ns
+Fine-mapped GWAS	8	ESM-1b	7	ESM-1v	9	ns
+Fine-mapped GWAS	8	ESM-1v	9	EVE	12	*
+Fine-mapped GWAS	8	ESM-1v	9	popEVE	17	**
+Fine-mapped GWAS	8	CPT	3	ESM-1v	9	ns
+Fine-mapped GWAS	8	GPN-MSA	8	ESM-1v	9	ns
+Fine-mapped GWAS	8	ESM-1v	9	MisFit-D	10	ns
+Fine-mapped GWAS	8	ESM-1v	9	MisFit-S	13	**
+Fine-mapped GWAS	8	gMVP	1	ESM-1v	9	*
+Fine-mapped GWAS	8	ESM-1v	9	M-CAP	11	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	ESM-1v	9	ns
+Fine-mapped GWAS	8	CADD	6	ESM-1v	9	ns
+Fine-mapped GWAS	8	ESM-1v	9	MPC	14	ns
+Fine-mapped GWAS	8	ESM-1v	9	PolyPhen-2	16	ns
+Fine-mapped GWAS	8	ESM-1v	9	SIFT	18	**
+Fine-mapped GWAS	8	ESM-1v	9	phyloP	15	ns
+Fine-mapped GWAS	8	REVEL	2	ESM-1v	9	*
+Fine-mapped GWAS	8	ESM-1b	7	EVE	12	**
+Fine-mapped GWAS	8	ESM-1b	7	popEVE	17	**
+Fine-mapped GWAS	8	CPT	3	ESM-1b	7	ns
+Fine-mapped GWAS	8	ESM-1b	7	GPN-MSA	8	ns
+Fine-mapped GWAS	8	ESM-1b	7	MisFit-D	10	ns
+Fine-mapped GWAS	8	ESM-1b	7	MisFit-S	13	***
+Fine-mapped GWAS	8	gMVP	1	ESM-1b	7	*
+Fine-mapped GWAS	8	ESM-1b	7	M-CAP	11	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	ESM-1b	7	ns
+Fine-mapped GWAS	8	CADD	6	ESM-1b	7	ns
+Fine-mapped GWAS	8	ESM-1b	7	MPC	14	*
+Fine-mapped GWAS	8	ESM-1b	7	PolyPhen-2	16	**
+Fine-mapped GWAS	8	ESM-1b	7	SIFT	18	***
+Fine-mapped GWAS	8	ESM-1b	7	phyloP	15	*
+Fine-mapped GWAS	8	REVEL	2	ESM-1b	7	ns
+Fine-mapped GWAS	8	EVE	12	popEVE	17	ns
+Fine-mapped GWAS	8	CPT	3	EVE	12	**
+Fine-mapped GWAS	8	GPN-MSA	8	EVE	12	**
+Fine-mapped GWAS	8	MisFit-D	10	EVE	12	ns
+Fine-mapped GWAS	8	EVE	12	MisFit-S	13	ns
+Fine-mapped GWAS	8	gMVP	1	EVE	12	***
+Fine-mapped GWAS	8	M-CAP	11	EVE	12	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	EVE	12	**
+Fine-mapped GWAS	8	CADD	6	EVE	12	**
+Fine-mapped GWAS	8	EVE	12	MPC	14	""
+Fine-mapped GWAS	8	EVE	12	PolyPhen-2	16	ns
+Fine-mapped GWAS	8	EVE	12	SIFT	18	ns
+Fine-mapped GWAS	8	EVE	12	phyloP	15	""
+Fine-mapped GWAS	8	REVEL	2	EVE	12	***
+Fine-mapped GWAS	8	CPT	3	popEVE	17	***
+Fine-mapped GWAS	8	GPN-MSA	8	popEVE	17	**
+Fine-mapped GWAS	8	MisFit-D	10	popEVE	17	*
+Fine-mapped GWAS	8	MisFit-S	13	popEVE	17	""
+Fine-mapped GWAS	8	gMVP	1	popEVE	17	***
+Fine-mapped GWAS	8	M-CAP	11	popEVE	17	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	popEVE	17	***
+Fine-mapped GWAS	8	CADD	6	popEVE	17	**
+Fine-mapped GWAS	8	MPC	14	popEVE	17	ns
+Fine-mapped GWAS	8	PolyPhen-2	16	popEVE	17	ns
+Fine-mapped GWAS	8	popEVE	17	SIFT	18	""
+Fine-mapped GWAS	8	phyloP	15	popEVE	17	ns
+Fine-mapped GWAS	8	REVEL	2	popEVE	17	***
+Fine-mapped GWAS	8	CPT	3	GPN-MSA	8	ns
+Fine-mapped GWAS	8	CPT	3	MisFit-D	10	*
+Fine-mapped GWAS	8	CPT	3	MisFit-S	13	***
+Fine-mapped GWAS	8	gMVP	1	CPT	3	ns
+Fine-mapped GWAS	8	CPT	3	M-CAP	11	*
+Fine-mapped GWAS	8	CPT	3	PrimateAI-3D	4	ns
+Fine-mapped GWAS	8	CPT	3	CADD	6	ns
+Fine-mapped GWAS	8	CPT	3	MPC	14	**
+Fine-mapped GWAS	8	CPT	3	PolyPhen-2	16	***
+Fine-mapped GWAS	8	CPT	3	SIFT	18	***
+Fine-mapped GWAS	8	CPT	3	phyloP	15	***
+Fine-mapped GWAS	8	REVEL	2	CPT	3	""
+Fine-mapped GWAS	8	GPN-MSA	8	MisFit-D	10	ns
+Fine-mapped GWAS	8	GPN-MSA	8	MisFit-S	13	***
+Fine-mapped GWAS	8	gMVP	1	GPN-MSA	8	*
+Fine-mapped GWAS	8	GPN-MSA	8	M-CAP	11	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	GPN-MSA	8	ns
+Fine-mapped GWAS	8	CADD	6	GPN-MSA	8	ns
+Fine-mapped GWAS	8	GPN-MSA	8	MPC	14	*
+Fine-mapped GWAS	8	GPN-MSA	8	PolyPhen-2	16	*
+Fine-mapped GWAS	8	GPN-MSA	8	SIFT	18	***
+Fine-mapped GWAS	8	GPN-MSA	8	phyloP	15	ns
+Fine-mapped GWAS	8	REVEL	2	GPN-MSA	8	ns
+Fine-mapped GWAS	8	MisFit-D	10	MisFit-S	13	*
+Fine-mapped GWAS	8	gMVP	1	MisFit-D	10	**
+Fine-mapped GWAS	8	MisFit-D	10	M-CAP	11	""
+Fine-mapped GWAS	8	PrimateAI-3D	4	MisFit-D	10	*
+Fine-mapped GWAS	8	CADD	6	MisFit-D	10	ns
+Fine-mapped GWAS	8	MisFit-D	10	MPC	14	ns
+Fine-mapped GWAS	8	MisFit-D	10	PolyPhen-2	16	ns
+Fine-mapped GWAS	8	MisFit-D	10	SIFT	18	*
+Fine-mapped GWAS	8	MisFit-D	10	phyloP	15	ns
+Fine-mapped GWAS	8	REVEL	2	MisFit-D	10	*
+Fine-mapped GWAS	8	gMVP	1	MisFit-S	13	***
+Fine-mapped GWAS	8	M-CAP	11	MisFit-S	13	*
+Fine-mapped GWAS	8	PrimateAI-3D	4	MisFit-S	13	***
+Fine-mapped GWAS	8	CADD	6	MisFit-S	13	***
+Fine-mapped GWAS	8	MisFit-S	13	MPC	14	""
+Fine-mapped GWAS	8	MisFit-S	13	PolyPhen-2	16	""
+Fine-mapped GWAS	8	MisFit-S	13	SIFT	18	""
+Fine-mapped GWAS	8	MisFit-S	13	phyloP	15	""
+Fine-mapped GWAS	8	REVEL	2	MisFit-S	13	***
+Fine-mapped GWAS	8	gMVP	1	M-CAP	11	**
+Fine-mapped GWAS	8	gMVP	1	PrimateAI-3D	4	ns
+Fine-mapped GWAS	8	gMVP	1	CADD	6	ns
+Fine-mapped GWAS	8	gMVP	1	MPC	14	***
+Fine-mapped GWAS	8	gMVP	1	PolyPhen-2	16	***
+Fine-mapped GWAS	8	gMVP	1	SIFT	18	***
+Fine-mapped GWAS	8	gMVP	1	phyloP	15	***
+Fine-mapped GWAS	8	gMVP	1	REVEL	2	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	M-CAP	11	ns
+Fine-mapped GWAS	8	CADD	6	M-CAP	11	ns
+Fine-mapped GWAS	8	M-CAP	11	MPC	14	ns
+Fine-mapped GWAS	8	M-CAP	11	PolyPhen-2	16	ns
+Fine-mapped GWAS	8	M-CAP	11	SIFT	18	*
+Fine-mapped GWAS	8	M-CAP	11	phyloP	15	ns
+Fine-mapped GWAS	8	REVEL	2	M-CAP	11	**
+Fine-mapped GWAS	8	PrimateAI-3D	4	CADD	6	ns
+Fine-mapped GWAS	8	PrimateAI-3D	4	MPC	14	**
+Fine-mapped GWAS	8	PrimateAI-3D	4	PolyPhen-2	16	***
+Fine-mapped GWAS	8	PrimateAI-3D	4	SIFT	18	***
+Fine-mapped GWAS	8	PrimateAI-3D	4	phyloP	15	**
+Fine-mapped GWAS	8	REVEL	2	PrimateAI-3D	4	ns
+Fine-mapped GWAS	8	CADD	6	MPC	14	*
+Fine-mapped GWAS	8	CADD	6	PolyPhen-2	16	**
+Fine-mapped GWAS	8	CADD	6	SIFT	18	***
+Fine-mapped GWAS	8	CADD	6	phyloP	15	*
+Fine-mapped GWAS	8	REVEL	2	CADD	6	ns
+Fine-mapped GWAS	8	MPC	14	PolyPhen-2	16	ns
+Fine-mapped GWAS	8	MPC	14	SIFT	18	ns
+Fine-mapped GWAS	8	MPC	14	phyloP	15	ns
+Fine-mapped GWAS	8	REVEL	2	MPC	14	***
+Fine-mapped GWAS	8	PolyPhen-2	16	SIFT	18	ns
+Fine-mapped GWAS	8	phyloP	15	PolyPhen-2	16	ns
+Fine-mapped GWAS	8	REVEL	2	PolyPhen-2	16	***
+Fine-mapped GWAS	8	phyloP	15	SIFT	18	ns
+Fine-mapped GWAS	8	REVEL	2	SIFT	18	***
+Fine-mapped GWAS	8	REVEL	2	phyloP	15	**
+gnomAD	9	AlphaMissense	4	ESM-1v	9	***
+gnomAD	9	AlphaMissense	4	ESM-1b	6	***
+gnomAD	9	AlphaMissense	4	EVE	13	***
+gnomAD	9	popEVE	2	AlphaMissense	4	***
+gnomAD	9	AlphaMissense	4	CPT	10	***
+gnomAD	9	GPN-MSA	1	AlphaMissense	4	***
+gnomAD	9	AlphaMissense	4	MisFit-D	11	***
+gnomAD	9	MisFit-S	3	AlphaMissense	4	**
+gnomAD	9	AlphaMissense	4	gMVP	8	***
+gnomAD	9	AlphaMissense	4	M-CAP	16	***
+gnomAD	9	AlphaMissense	4	PrimateAI-3D	7	***
+gnomAD	9	AlphaMissense	4	CADD	17	***
+gnomAD	9	AlphaMissense	4	MPC	5	""
+gnomAD	9	AlphaMissense	4	PolyPhen-2	15	***
+gnomAD	9	AlphaMissense	4	SIFT	14	***
+gnomAD	9	AlphaMissense	4	phyloP	18	***
+gnomAD	9	AlphaMissense	4	REVEL	12	***
+gnomAD	9	ESM-1b	6	ESM-1v	9	***
+gnomAD	9	ESM-1v	9	EVE	13	***
+gnomAD	9	popEVE	2	ESM-1v	9	***
+gnomAD	9	ESM-1v	9	CPT	10	ns
+gnomAD	9	GPN-MSA	1	ESM-1v	9	***
+gnomAD	9	ESM-1v	9	MisFit-D	11	***
+gnomAD	9	MisFit-S	3	ESM-1v	9	***
+gnomAD	9	gMVP	8	ESM-1v	9	ns
+gnomAD	9	ESM-1v	9	M-CAP	16	***
+gnomAD	9	PrimateAI-3D	7	ESM-1v	9	***
+gnomAD	9	ESM-1v	9	CADD	17	***
+gnomAD	9	MPC	5	ESM-1v	9	***
+gnomAD	9	ESM-1v	9	PolyPhen-2	15	***
+gnomAD	9	ESM-1v	9	SIFT	14	***
+gnomAD	9	ESM-1v	9	phyloP	18	***
+gnomAD	9	ESM-1v	9	REVEL	12	***
+gnomAD	9	ESM-1b	6	EVE	13	***
+gnomAD	9	popEVE	2	ESM-1b	6	***
+gnomAD	9	ESM-1b	6	CPT	10	***
+gnomAD	9	GPN-MSA	1	ESM-1b	6	***
+gnomAD	9	ESM-1b	6	MisFit-D	11	***
+gnomAD	9	MisFit-S	3	ESM-1b	6	***
+gnomAD	9	ESM-1b	6	gMVP	8	***
+gnomAD	9	ESM-1b	6	M-CAP	16	***
+gnomAD	9	ESM-1b	6	PrimateAI-3D	7	ns
+gnomAD	9	ESM-1b	6	CADD	17	***
+gnomAD	9	MPC	5	ESM-1b	6	***
+gnomAD	9	ESM-1b	6	PolyPhen-2	15	***
+gnomAD	9	ESM-1b	6	SIFT	14	***
+gnomAD	9	ESM-1b	6	phyloP	18	***
+gnomAD	9	ESM-1b	6	REVEL	12	***
+gnomAD	9	popEVE	2	EVE	13	***
+gnomAD	9	CPT	10	EVE	13	***
+gnomAD	9	GPN-MSA	1	EVE	13	***
+gnomAD	9	MisFit-D	11	EVE	13	***
+gnomAD	9	MisFit-S	3	EVE	13	***
+gnomAD	9	gMVP	8	EVE	13	***
+gnomAD	9	EVE	13	M-CAP	16	***
+gnomAD	9	PrimateAI-3D	7	EVE	13	***
+gnomAD	9	EVE	13	CADD	17	***
+gnomAD	9	MPC	5	EVE	13	***
+gnomAD	9	EVE	13	PolyPhen-2	15	***
+gnomAD	9	EVE	13	SIFT	14	***
+gnomAD	9	EVE	13	phyloP	18	***
+gnomAD	9	REVEL	12	EVE	13	**
+gnomAD	9	popEVE	2	CPT	10	***
+gnomAD	9	GPN-MSA	1	popEVE	2	""
+gnomAD	9	popEVE	2	MisFit-D	11	***
+gnomAD	9	popEVE	2	MisFit-S	3	***
+gnomAD	9	popEVE	2	gMVP	8	***
+gnomAD	9	popEVE	2	M-CAP	16	***
+gnomAD	9	popEVE	2	PrimateAI-3D	7	***
+gnomAD	9	popEVE	2	CADD	17	***
+gnomAD	9	popEVE	2	MPC	5	***
+gnomAD	9	popEVE	2	PolyPhen-2	15	***
+gnomAD	9	popEVE	2	SIFT	14	***
+gnomAD	9	popEVE	2	phyloP	18	***
+gnomAD	9	popEVE	2	REVEL	12	***
+gnomAD	9	GPN-MSA	1	CPT	10	***
+gnomAD	9	CPT	10	MisFit-D	11	***
+gnomAD	9	MisFit-S	3	CPT	10	***
+gnomAD	9	gMVP	8	CPT	10	ns
+gnomAD	9	CPT	10	M-CAP	16	***
+gnomAD	9	PrimateAI-3D	7	CPT	10	***
+gnomAD	9	CPT	10	CADD	17	***
+gnomAD	9	MPC	5	CPT	10	***
+gnomAD	9	CPT	10	PolyPhen-2	15	***
+gnomAD	9	CPT	10	SIFT	14	***
+gnomAD	9	CPT	10	phyloP	18	***
+gnomAD	9	CPT	10	REVEL	12	***
+gnomAD	9	GPN-MSA	1	MisFit-D	11	***
+gnomAD	9	GPN-MSA	1	MisFit-S	3	***
+gnomAD	9	GPN-MSA	1	gMVP	8	***
+gnomAD	9	GPN-MSA	1	M-CAP	16	***
+gnomAD	9	GPN-MSA	1	PrimateAI-3D	7	***
+gnomAD	9	GPN-MSA	1	CADD	17	***
+gnomAD	9	GPN-MSA	1	MPC	5	***
+gnomAD	9	GPN-MSA	1	PolyPhen-2	15	***
+gnomAD	9	GPN-MSA	1	SIFT	14	***
+gnomAD	9	GPN-MSA	1	phyloP	18	***
+gnomAD	9	GPN-MSA	1	REVEL	12	***
+gnomAD	9	MisFit-S	3	MisFit-D	11	***
+gnomAD	9	gMVP	8	MisFit-D	11	***
+gnomAD	9	MisFit-D	11	M-CAP	16	***
+gnomAD	9	PrimateAI-3D	7	MisFit-D	11	***
+gnomAD	9	MisFit-D	11	CADD	17	***
+gnomAD	9	MPC	5	MisFit-D	11	***
+gnomAD	9	MisFit-D	11	PolyPhen-2	15	***
+gnomAD	9	MisFit-D	11	SIFT	14	***
+gnomAD	9	MisFit-D	11	phyloP	18	***
+gnomAD	9	MisFit-D	11	REVEL	12	***
+gnomAD	9	MisFit-S	3	gMVP	8	***
+gnomAD	9	MisFit-S	3	M-CAP	16	***
+gnomAD	9	MisFit-S	3	PrimateAI-3D	7	***
+gnomAD	9	MisFit-S	3	CADD	17	***
+gnomAD	9	MisFit-S	3	MPC	5	**
+gnomAD	9	MisFit-S	3	PolyPhen-2	15	***
+gnomAD	9	MisFit-S	3	SIFT	14	***
+gnomAD	9	MisFit-S	3	phyloP	18	***
+gnomAD	9	MisFit-S	3	REVEL	12	***
+gnomAD	9	gMVP	8	M-CAP	16	***
+gnomAD	9	PrimateAI-3D	7	gMVP	8	***
+gnomAD	9	gMVP	8	CADD	17	***
+gnomAD	9	MPC	5	gMVP	8	***
+gnomAD	9	gMVP	8	PolyPhen-2	15	***
+gnomAD	9	gMVP	8	SIFT	14	***
+gnomAD	9	gMVP	8	phyloP	18	***
+gnomAD	9	gMVP	8	REVEL	12	***
+gnomAD	9	PrimateAI-3D	7	M-CAP	16	***
+gnomAD	9	M-CAP	16	CADD	17	*
+gnomAD	9	MPC	5	M-CAP	16	***
+gnomAD	9	PolyPhen-2	15	M-CAP	16	***
+gnomAD	9	SIFT	14	M-CAP	16	***
+gnomAD	9	M-CAP	16	phyloP	18	***
+gnomAD	9	REVEL	12	M-CAP	16	***
+gnomAD	9	PrimateAI-3D	7	CADD	17	***
+gnomAD	9	MPC	5	PrimateAI-3D	7	***
+gnomAD	9	PrimateAI-3D	7	PolyPhen-2	15	***
+gnomAD	9	PrimateAI-3D	7	SIFT	14	***
+gnomAD	9	PrimateAI-3D	7	phyloP	18	***
+gnomAD	9	PrimateAI-3D	7	REVEL	12	***
+gnomAD	9	MPC	5	CADD	17	***
+gnomAD	9	PolyPhen-2	15	CADD	17	***
+gnomAD	9	SIFT	14	CADD	17	***
+gnomAD	9	CADD	17	phyloP	18	***
+gnomAD	9	REVEL	12	CADD	17	***
+gnomAD	9	MPC	5	PolyPhen-2	15	***
+gnomAD	9	MPC	5	SIFT	14	***
+gnomAD	9	MPC	5	phyloP	18	***
+gnomAD	9	MPC	5	REVEL	12	***
+gnomAD	9	SIFT	14	PolyPhen-2	15	***
+gnomAD	9	PolyPhen-2	15	phyloP	18	***
+gnomAD	9	REVEL	12	PolyPhen-2	15	***
+gnomAD	9	SIFT	14	phyloP	18	***
+gnomAD	9	REVEL	12	SIFT	14	***
+gnomAD	9	REVEL	12	phyloP	18	***

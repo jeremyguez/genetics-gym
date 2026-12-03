@@ -1,0 +1,6 @@
+dataset	title	ylab
+dd	DDD	Enrichment
+schema	SCHEMA	Enrichment
+epi25	Epi25	Enrichment
+clinvar	ClinVar	Enrichment
+fine_mapped	Fine-mapped GWAS	Enrichment

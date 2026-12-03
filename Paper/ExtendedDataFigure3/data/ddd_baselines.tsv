@@ -1,0 +1,6 @@
+metric	baseline
+auroc	0.5
+auprc	0.8664842112155908
+pauc	0.5
+oe	1.0
+enrichment	1.0

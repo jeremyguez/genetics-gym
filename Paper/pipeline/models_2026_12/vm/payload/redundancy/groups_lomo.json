@@ -1,0 +1,79 @@
+{
+ "groups": {
+  "mpc": [
+   "mpc"
+  ],
+  "MisFit_S": [
+   "MisFit_S"
+  ],
+  "gpn_msa": [
+   "gpn_msa"
+  ],
+  "cadd": [
+   "cadd"
+  ],
+  "AM": [
+   "AM"
+  ],
+  "PAI3D": [
+   "PAI3D"
+  ],
+  "gmvp": [
+   "gmvp"
+  ],
+  "phylop": [
+   "phylop"
+  ],
+  "esm1b": [
+   "esm1b"
+  ],
+  "ESM_1v": [
+   "ESM_1v"
+  ],
+  "cpt": [
+   "cpt"
+  ],
+  "MisFit_D": [
+   "MisFit_D"
+  ],
+  "sift": [
+   "sift"
+  ],
+  "polyphen": [
+   "polyphen"
+  ],
+  "EVE": [
+   "EVE"
+  ],
+  "popEVE": [
+   "popEVE"
+  ],
+  "REVEL": [
+   "REVEL"
+  ],
+  "mcap": [
+   "mcap"
+  ],
+  "rsasa": [
+   "rsasa"
+  ],
+  "plddt": [
+   "plddt"
+  ],
+  "foldx_ddg": [
+   "foldx_ddg"
+  ],
+  "hydropathy": [
+   "hydropathy"
+  ],
+  "molar_mass": [
+   "molar_mass"
+  ],
+  "delta_hydropathy": [
+   "delta_hydropathy"
+  ],
+  "delta_molar_mass": [
+   "delta_molar_mass"
+  ]
+ }
+}

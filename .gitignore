@@ -9,5 +9,8 @@ build/
 dist/
 ggym_out/
 ggym_paper/
+/Paper/**/*.png
+/Paper/**/*.pdf
+/Paper/**/*.log
 /pr1.diff
 /review/

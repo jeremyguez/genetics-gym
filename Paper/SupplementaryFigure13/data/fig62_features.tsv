@@ -1,0 +1,36 @@
+feature	kind	quintile	depletion
+delta_hydropathy	amino acid	1	0.17754227895538865
+delta_hydropathy	amino acid	2	0.2177403357076031
+delta_hydropathy	amino acid	3	0.22755798539184335
+delta_hydropathy	amino acid	4	0.23390216639967865
+delta_hydropathy	amino acid	5	0.2364297418671495
+delta_molar_mass	amino acid	1	0.10175508205959605
+delta_molar_mass	amino acid	2	0.08310962355816665
+delta_molar_mass	amino acid	3	0.07891819062924288
+delta_molar_mass	amino acid	4	0.07390337289388715
+delta_molar_mass	amino acid	5	0.06308020105200685
+charged	amino acid	1	0.005329292737447977
+charged	amino acid	2	0.002268604339038194
+charged	amino acid	3	0.001051226333205979
+charged	amino acid	4	-0.0020679253305324607
+charged	amino acid	5	-0.011023886069283284
+rsasa	structure	1	0.09644757039285645
+rsasa	structure	2	0.11397719823254504
+rsasa	structure	3	0.13810388981038813
+rsasa	structure	4	0.1868911564955701
+rsasa	structure	5	0.2928708643579845
+plddt	structure	1	0.05676043229347372
+plddt	structure	2	0.07419760624729987
+plddt	structure	3	0.08945341348527991
+plddt	structure	4	0.13979134972681495
+plddt	structure	5	0.2402853174110563
+foldx_ddg	structure	1	0.19657926287000693
+foldx_ddg	structure	2	0.21616304826730814
+foldx_ddg	structure	3	0.23319171604379374
+foldx_ddg	structure	4	0.28327219991276664
+foldx_ddg	structure	5	0.36845428038670336
+methods (mean)	methods	1	0.21453791193160324
+methods (mean)	methods	2	0.22870876305174986
+methods (mean)	methods	3	0.24531821739098478
+methods (mean)	methods	4	0.29589475241387464
+methods (mean)	methods	5	0.3834644196805202

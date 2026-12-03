@@ -1,0 +1,9 @@
+model	group	left_out	methods	features
+logo1	Human population constraint (gnomAD / ExAC)	mpc,MisFit_S	AM,popEVE,MisFit_D,gmvp,mcap,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,phylop,REVEL	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo2	Models trained on vertebrate / primate information	gpn_msa,cadd,AM,PAI3D,gmvp	popEVE,mpc,MisFit_S,MisFit_D,mcap,cpt,esm1b,ESM_1v,EVE,polyphen,sift,phylop,REVEL	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo3	Vertebrate conservation summary	phylop	AM,popEVE,mpc,MisFit_S,MisFit_D,gmvp,mcap,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,REVEL	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo4	Protein language model-based	esm1b,ESM_1v,cpt,MisFit_D	AM,popEVE,mpc,MisFit_S,gmvp,mcap,PAI3D,EVE,gpn_msa,cadd,polyphen,sift,phylop,REVEL	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo5	Protein multiple sequence alignment-based	sift,polyphen,EVE,popEVE	AM,mpc,MisFit_S,MisFit_D,gmvp,mcap,PAI3D,cpt,esm1b,ESM_1v,gpn_msa,cadd,phylop,REVEL	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo6	Meta-predictors trained on clinical variants	REVEL,mcap	AM,popEVE,mpc,MisFit_S,MisFit_D,gmvp,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,phylop	rsasa,foldx_ddg,plddt,delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo7	Residue features: structure (AlphaFold)	rsasa,plddt,foldx_ddg	AM,popEVE,mpc,MisFit_S,MisFit_D,gmvp,mcap,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,phylop,REVEL	delta_hydropathy,delta_molar_mass,hydropathy,molar_mass
+logo8	Residue features: amino-acid chemistry	hydropathy,molar_mass,delta_hydropathy,delta_molar_mass	AM,popEVE,mpc,MisFit_S,MisFit_D,gmvp,mcap,PAI3D,cpt,esm1b,ESM_1v,EVE,gpn_msa,cadd,polyphen,sift,phylop,REVEL	rsasa,foldx_ddg,plddt
