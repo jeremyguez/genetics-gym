@@ -11,13 +11,14 @@ from geneticsgym import resources
 from geneticsgym.analyses import population
 from geneticsgym.analyses.common import Result, leakage_note, leakage_table, text_table
 from geneticsgym.data.bundle import Bundle
+from geneticsgym.data.split import EXPECTED_NOTE, counts_held
 from geneticsgym.datasets.registry import Dataset
 from geneticsgym.engine import pervariant
 from geneticsgym.engine.cutoffs import CutoffResolver, dataset_cutoff
 from geneticsgym.engine.cutoffs import cutoff_scope as scope_of
 from geneticsgym.engine.evaluate import evaluate
 from geneticsgym.engine.frame import arrays, build_frame, inner_frame
-from geneticsgym.log import info
+from geneticsgym.log import info, warn
 from geneticsgym.methods.aligned import MethodData
 from geneticsgym.metrics.spec import Metric
 
@@ -61,6 +62,10 @@ def run(mdatas: list[MethodData], datasets: list[Dataset], metrics: list[Metric]
         ms = metrics_for(ds, metrics)
         if not ms:
             res.notes.append(f"{ds.label}: no metric of kind '{ds.kind}' requested; skipped.")
+            continue
+        if ds.is_builtin and ds.bundle == "full" and len(datasets) > 1 and counts_held(bundle, ds.name):
+            res.notes.append(f"{ds.label}: skipped. {EXPECTED_NOTE}")
+            warn(res.notes[-1])
             continue
         info(f"bench: {ds.label} ({ds.kind}, merge={merge})")
         if ds.is_builtin and ds.bundle == "full":

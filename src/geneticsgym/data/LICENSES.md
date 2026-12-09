@@ -5,8 +5,8 @@ The GeneticsGym data bundles gather values from the sources below. The open part
 source keeps its own license, and using the bundles means citing the sources you use.
 
 The internal part (`ggym-<version>-core-internal.tar`, `ggym-<version>-full-internal.tar`) holds the sources whose
-licenses do not allow open redistribution. It is available to Broad Institute accounts only
-(`ggym data download --internal`) and is not covered by CC BY 4.0.
+licenses do not allow open redistribution, and the expected counts, which are not released yet. It is available to
+Broad Institute accounts only (`ggym data download --internal`) and is not covered by CC BY 4.0.
 
 ## Internal part (restricted)
 
@@ -17,6 +17,8 @@ licenses do not allow open redistribution. It is available to Broad Institute ac
 | PrimateAI-3D (Gao et al. 2023) | Illumina academic license, held for this project by Konrad Karczewski. We are bound by a reuse restriction: contact Konrad Karczewski <konradk@broadinstitute.org> with any questions about reuse |
 | REVEL (Ioannidis et al. 2016) | Free for non-commercial use; other uses need the authors' agreement ([sites.google.com/site/revelgenomics](https://sites.google.com/site/revelgenomics/downloads)). The authors' copy on [Zenodo 7072866](https://zenodo.org/records/7072866) is under ODbL 1.0 |
 | FoldX ΔΔG | Values computed with FoldX under its academic license ([foldxsuite.crg.eu](https://foldxsuite.crg.eu/foldx4-academic-licence)) |
+| PhosphoSitePlus (Hornbeck et al. 2015): acetylation, methylation, phosphorylation, SUMOylation and ubiquitination sites, obtained through the Genomics 2 Proteins portal | Free for non-commercial use; redistribution needs the agreement of Cell Signaling Technology ([phosphosite.org](https://www.phosphosite.org)) |
+| Expected counts (gnomAD cohorts and de novo cohorts) | Not released yet: they will be released with a later version of gnomAD. The observed counts and the mutation rates are in the open part |
 
 ## Open part
 
@@ -43,7 +45,7 @@ licenses do not allow open redistribution. It is available to Broad Institute ac
 | Source | License |
 |---|---|
 | ClinVar (NCBI) | Public domain |
-| gnomAD (observed / expected counts, LOEUF) | CC0 ([gnomAD terms](https://gnomad.broadinstitute.org/policies)) |
+| gnomAD (observed counts, mutation rates, LOEUF) | CC0 ([gnomAD terms](https://gnomad.broadinstitute.org/policies)) |
 | UK Biobank (counts combined with gnomAD v2) | Aggregate counts (UK Biobank Access Procedures) |
 | Genebass (Karczewski et al. 2022) | CC BY 4.0 |
 | ASC browser (Autism Sequencing Consortium) | CC BY 4.0 |
@@ -57,7 +59,7 @@ licenses do not allow open redistribution. It is available to Broad Institute ac
 | Source | License |
 |---|---|
 | AlphaFold Protein Structure Database (pLDDT, solvent accessibility, secondary structure) | CC BY 4.0 |
-| UniProtKB (sites, domains, post-translational modifications) | CC BY 4.0 |
+| UniProtKB (sites, domains, regions, glycosylation, lipidation, disulfide bonds, cross-links) | CC BY 4.0 |
 | MobiDB (disorder) | CC BY 4.0 |
 | AF2BIND (binding pockets) | MIT |
 | s_het (Zeng et al. 2024) | CC BY 4.0 ([Zenodo 10403680](https://zenodo.org/records/10403680)) |

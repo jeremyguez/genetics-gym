@@ -18,6 +18,7 @@ import numpy as np
 
 from geneticsgym import resources
 from geneticsgym.data.bundle import Bundle
+from geneticsgym.data.split import require_counts
 from geneticsgym.datasets.registry import Dataset
 from geneticsgym.engine import pervariant
 from geneticsgym.log import info
@@ -55,11 +56,7 @@ class Universe:
     def __init__(self, bundle: Bundle, dataset: str = "gnomad"):
         bundle.require_full(f"The {dataset} count benchmark")
         o, e = f"{dataset}_obs", f"{dataset}_exp"
-        cols = bundle.universe_columns()
-        missing = [c for c in (o, e) if c not in cols]
-        if missing:
-            raise ValueError(f"The installed full bundle has no {' / '.join(missing)} column for the {dataset} "
-                             "count benchmark; rebuild or update the bundle.")
+        require_counts(bundle, [o, e], f"The {dataset} count benchmark")
         self.bundle = bundle
         self.gene = universe_genes(bundle)
         exp = bundle.universe_column(e)

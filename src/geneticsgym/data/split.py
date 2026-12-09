@@ -1,8 +1,9 @@
 """Open and internal parts of a data bundle.
 
 The values of a few sources cannot be redistributed openly (``RESTRICTED_METHODS`` and
-``RESTRICTED_FEATURES``: CADD, M-CAP, PrimateAI-3D, REVEL and FoldX). ``split`` writes a complete bundle as two
-parts holding the same rows in the same order::
+``RESTRICTED_FEATURES``: CADD, M-CAP, PrimateAI-3D, REVEL, FoldX and the PhosphoSitePlus modification sites), and
+the expected counts (universe columns ending in ``_exp``) are held back until gnomAD releases them. ``split``
+writes a complete bundle as two parts holding the same rows in the same order::
 
     open/core, open/full          everything else; inner-merge cutoffs recomputed on the open methods
     internal/core, internal/full  the restricted columns, their cutoffs and metadata
@@ -28,12 +29,18 @@ from geneticsgym.log import info
 from geneticsgym.metrics.cutoffs import CUTOFF_GRID, cutoffs_from_values
 
 RESTRICTED_METHODS = ["cadd", "mcap", "PAI3D", "REVEL"]
-RESTRICTED_FEATURES = ["foldx_ddg"]
-LABELS = {"cadd": "CADD", "mcap": "M-CAP", "PAI3D": "PrimateAI-3D", "REVEL": "REVEL", "foldx_ddg": "FoldX ΔΔG"}
+PSP_FEATURES = ["acetylation", "methylation", "phosphorylation", "SUMOylation", "ubiquitination"]
+RESTRICTED_FEATURES = ["foldx_ddg", *PSP_FEATURES]
+LABELS = {"cadd": "CADD", "mcap": "M-CAP", "PAI3D": "PrimateAI-3D", "REVEL": "REVEL", "foldx_ddg": "FoldX ΔΔG",
+          **{f: f"{f[0].upper()}{f[1:]} (PhosphoSitePlus)" for f in PSP_FEATURES}}
+EXPECTED_LABEL = "expected counts"
+EXPECTED_NOTE = ("The open data do not hold the expected counts: they will be released with a later version of "
+                 "gnomAD. Broad Institute accounts: `ggym data download --internal`.")
 PAI3D_CONTACT = "Konrad Karczewski <konradk@broadinstitute.org>"
 INTERNAL_NOTE = (
-    "The internal data hold CADD, M-CAP, REVEL, FoldX and PrimateAI-3D values, whose licenses do not allow open "
-    "redistribution; they are for Broad Institute users only.\n"
+    "The internal data hold CADD, M-CAP, REVEL, FoldX, PhosphoSitePlus and PrimateAI-3D values, whose licenses do "
+    "not allow open redistribution, and the expected counts, which will be released with a later version of "
+    "gnomAD; they are for Broad Institute users only.\n"
     "PrimateAI-3D scores are provided under an Illumina academic license held by Konrad Karczewski: we are "
     f"bound by a reuse restriction. Contact {PAI3D_CONTACT} with any questions about their reuse, and before "
     "using them beyond your own research or sharing them."
@@ -47,21 +54,48 @@ def is_restricted(column: str) -> bool:
     return column.split("__", 1)[0] in RESTRICTED_METHODS or column in RESTRICTED_FEATURES
 
 
+def is_expected(column: str) -> bool:
+    """An expected-count column of the universe (``gnomad_exp``, ``train_exp``, ``dd_oe_exp``, ...)."""
+    return column.endswith("_exp")
+
+
 def missing(bundle) -> dict[str, list[str]]:
-    """Labels of the restricted methods and features the installed bundle lacks, by kind."""
-    out: dict[str, list[str]] = {"methods": [], "features": []}
+    """Labels of the restricted methods, features and counts the installed bundle lacks, by kind."""
+    out: dict[str, list[str]] = {"methods": [], "features": [], "counts": []}
     for ok, man in ((bundle.has_core, lambda: bundle.core_manifest), (bundle.has_full, lambda: bundle.full_manifest)):
         if ok:
             r = man().get("restricted") or {}
-            for kind in out:
+            for kind in ("methods", "features"):
                 out[kind] += [LABELS.get(n, n) for n in r.get(kind, []) if LABELS.get(n, n) not in out[kind]]
+            if r.get("counts") and not out["counts"]:
+                out["counts"] = [EXPECTED_LABEL]
     order = [LABELS[n] for n in RESTRICTED_METHODS + RESTRICTED_FEATURES]
     return {k: sorted(v, key=lambda x: order.index(x) if x in order else len(order)) for k, v in out.items()}
 
 
 def missing_labels(bundle) -> list[str]:
     m = missing(bundle)
-    return m["methods"] + m["features"]
+    return m["methods"] + m["features"] + m["counts"]
+
+
+def counts_held(bundle, dataset: str) -> bool:
+    """Whether the installed bundle is an open part that holds back the expected counts of ``dataset``."""
+    if not bundle.has_full:
+        return False
+    return f"{dataset}_exp" in (bundle.full_manifest.get("restricted") or {}).get("counts", [])
+
+
+def require_counts(bundle, columns: list[str], what: str) -> None:
+    """Raise when the universe lacks count ``columns``, saying so when the open part holds them back."""
+    have = bundle.universe_columns()
+    lacking = [c for c in columns if c not in have]
+    if not lacking:
+        return
+    held = (bundle.full_manifest.get("restricted") or {}).get("counts", [])
+    if any(c in held for c in lacking):
+        raise ValueError(f"{what} needs {' / '.join(lacking)}. {EXPECTED_NOTE}")
+    raise ValueError(f"The installed full bundle has no {' / '.join(lacking)} column for {what[0].lower()}{what[1:]}; "
+                     "rebuild or update the bundle.")
 
 
 def _md5(path: Path) -> str:
@@ -193,14 +227,15 @@ def _split_full(src: Path, op: Path, it: Path, version: str) -> None:
     man = _complete_manifest(src)
     rmeth = [m for m in man["methods"] if m in RESTRICTED_METHODS]
     rfeat = [f for f in man.get("features", []) if f in RESTRICTED_FEATURES]
+    rexp = [c for c in man.get("counts", []) if is_expected(c)]
     columns = None
     for p in man["partitions"]:
         df = pl.read_parquet(src / p["file"])
         columns = columns or df.columns
         for d in (op, it):
             (d / p["file"]).parent.mkdir(parents=True, exist_ok=True)
-        df.drop(rmeth + rfeat).write_parquet(op / p["file"], **UNIVERSE_WRITE)
-        df.select(rmeth + rfeat).write_parquet(it / p["file"], **UNIVERSE_WRITE)
+        df.drop(rmeth + rfeat + rexp).write_parquet(op / p["file"], **UNIVERSE_WRITE)
+        df.select(rmeth + rfeat + rexp).write_parquet(it / p["file"], **UNIVERSE_WRITE)
         info(f"  full: {p['file']} split")
     feats = _yaml(src / "features.yaml", "features")
     _dump(op / "features.yaml", "features", {k: v for k, v in feats.items() if k not in rfeat})
@@ -213,10 +248,13 @@ def _split_full(src: Path, op: Path, it: Path, version: str) -> None:
     _write_manifest(op, dict(base, data_version=version, part="open",
                              methods=[m for m in man["methods"] if m not in rmeth],
                              features=[f for f in man.get("features", []) if f not in rfeat],
-                             restricted={"methods": rmeth, "features": rfeat}))
+                             counts=[c for c in man.get("counts", []) if c not in rexp],
+                             restricted={"methods": rmeth, "features": rfeat, "counts": rexp}))
     _write_manifest(it, {"bundle": "full", "part": "internal", "data_version": version,
                          "built_at": man["built_at"], "methods": man["methods"], "features": man.get("features", []),
-                         "restricted_methods": rmeth, "restricted_features": rfeat, "universe_columns": columns,
+                         "counts": man.get("counts", []),
+                         "restricted_methods": rmeth, "restricted_features": rfeat, "restricted_counts": rexp,
+                         "universe_columns": columns,
                          "partitions": [{"file": p["file"], "n_rows": p["n_rows"]} for p in man["partitions"]]})
 
 
@@ -286,8 +324,9 @@ def _merge_full(dst: Path, it: Path, skip: set[str]) -> list[str]:
     man = json.loads((dst / "manifest.json").read_text())
     im = json.loads((it / "manifest.json").read_text())
     _check(man, im, dst)
-    have = set(man["methods"]) | set(man.get("features", []))
-    add = [n for n in im["restricted_methods"] + im["restricted_features"] if n not in have and n not in skip]
+    have = set(man["methods"]) | set(man.get("features", [])) | set(man.get("counts", []))
+    rexp = im.get("restricted_counts", [])
+    add = [n for n in im["restricted_methods"] + im["restricted_features"] + rexp if n not in have and n not in skip]
     if not add:
         return []
     sizes = {p["file"]: p["n_rows"] for p in im["partitions"]}
@@ -303,10 +342,12 @@ def _merge_full(dst: Path, it: Path, skip: set[str]) -> list[str]:
     features = [f for f in im["features"] if f in have or f in add]
     feats = {**_yaml(dst / "features.yaml", "features"), **_yaml(it / "features.yaml", "features")}
     _dump(dst / "features.yaml", "features", {f: feats[f] for f in im["features"] if f in feats and f in features})
+    counts = [c for c in im.get("counts", man.get("counts", [])) if c in have or c in add]
     left_m = [m for m in im["restricted_methods"] if m not in methods]
     left_f = [f for f in im["restricted_features"] if f not in features]
+    left_c = [c for c in rexp if c not in counts]
     man = {k: v for k, v in man.items() if k != "files"}
-    _write_manifest(dst, dict(man, methods=methods, features=features,
-                              part="partial" if left_m or left_f else "complete",
-                              restricted={"methods": left_m, "features": left_f}))
+    _write_manifest(dst, dict(man, methods=methods, features=features, counts=counts,
+                              part="partial" if left_m or left_f or left_c else "complete",
+                              restricted={"methods": left_m, "features": left_f, "counts": left_c}))
     return add

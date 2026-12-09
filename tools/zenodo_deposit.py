@@ -19,9 +19,15 @@ import requests
 
 DESCRIPTION = """<p>Open part of the GeneticsGym data bundles, read by the <code>ggym</code> tool
 (<a href="https://pypi.org/project/ggym/">PyPI: ggym</a>): labelled variants of the benchmarks, predictor
-scores, gnomAD observed / expected counts and residue features for every possible missense variant (GRCh38).</p>
-<p>CADD, M-CAP, PrimateAI-3D, REVEL and FoldX values are not included: their licenses do not allow open
-redistribution. Each source keeps its own license and citation: see LICENSES.md.</p>
+scores, gnomAD observed counts, mutation rates and residue features for every possible missense variant (GRCh38).</p>
+<p>CADD, M-CAP, PrimateAI-3D, REVEL, FoldX and PhosphoSitePlus values are not included: their licenses do not allow
+open redistribution. The expected counts are not included: they will be released with a later version of gnomAD;
+until then the analyses that read them (gnomAD depletion, de novo observed / expected, <code>ggym explain</code>,
+<code>ggym chives train</code>) cannot be run from this deposit alone. Each source keeps its own license and
+citation: see LICENSES.md.</p>
+<p><code>chives-released-&lt;version&gt;.parquet</code>, when present: scores of the released CHIVES model (predicted
+observed / expected ratio, lower is more constrained) for every (variant, gene) row of the bundle; this model is
+CHIVES trained without CADD, M-CAP, PrimateAI-3D, REVEL and FoldX.</p>
 <p>Install with <code>ggym data download</code> (core bundle) or <code>ggym data download --bundle full</code>.</p>"""
 
 

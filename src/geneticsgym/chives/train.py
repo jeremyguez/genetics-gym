@@ -38,6 +38,7 @@ from geneticsgym import parallel, resources
 from geneticsgym.analyses.common import Result, text_table
 from geneticsgym.chives import gbm
 from geneticsgym.data.bundle import Bundle
+from geneticsgym.data.split import require_counts
 from geneticsgym.log import info, warn
 from geneticsgym.methods.aligned import MethodData, prealign, universe_genes
 from geneticsgym.methods.registry import Method
@@ -156,6 +157,7 @@ class Target:
 
     def __init__(self, bundle: Bundle, target: str, gene: np.ndarray, pool: np.ndarray | None = None):
         ocol, ecol = target_columns(bundle, target)
+        require_counts(bundle, [ocol, ecol], f"The CHIVES training target {target}")
         exp_all = bundle.universe_column(ecol)
         obs_all = bundle.universe_column(ocol)
         keep = np.isfinite(exp_all) & (exp_all > 0) & (gene >= 0)

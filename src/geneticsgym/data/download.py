@@ -35,6 +35,7 @@ DEFAULT_URL = os.environ.get("GGYM_DATA_URL", f"https://zenodo.org/records/{conf
 INTERNAL_URL = os.environ.get("GGYM_INTERNAL_URL", f"gs://{config.INTERNAL_BUCKET}/{config.DATA_VERSION}")
 CHUNK = 8 * 1024 * 1024
 LICENSES = Path(__file__).resolve().parent / "LICENSES.md"
+TAR_FILTERS = hasattr(tarfile, "data_filter")  # extraction filters: Python 3.10.12, 3.11.4 and later
 
 
 def archive_name(bundle: str, version: str = config.DATA_VERSION) -> str:
@@ -100,6 +101,21 @@ def _fetch(src: str, dest: Path) -> None:
     tmp.rename(dest)
 
 
+def _extract(arch: Path, into: Path) -> None:
+    """Extract a bundle archive (folders and regular files only, all inside ``into``).
+
+    Without the tarfile extraction filters (older Python releases), the same checks are done here."""
+    with tarfile.open(arch) as tf:
+        if TAR_FILTERS:
+            tf.extractall(into, filter="data")
+            return
+        base = into.resolve()
+        for m in tf.getmembers():
+            if not (m.isfile() or m.isdir()) or not (base / m.name).resolve().is_relative_to(base):
+                raise RuntimeError(f"{arch.name}: unexpected member {m.name!r}; nothing was extracted.")
+        tf.extractall(into)
+
+
 def _fetch_archive(base: str, name: str, into: Path) -> None:
     """Download ``base/name`` and its sha256, check it and extract it into ``into``."""
     into.mkdir(parents=True, exist_ok=True)
@@ -114,8 +130,7 @@ def _fetch_archive(base: str, name: str, into: Path) -> None:
         arch.unlink()
         raise RuntimeError(f"Checksum mismatch for {name}; the file was removed, please retry.")
     info(f"Extracting into {into}")
-    with tarfile.open(arch) as tf:
-        tf.extractall(into, filter="data")
+    _extract(arch, into)
     arch.unlink()
     sha_file.unlink()
 
@@ -158,15 +173,17 @@ def download(bundle: str = "core", url: str | None = None, data: str | None = No
     work = root / "_internal"
     for b in bundles:
         man = json.loads((root / b / "manifest.json").read_text())
-        wanted = [n for n in (man.get("restricted") or {}).get("methods", []) +
-                  (man.get("restricted") or {}).get("features", []) if n not in skip]
+        held = man.get("restricted") or {}
+        wanted = [n for kind in ("methods", "features", "counts") for n in held.get(kind, []) if n not in skip]
         if not wanted:
             info(f"{b} bundle: nothing to add from the internal data")
             continue
         _fetch_archive(ibase, archive_name(f"{b}-internal"), work)
         added = split.merge(root, work, skip)
         shutil.rmtree(work / b, ignore_errors=True)
-        info(f"{b} bundle: added {', '.join(split.LABELS.get(n, n) for n in added)}")
+        names = [split.LABELS.get(n, n) for n in added if not split.is_expected(n)]
+        names += [split.EXPECTED_LABEL] if any(split.is_expected(n) for n in added) else []
+        info(f"{b} bundle: added {', '.join(names)}")
     shutil.rmtree(work, ignore_errors=True)
     return root
 
